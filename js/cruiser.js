@@ -14,6 +14,8 @@
     const L = Track.L, lead = 11 + r.v * 0.36, bend = at(r.s + 6 + r.v * 0.3).k, far = at(r.s + 14 + r.v * 0.75).k;
     const edge = (at(r.s + lead).half ?? Track.HALF) - 4;            // narrow town streets, wide highway
     let lane = clamp((bend + far) * 420 + ai.side, 1 - edge, edge - 1);
+    const way = Ways.line(race, r, r.s + lead);                    // a path through the field, or the alley
+    if (way != null) lane = way + ai.side * 0.5;
     for (const p of Track.pads) { const gap = mod(p.s - r.s, L); if (gap < 80 && Math.abs(p.d - r.d) < 9) lane = p.d; }
     if (!r.held && r.roll <= 0) {                                  // empty hands: line up with the nearest box
       let near = 55, to = null;
@@ -36,7 +38,7 @@
     else input.drift = Math.abs(bend) > 0.0085 && same && r.v > 24;
     input.gas = race.time > ai.start;
     input.brake = !r.drift && r.v > 1.5 / Math.max(0.004, Math.abs(bend)) * 1.15;
-    if (ai.wary) Highway.careful(r);
+    if (way != null && Ways.inAlley(r)) Ways.follow(race, r); else if (ai.wary) Highway.careful(r);
   }
 
   globalThis.Cruiser = { think };

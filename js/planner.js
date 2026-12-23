@@ -3,14 +3,33 @@
    It keeps clear of rails, karts, bananas and rockets. The other half are driven by the trained network (driver.js). */
 {
   const { wrapAngle } = Track;
-  let pts, N, L, UX, UZ, LIMS, LINE, padAt;
+  let pts, N, L, UX, UZ, LIMS, LINE, padAt, BACK, WAYS;
+  let line, veer, firm, none, star = false;                                     // the line being followed, its turn away from the road, how firmly it is kept to
+
   // H steps ahead of T ticks each, keeping the W best; the rest weigh speed, boost, drift charge, heading, rails and traffic
-  const P = { H: 12, W: 14, T: 10, wv: 0.45, wb: 16, wc: 10, wh: 10.4, margin: 0.3, edge: 5, rail: 30, kart: 40, kr: 4.5, snake: 0, switch: 1.41, wl: 0.086, w9: 0, block: 45, wide: 0.9 };
+  const P = { H: 12, W: 14, T: 10, wv: 0.45, wb: 16, wc: 10, wh: 10.4, margin: 0.3, edge: 5, rail: 30, kart: 40, kr: 4.5, snake: 0, switch: 1.41, wl: 0.086, w9: 0, block: 45, wide: 0.9, way: 0.5 };
   const EDGE = 1.3, DT = 1 / 60, F = 16, MAXW = 64, MAXH = 40;
   const X = 0, Z = 1, HD = 2, VH = 3, V = 4, ST = 5, BO = 6, DR = 7, CH = 8, IX = 9, S = 10, D = 11, PR = 12, PEN = 13, J = 14, WARM = 15;
   const STEER = [-1, -0.5, 0, 0.5, 1], MODES = 3, A = STEER.length * MODES;   // modes: no drift, drift + release at the small boost, at the big one
   let cur = new Float64Array(MAXW * F), nxt = new Float64Array(MAXW * A * F);
   let cp = new Uint8Array(MAXW * MAXH), np = new Uint8Array(MAXW * A * MAXH);
+  /* Where there is a choice of ways: the walls of the alley beside every sample, and each way as a line to keep to. What is under the wheels
+     in the field is looked up in squares of a metre by two */
+  function open(N, pts, LINE) {
+    const { alley, field } = Track, none = new Float64Array(N); if (!alley && !field) return { BACK: null, WAYS: null, none };
+    const BACK = { lo: new Float64Array(N), hi: new Float64Array(N), apart: new Uint8Array(N), soil: field && pts.map(p => (field.along(p.s) < 1 ? Uint8Array.from({ length: 128 }, (_, k) => Track.ground(p.s, k - 63.5)) : null)) };
+    if (alley) pts.forEach((p, i) => { const d = alley.d[i]; if (d === d) { BACK.lo[i] = d - alley.wide + EDGE; BACK.hi[i] = d + alley.wide - EDGE; BACK.apart[i] = alley.apart(i) ? 1 : 0; } });
+    const make = (path, alleyway) => {
+      const line = Float64Array.from(LINE), veer = new Float64Array(N), firm = new Float64Array(N).fill(P.wl);
+      pts.forEach((p, i) => {
+        if (field && field.along(p.s + 25) < 1.1) { line[i] = field.trail(path, p.s); firm[i] = P.way; }
+        if (alleyway && alley && p.s > alley.from - 70 && p.s < alley.to) { line[i] = Ways.middle(p.s); firm[i] = P.way; }
+      });
+      for (let i = 0; i < N; i++) if (firm[i] === P.way) { const j = (i + 1) % N; veer[i] = firm[j] === P.way ? Math.atan((line[j] - line[i]) / pts[i].len) : 0; }
+      return { line, veer, firm };
+    };
+    return { BACK, WAYS: [0, 1, 2].map(k => [make(k, false), make(k, true)]), none };
+  }
   /* What the planner knows of a course: directions of the road, its rails and its shortest line */
   const known = {};
   function study({ pts, N, pads }) {
@@ -30,10 +49,10 @@
       }
       if (st > 1) for (let q = 0; q < m; q++) { const i = id[q], b = id[(q + 1) % m], w = (b - i + N) % N; for (let k = 1; k < w; k++) LINE[(i + k) % N] = LINE[i] + (LINE[b] - LINE[i]) * k / w; }
     }
-    return { UX, UZ, LIMS, LINE, padAt };
+    return { UX, UZ, LIMS, LINE, padAt, ...open(N, pts, LINE) };
   }
-  Track.follow(t => { ({ pts, N, L } = t); ({ UX, UZ, LIMS, LINE, padAt } = known[t.id] ||= study(t)); });
-  const near = [], blocks = [], { DRIFT_FULL, DRIFT_LOOSE, DRIFT_ONE, DRIFT_TWO } = Race.K;
+  Track.follow(t => { ({ pts, N, L } = t); ({ UX, UZ, LIMS, LINE, padAt, BACK, WAYS, none } = known[t.id] ||= study(t)); });
+  const near = [], blocks = [], { DRIFT_FULL, DRIFT_LOOSE, DRIFT_ONE, DRIFT_TWO, GRASS, MUD, MUD_DRAG } = Race.K;
   const c1 = (v, a, b) => (v < a ? a : v > b ? b : v);
   const wrap = a => (a > Math.PI ? a - 2 * Math.PI : a < -Math.PI ? a + 2 * Math.PI : a);
   const wantDrift = (mode, drift, charge) => mode > 0 && !(drift && charge > (mode === 1 ? DRIFT_ONE : DRIFT_TWO));
@@ -45,8 +64,9 @@
     for (let n = 0; n < ticks; n++) {
       const drift = wantDrift(mode, dr, ch);
       steer += c1(want - steer, -7 * dt, 7 * dt);
-      let top = base; if (bo > 0) { bo -= dt; top *= 1.32; }
-      if (v > top) v = Math.max(top, v - 16 * dt);
+      let top = base, drag = 16; if (bo > 0) { bo -= dt; top *= 1.32; }
+      const soil = BACK && BACK.soil && BACK.soil[i] ? BACK.soil[i][c1(d + 64, 0, 127) | 0] : 0; if (soil === 2 && !star) { top *= MUD; drag = MUD_DRAG; } else if (soil && bo <= 0 && !star) top *= GRASS;
+      if (v > top) v = Math.max(top, v - drag * dt);
       else v = Math.min(top, v + (v < 0 ? 50 : bo > 0 ? 60 : pull * (1.12 - v / top)) * dt);
       if (!dr && drift && Math.abs(steer) > 0.25 && v > 20) { dr = Math.sign(steer); ch = 0; }
       if (dr) {
@@ -64,13 +84,18 @@
       while (f < 0 && g++ < 8) { const j = i ? i - 1 : N - 1, pj = pts[j], fj = (x - pj.x) * UX[j] + (z - pj.z) * UZ[j]; if (fj >= pj.len) { f = 0; break; } i = j; p = pj; f = fj; }
       const s2 = p.s + f; let ds = s2 - s; if (ds > L / 2) ds -= L; else if (ds < -L / 2) ds += L;
       pr += ds; s = s2; d = (x - p.x) * UZ[i] - (z - p.z) * UX[i];
-      const ad = Math.abs(d), LIM = LIMS[i];
+      let ad = Math.abs(d), LIM = LIMS[i], mid = 0;
+      if (BACK && BACK.hi[i]) {                                    // room as far as the alley's walls
+        if (BACK.apart[i]) { if (d > (LIM + BACK.lo[i]) / 2) { mid = (BACK.lo[i] + BACK.hi[i]) / 2; LIM = (BACK.hi[i] - BACK.lo[i]) / 2; } }
+        else if (BACK.hi[i] > LIM) { mid = (BACK.hi[i] - LIM) / 2; LIM = (BACK.hi[i] + LIM) / 2; }
+        ad = Math.abs(d - mid);
+      }
       if (ad > LIM - P.margin) {
         pen += P.edge * (ad - LIM + P.margin) * dt * 10;
         if (ad > LIM) {
-          const side = Math.sign(d), over = ad - LIM; x -= UZ[i] * side * over; z += UX[i] * side * over; d = side * LIM;
-          const into = Math.sin(vh - p.h) * side;
-          if (into > 0) { v *= 1 - Math.min(0.5, into * into * 0.75); vh = p.h; h = wrap(h + wrap(p.h - h) * 0.12); if (dr && into > 0.3) { dr = 0; ch = 0; } }
+          const side = Math.sign(d - mid), over = ad - LIM; x -= UZ[i] * side * over; z += UX[i] * side * over; d = mid + side * LIM;
+          const ph = p.h + veer[i], into = Math.sin(vh - ph) * side;
+          if (into > 0) { v *= 1 - Math.min(0.5, into * into * 0.75); vh = ph; h = wrap(h + wrap(ph - h) * 0.12); if (dr && into > 0.3) { dr = 0; ch = 0; } }
           if (v > 24) v -= 20 * dt;
           pen += P.rail * dt * 10 * (0.2 + Math.max(0, into));
         }
@@ -84,8 +109,8 @@
       if (P.snake && dr && Math.abs(p.k) < 0.006) pen += P.snake * dt;
     }
     q[o] = x; q[o + 1] = z; q[o + 2] = h; q[o + 3] = vh; q[o + 4] = v; q[o + 5] = steer; q[o + 6] = bo; q[o + 7] = dr; q[o + 8] = ch; q[o + 9] = i; q[o + 10] = s; q[o + 11] = d; q[o + 12] = pr; q[o + 13] = pen;
-    const e = wrap(vh - pts[(i + 6) % N].h);                    // pointing where the road goes shortly
-    q[o + 14] = pr - pen + P.wv * v + P.wb * Math.max(0, bo) + P.wc * ch - P.wh * e * e * 4 - P.wl * Math.abs(d - LINE[i]) + (ch > DRIFT_ONE ? P.w9 : 0);
+    const ahead = (i + 6) % N, e = wrap(vh - pts[ahead].h - veer[ahead]);                    // pointing where the road goes shortly
+    q[o + 14] = pr - pen + P.wv * v + P.wb * Math.max(0, bo) + P.wc * ch - P.wh * e * e * 4 - (firm ? firm[i] : P.wl) * Math.abs(d - line[i]) + (ch > DRIFT_ONE ? P.w9 : 0);
   }
   let q0 = 0;
 
@@ -110,7 +135,9 @@
       const e = it.h - pts[it.idx].h, v = it.kind === 'banana' ? 0 : Math.hypot(it.vx, it.vz);
       near.push({ g, d: it.d, vs: v * Math.cos(e), vd: v * Math.sin(e) });
     }
-    q0 = r.progress;
+    q0 = r.progress; star = r.star > 0;
+    line = LINE; veer = none; firm = null;
+    if (WAYS && Ways.line(race, r, r.s) !== undefined) ({ line, veer, firm } = WAYS[r.ai.way][r.ai.alley ? 1 : 0]);
     cur.set([r.x, r.z, r.h, r.vh, r.v, r.steer, r.boost, r.drift, r.charge, r.idx, r.s, r.d, r.progress, 0, 0, 1]);
     let cn = 1, t = 0;
     for (let k = 0; k < H; k++) {

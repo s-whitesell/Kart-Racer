@@ -3,8 +3,8 @@
    with input.back for a backward throw. */
 {
   const { HALF, wrapAngle } = Track;
-  let pts, L, project, point, at;
-  Track.follow(t => { ({ pts, L, project, point, at } = t); });
+  let pts, L, project, point, at, sides;
+  Track.follow(t => { ({ pts, L, project, point, at, sides } = t); });
   const LOOK = 9, CAST = 1 / 30, REACH = 1.9;                      // ticks between looks; rocket forecast step and length (s)
   const gapTo = (r, o) => { const g = o.s - r.s; return g > L / 2 ? g - L : g < -L / 2 ? g + L : g; };
   const near = { ahead: 0, behind: 0 };
@@ -18,9 +18,9 @@
     let idx = r.idx, vx = Math.sin(h) * K.ROCKET * CAST, vz = Math.cos(h) * K.ROCKET * CAST;
     for (let t = 0; t < REACH; t += CAST) {
       const p = project(x, z, idx); idx = p.i;
-      const rail = K.ROCKET_D + (p.half - HALF), side = p.d > rail ? 1 : p.d < -rail ? -1 : 0;
+      const wall = sides(p), hi = wall.hi - HALF + K.ROCKET_D, lo = wall.lo + HALF - K.ROCKET_D, side = p.d > hi ? 1 : p.d < lo ? -1 : 0;
       if (side) {
-        const c = at(p.s).h, along = wrapAngle(h - c), w = point(p.s, side * rail);
+        const c = at(p.s).h + (side > 0 ? wall.ht : wall.lt), along = wrapAngle(h - c), w = point(p.s, side > 0 ? hi : lo);
         x = w.x; z = w.z;
         if (Math.sin(along) * side > 0) { h = c - along; vx = Math.sin(h) * K.ROCKET * CAST; vz = Math.cos(h) * K.ROCKET * CAST; }
       }
@@ -84,7 +84,7 @@
       for (let u = CAST; u < fly + CAST; u += CAST) {
         t += CAST; x += Math.sin(h) * v * CAST; z += Math.cos(h) * v * CAST;
         const p = project(x, z, idx), f = Math.min(1, u / fly), down = last && f === 1; idx = p.i;
-        if (Math.abs(p.d) > K.ROCKET_D + (p.half - HALF)) return false;              // off the rail: too hard to judge
+        const wall = sides(p); if (p.d > wall.hi - HALF + K.ROCKET_D || p.d < wall.lo + HALF - K.ROCKET_D) return false;              // off the rail: too hard to judge
         if (!down && (n ? 0 : K.BALL_AIR * (1 - f)) + 4 * high * f * (1 - f) > K.BALL_LOW) continue;       // still overhead
         for (const o of race.racers) {
           if (o === r) continue;

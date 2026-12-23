@@ -166,14 +166,16 @@
   }
 
   /* ---------- drawing racers ---------- */
+  const ease_ = dt => 1 - Math.exp(-12 * dt);
   function pose(v, r, a, dt) {
     const x = r.px + (r.x - r.px) * a, z = r.pz + (r.z - r.pz) * a, y = r.py + (r.y - r.py) * a, h = r.ph + Track.wrapAngle(r.h - r.ph) * a;
     const here = Track.at(r.s), there = Track.at(r.s + 2), rise = Math.atan2(there.y - here.y, 2) * Math.cos(h - here.h);
+    if (Track.field) { const nose = Track.rise(r.s + Math.cos(h - here.h), r.d + Math.sin(h - here.h)) - Track.rise(r.s - Math.cos(h - here.h), r.d - Math.sin(h - here.h)), flying = r.vy > 1 || y > Track.rise(r.s, r.d) + here.y + 0.2; v.pitch = (v.pitch || 0) + ((flying ? 0.04 : Math.atan(nose / 2)) - (v.pitch || 0)) * ease_(dt); } else v.pitch = 0;
     const bike = v.vehicle.kind === 'bike', ease = 1 - Math.exp(-9 * dt), quick = Math.min(1, Math.abs(r.v) / 25);
     v.lean += ((bike ? -0.5 : 0.1) * (r.drift ? r.drift * 1.1 : r.steer) * quick - v.lean) * ease;
     v.slide += (r.drift * 0.42 - v.slide) * ease;
     v.root.position.set(x, y, z);
-    v.root.rotation.set(-rise, h, 0);
+    v.root.rotation.set(-rise - v.pitch, h, 0);
     // Spin-outs whirl the kart twice and ease to a stop; a solid bump makes it wobble
     const left = r.spin / Race.K.SPIN, whirl = r.spin > 0 ? r.spinDir * 4 * Math.PI * (1 - left * left) : 0, daze = r.stun > 0 ? Math.sin(race.time * 38) * Math.min(1, r.stun * 3) : 0;
     v.tilt.rotation.set(r.boost > 0 ? -0.05 : 0, v.slide + whirl + daze * 0.13, v.lean + daze * 0.16);
@@ -197,6 +199,8 @@
   }
   function particles(dt) {
     const rnd = k => (Math.random() - 0.5) * k;
+    if (race.running && Track.field) for (const r of race.racers) if (r.soil && r.v > 12 && Math.random() < dt * (r.soil === 2 ? 60 : 16) && Math.abs(r.x - race.player.x) + Math.abs(r.z - race.player.z) < 90)
+      spit(r.x - Math.sin(r.h) * 1.4 + rnd(1.8), r.y + 0.3, r.z - Math.cos(r.h) * 1.4 + rnd(1.8), Math.sin(r.vh) * r.v * 0.35 + rnd(5), 3 + Math.random() * 4, Math.cos(r.vh) * r.v * 0.35 + rnd(5), 0.7, r.soil === 2 ? 1.9 : 1, r.soil === 2 ? '#5a3a20' : '#7dbb49');
     if (race.running) for (const r of race.racers) if (r.drift || (r.boost > 0 && r.isPlayer)) {
       const c = r.boost > 0 ? '#ffb020' : r.charge > Race.K.DRIFT_TWO ? '#ff7a1a' : r.charge > Race.K.DRIFT_ONE ? '#35c8ff' : '#ffffff', b = -1.3, side = Math.random() < 0.5 ? 0.9 : -0.9;
       const h = r.h + r.drift * 0.4, sx = Math.sin(h), cz = Math.cos(h);
@@ -284,8 +288,16 @@
     g.beginPath(); Track.pts.forEach((p, i) => g[i ? 'lineTo' : 'moveTo'](...mapFit(p))); g.closePath(); g.lineJoin = 'round';
     g.lineWidth = 12; g.strokeStyle = '#14233b'; g.stroke(); g.lineWidth = 6.5; g.strokeStyle = '#ffffff'; g.stroke();
     const broad = Track.pts.filter(p => p.half > Track.HALF + 2);              // a highway shows as a wider road
-    if (broad.length) for (const [wide, color] of [[15, '#14233b'], [9.5, '#ffffff']]) { g.beginPath(); broad.forEach((p, i) => g[i ? 'lineTo' : 'moveTo'](...mapFit(p))); g.lineWidth = wide; g.strokeStyle = color; g.stroke(); }
+    if (broad.length && !Track.field) for (const [wide, color] of [[15, '#14233b'], [9.5, '#ffffff']]) { g.beginPath(); broad.forEach((p, i) => g[i ? 'lineTo' : 'moveTo'](...mapFit(p))); g.lineWidth = wide; g.strokeStyle = color; g.stroke(); }
     if (Track.zones.dirt) { const [a, b] = Track.zones.dirt; g.beginPath(); Track.pts.filter(p => p.s >= a && p.s <= b).forEach((p, i) => g[i ? 'lineTo' : 'moveTo'](...mapFit(p))); g.lineWidth = 6.5; g.strokeStyle = '#d9a066'; g.stroke(); }      // a dirt road
+    if (Track.field || Track.alley) {                              // open ground with its paths, and the back streets
+      const path = (list, close) => { g.beginPath(); list.forEach((p, i) => g[i ? 'lineTo' : 'moveTo'](...mapFit(p))); if (close) g.closePath(); }, { field, alley } = Track;
+      if (field) {
+        const run = Track.pts.filter(p => field.along(p.s) < 1), rim = e => run.map(p => Track.point(p.s, e * p.half)); path([...rim(1), ...rim(-1).reverse()], true); g.lineWidth = 5.5; g.strokeStyle = '#14233b'; g.stroke(); g.fillStyle = '#8ccb55'; g.fill();
+        for (const k of field.trails.keys()) { path(run.map(p => Track.point(p.s, field.trail(k, p.s)))); g.lineWidth = 2.6; g.strokeStyle = '#a8733a'; g.stroke(); }
+      }
+      if (alley) { path(Track.pts.flatMap((p, i) => (alley.d[i] === alley.d[i] ? [Track.point(p.s, Math.max(alley.d[i], alley.d[i] * 1.7 - 5))] : []))); g.lineWidth = 6; g.strokeStyle = '#14233b'; g.stroke(); g.lineWidth = 2.6; g.strokeStyle = '#ffd21f'; g.stroke(); path(Track.pts.filter(p => p.s > alley.from - 8 && p.s < alley.to + 8)); g.lineWidth = 6.5; g.strokeStyle = '#ffffff'; g.stroke(); }
+    }
     if (!race?.player || !mugs.length) return;
 
     const small = Math.max(8, w * 0.043), big = small * 1.25, now = performance.now(), pins = Pins.layout(race.racers, mapFit, mapFit.scale, r => r.isPlayer ? big : small, Math.min(0.1, (now - mapAt) / 1000)); mapAt = now;

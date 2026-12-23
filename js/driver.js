@@ -12,17 +12,20 @@
   const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 
   function observe(race, r) {
-    const here = pts[r.idx], err = wrapAngle(r.h - here.h), st = r.stats;
+    // It learned on roads of one kind. In the field its path is shown to it as such a road, with the open ground either side left out
+    const path = Track.field ? Ways.line(race, r, r.s) : null, open = path != null, turn = (s, d) => Math.atan((Ways.line(race, r, s + 4) - d) / 4);
+    const veer = open ? turn(r.s, path) : 0, off = open ? path : 0, half = open ? 9 : pts[r.idx].half;
+    const here = pts[r.idx], err = wrapAngle(r.h - here.h - veer), st = r.stats;
     let n = 0;
-    obs[n++] = r.d / (here.half - 1.3); obs[n++] = Math.sin(err); obs[n++] = Math.cos(err); obs[n++] = Math.sin(r.vh - r.h) * 3;
+    obs[n++] = (r.d - off) / (half - 1.3); obs[n++] = Math.sin(err); obs[n++] = Math.cos(err); obs[n++] = Math.sin(r.vh - r.h) * 3;
     obs[n++] = (r.v - 45) / 15; obs[n++] = r.steer; obs[n++] = r.drift; obs[n++] = r.drift ? 1 : 0;
     obs[n++] = r.charge / 2; obs[n++] = r.charge > Race.K.DRIFT_ONE ? 1 : 0; obs[n++] = r.charge > Race.K.DRIFT_TWO ? 1 : 0;
     obs[n++] = clamp(r.boost, 0, 1.3); obs[n++] = r.boost > 0 ? 1 : 0;
-    for (const k of LOOK) obs[n++] = wrapAngle(pts[(r.idx + k) % N].h - here.h) * 1.5;
+    for (const k of LOOK) { const p = pts[(r.idx + k) % N]; let bend = p.h - here.h - veer; if (open) { const d = Ways.line(race, r, p.s); bend += d == null ? 0 : turn(p.s, d); } obs[n++] = wrapAngle(bend) * 1.5; }
     let a = null, b = null, ga = 1e9, gb = 1e9;                    // next two boost strips
-    for (const p of pads) { let g = p.s - r.s - 3; if (g < 0) g += L; if (g < ga) { b = a; gb = ga; a = p; ga = g; } else if (g < gb) { b = p; gb = g; } }
+    for (const p of pads) { if (p.aside && Math.abs(p.d - r.d) > 9) continue; let g = p.s - r.s - 3; if (g < 0) g += L; if (g < ga) { b = a; gb = ga; a = p; ga = g; } else if (g < gb) { b = p; gb = g; } }
     const na = Math.max(0, 1 - ga / 150), nb = Math.max(0, 1 - gb / 400);
-    obs[n++] = na; obs[n++] = ((a.d - r.d) / 8) * na; obs[n++] = nb; obs[n++] = (b.d / 6) * nb; obs[n++] = Math.max(0, 1 - ga / 40) * (a.d - r.d) / 4;
+    obs[n++] = na; obs[n++] = ((a.d - r.d) / 8) * na; obs[n++] = nb; obs[n++] = ((b.d - off) / 6) * nb; obs[n++] = Math.max(0, 1 - ga / 40) * (a.d - r.d) / 4;
     obs[n++] = (st.speed - 1) * 25; obs[n++] = (st.accel - 1) * 8; obs[n++] = (st.handling - 1) * 8; obs[n++] = st.weight - 1;
     obs[n++] = Math.max(0, 1 - race.time / 3); obs[n++] = r.bump > 0 ? 1 : 0;
     // nearest karts, closest first
@@ -89,6 +92,7 @@
     if (ai.mind === 'cruiser') { Cruiser.think(race, r); return; }
     if (ai.mind === 'planner') { Planner.think(race, r); return; }
     input.gas = true;
+    if (Track.alley && Ways.line(race, r, r.s) != null && Ways.inAlley(r)) { Ways.follow(race, r); return; }
     if (race.traffic.length && swerve(race, r)) return;
     if (ai.tick++ % EVERY) return;                                 // 20 decisions a second
     const y = infer(ai.mind || globalThis.Brain, observe(race, r));

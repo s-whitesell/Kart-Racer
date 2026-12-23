@@ -1,7 +1,7 @@
 /* Race rules and driving: fixed 60 Hz steps, no rendering, so it can be tested (and rivals trained) on its own. */
 {
   const { HALF, wrapAngle, mod } = Track;
-  let L, pads, at, point, project;
+  let L, pads, at, point, project, sides, field;
   const LAPS = 2, DT = 1 / 60, RADIUS = 1.35, EDGE = 1.3;
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
@@ -13,6 +13,7 @@
     RAIL_GRACE: 0.2, RAIL_TOP: 34, RAIL_STEEP: 0.5,
     SPIN: 1.2, SPIN_SPEED: 8, SAFE: 2,
     ROWS: [], LANES: [-10, -5, 0, 5, 10], BOX_R: 1.9, BOX_WAIT: 2.5, ROLL: 0.9,
+    GRASS: 0.9, MUD: 0.5, GRASS_DRAG: 16, MUD_DRAG: 55,             // top speed off the paths and in mud, and how fast it falls to that. Boosts and stars shrug off grass, only stars mud
     WRECK: 4, FIRE: 0.3,                                           // a vehicle that was blown up is gone for this long; how long a red rocket's blast can still catch somebody
     TOSS: 2,                                                       // how long a vehicle hit by a star rider is off the road
     LOB: 0.7, LOB_AHEAD: 24, LOB_HIGH: 3, DROP: 0.3, DROP_BACK: 4, BANANA_R: 2.1, BANANA_BIKE: 1.7, FALL: 2, FALL_R: 1.5, FALL_BIKE: 1, BANANA_D: 13, BANANA_CAP: 24, LOW: 0.8, OWN_GRACE: 0.5, LOB_GRACE: 1.6,
@@ -35,9 +36,9 @@
   }
   let BOXES;
   Track.follow(t => {
-    ({ L, pads, at, point, project } = t);
+    ({ L, pads, at, point, project, sides, field } = t);
     K.ROWS = t.rows;
-    BOXES = K.ROWS.flatMap(s => K.LANES.map(lane => { const d = lane * at(s).half / HALF, p = point(s, d); return { s, d, x: p.x, y: p.y, z: p.z, h: p.h, wait: 0 }; }));
+    BOXES = K.ROWS.flatMap(s => t.boxesAt(s).map(d => { const p = point(s, d); return { s, d, x: p.x, y: p.y, z: p.z, h: p.h, wait: 0 }; }));
   });
 
   /* Is the next item going out behind? A person says so with the brake, or by looking back; a rival with input.back */
@@ -151,9 +152,13 @@
     if (r.ai.pace && driven(r)) top *= r.ai.pace;
     if (r.boost > 0) { r.boost -= DT; top *= 1.32; } else if (r.star > 0) top *= K.STAR_TOP;       // a boost is faster still; the two do not add up
     top *= 1 + K.DRAFT_TOP * r.draft;
+    let drag = 16;
+    r.soil = field ? Track.ground(r.s, r.d) : 0;
+    if (r.soil && r.star <= 0) { if (r.soil === 2) { top *= K.MUD; drag = K.MUD_DRAG; if (r.isPlayer && !r.muddy && r.v > 18) race.events.push('mud'); } else if (r.boost <= 0) { top *= K.GRASS; drag = K.GRASS_DRAG; } }
+    r.muddy = r.soil === 2;
     const pull = 25 * stats.accel * (1 + K.DRAFT_PULL * r.draft) * (r.star > 0 ? K.STAR_PULL : 1);
     if (brake && r.boost <= 0) r.v += (r.v > 0 ? -46 : r.v > -13 ? -16 : 0) * DT;
-    else if (r.v > top) r.v = Math.max(top, r.v - 16 * DT);
+    else if (r.v > top) r.v = Math.max(top, r.v - drag * DT);
     else if (input.gas || r.boost > 0) r.v = Math.min(top, r.v + (r.v < 0 ? 50 : (r.boost > 0 ? 60 : pull * (1.12 - r.v / top))) * DT);
     else r.v -= Math.sign(r.v) * Math.min(Math.abs(r.v), 9 * DT);
 
@@ -216,9 +221,9 @@
 
   function settle(race, r) {
     let p = project(r.x, r.z, r.idx);
-    const limit = p.half - EDGE;
-    if (Math.abs(p.d) > limit) {                                 // guardrail
-      const side = Math.sign(p.d), w = point(p.s, side * limit);
+    const wall = sides(p), hi = wall.hi - EDGE, lo = wall.lo + EDGE;
+    if (p.d > hi || p.d < lo) {                                  // guardrail
+      const side = p.d > hi ? 1 : -1, w = point(p.s, side > 0 ? hi : lo); w.h += side > 0 ? wall.ht : wall.lt;
       const along = wrapAngle(r.vh - w.h), into = Math.sin(along) * side * Math.sign(r.v || 1);
       const nx = Math.cos(w.h) * side, nz = -Math.sin(w.h) * side, out = r.kx * nx + r.kz * nz;   // n points out of the road
       r.x = w.x; r.z = w.z;
@@ -250,7 +255,9 @@
     const before = r.progress, raw = p.s - mod(before, L);
     const step = raw > L / 2 ? raw - L : raw < -L / 2 ? raw + L : raw;
     r.progress = before + step;
-    r.idx = p.i; r.s = p.s; r.d = p.d; r.y = p.y;
+    r.idx = p.i; r.s = p.s; r.d = p.d;
+    // Taken fast, a knoll throws the kart up. Only for show: it can be steered all the same
+    if (field && field.along(p.s) < 1) { r.vy = Math.max((p.y - r.y) / DT, (r.vy || 0) - 45 * DT); r.y = Math.max(p.y, r.y + r.vy * DT); if (r.y - p.y > 2) r.vy = Math.min(r.vy, 0); } else { r.y = p.y; r.vy = 0; }
     const laps = clamp(Math.floor(r.progress / L), 0, LAPS);
     if (laps > r.laps) {
       r.laps = laps;
@@ -299,9 +306,9 @@
     for (let t = K.ROCKET_START; t <= far; t += 3.5) {
       const x = r.x + sin * t, z = r.z + cos * t, p = project(x, z, hint);
       hint = p.i;
-      if (back || Math.abs(p.d) <= K.ARC_D + p.half - HALF || t < K.ARC_NEAR) land = p;
+      const w = sides(p), in_ = HALF - K.ARC_D; if (back || p.d <= w.hi - in_ && p.d >= w.lo + in_ || t < K.ARC_NEAR) land = p;
     }
-    const room = K.ARC_D + land.half - HALF, d = clamp(land.d, -room, room), q = point(land.s, d);
+    const w = sides(land), d = clamp(land.d, w.lo + HALF - K.ARC_D, w.hi - HALF + K.ARC_D), q = point(land.s, d);
     return { x: q.x, z: q.z, y: land.y, s: land.s, d, idx: land.i };
   }
   /* The red rocket: up at 30 degrees, over karts and rails, down on its landing spot. Nothing touches it on the way. */
@@ -515,9 +522,10 @@
   /* Put an item on the road where it is now. Beyond the limit it is set back on it; returns the side it touched, or 0.
      Limits are given for a road of the usual width, and move with the rails where it is narrower or wider. */
   function place(it, usual) {
-    const p = project(it.x, it.z, it.idx), limit = usual + (p.half - HALF), side = p.d > limit ? 1 : p.d < -limit ? -1 : 0;
+    const p = project(it.x, it.z, it.idx), wall = sides(p), hi = wall.hi - (HALF - usual), lo = wall.lo + (HALF - usual), side = p.d > hi ? 1 : p.d < lo ? -1 : 0;
     it.idx = p.i; it.s = p.s; it.d = p.d; it.y = p.y;
-    if (side) { const w = point(p.s, side * limit); it.x = w.x; it.z = w.z; it.d = side * limit; }
+    it.turn = side > 0 ? wall.ht : wall.lt;
+    if (side) { it.d = side > 0 ? hi : lo; const w = point(p.s, it.d); it.x = w.x; it.z = w.z; }
     return side;
   }
   /* Closest the two came during this tick, squared */
@@ -548,7 +556,7 @@
   function ricochet(race, it) {
     const side = place(it, K.ROCKET_D);
     if (!side) return;
-    const c = at(it.s).h, along = wrapAngle(it.h - c), speed = Math.hypot(it.vx, it.vz);
+    const c = at(it.s).h + it.turn, along = wrapAngle(it.h - c), speed = Math.hypot(it.vx, it.vz);
     if (Math.sin(along) * side <= 0) return;
     it.h = wrapAngle(c - along); it.vx = Math.sin(it.h) * speed; it.vz = Math.cos(it.h) * speed;
     if (it.hush <= 0) { fx(race, 'bounce', it, -1, Math.abs(Math.sin(along))); it.hush = 0.12; }

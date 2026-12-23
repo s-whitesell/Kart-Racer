@@ -1,7 +1,10 @@
 /* The courses as pure maths (no rendering), shared by physics, AI, minimap and scenery.
    s = distance along the centre line from the start line; d = signed distance to the LEFT of it.
    Track is the course in use. Track.use(id) switches it for everybody; files that keep their own copies of its parts
-   refresh them through Track.follow(). The road may be of any width: `half` (centre line to guardrail) comes with every place. */
+   refresh them through Track.follow(). The road may be of any width: `half` (centre line to guardrail) comes with every place.
+   A course may also have an `alley`, a second way behind the houses, and a `field`, open ground with dirt paths, knolls and mud. Both
+   are measured by the same s and d as the road, so laps, places, items and the map need to know nothing about them; sides() says
+   where the walls are and ground() what is under the wheels. */
 {
   const HALF = 15;       // the usual half width, for which all driving and item distances are tuned
   const STEP = 2;        // spacing of samples along the centre line
@@ -19,10 +22,11 @@
     }
     return dense;
   }
-  /* Straights joined by round corners: [x, z, radius]. The first point lies on a straight and is the start line. */
-  function streets(corners) {
+  /* Straights joined by round corners: [x, z, radius]. The first point lies on a straight and is the start line. If it is not a loop the last one is the end. */
+  function streets(corners, loop = true) {
     const dense = [[corners[0][0], corners[0][1]]], n = corners.length;
     for (let i = 1; i < n; i++) {
+      if (!loop && i === n - 1) { dense.push(corners[i]); break; }
       const [ax, az] = corners[i - 1], [x, z, r] = corners[i], [bx, bz] = corners[(i + 1) % n];
       const la = Math.hypot(ax - x, az - z), lb = Math.hypot(bx - x, bz - z), ux = (ax - x) / la, uz = (az - z) / la, vx = (bx - x) / lb, vz = (bz - z) / lb;
       const half = Math.acos(ux * vx + uz * vz) / 2, back = r / Math.tan(half), ml = Math.hypot(ux + vx, uz + vz), far = r / Math.sin(half);
@@ -42,7 +46,25 @@
     };
   }
 
-  function build({ dense, height, half, pads, ...rest }) {
+  /* The way through the back streets, given as streets() corners in the world: its middle and direction beside every sample of the road,
+     and where it is a way of its own rather than part of the road's width */
+  function backstreet({ path, wide }, { pts, N, project }) {
+    const line = streets(path, false), d = new Float64Array(N).fill(NaN), turn = new Float64Array(N), seen = [];
+    let hint = project(line[0][0], line[0][1]).i;
+    for (let i = 1; i < line.length; i++) {
+      const [ax, az] = line[i - 1], [bx, bz] = line[i], long = Math.hypot(bx - ax, bz - az), h = Math.atan2(bx - ax, bz - az);
+      for (let u = 0; u < long; u += 0.5) { const q = project(ax + (bx - ax) * u / long, az + (bz - az) * u / long, hint); hint = q.i; seen.push({ s: q.s, d: q.d, h }); }
+    }
+    const from = seen[0].s, to = seen[seen.length - 1].s;
+    pts.forEach((p, i) => {
+      if (p.s < from || p.s > to) return;
+      let best = seen[0]; for (const q of seen) if (Math.abs(q.s - p.s) < Math.abs(best.s - p.s)) best = q;
+      d[i] = best.d; turn[i] = wrapAngle(best.h - p.h);
+    });
+    return { d, turn, wide, from, to, apart: i => d[i] - wide > pts[i].half + 0.4 };
+  }
+
+  function build({ dense, height, half, pads, alley: lane, field, ...rest }) {
     let total = 0;
     const cum = [0];
     for (let i = 1; i <= dense.length; i++) {
@@ -82,7 +104,7 @@
     /* World point d metres left of the centre line */
     function point(s, d) {
       const c = at(s);
-      return { x: c.x + Math.cos(c.h) * d, z: c.z - Math.sin(c.h) * d, y: c.y, h: c.h, half: c.half, i: c.i };
+      return { x: c.x + Math.cos(c.h) * d, z: c.z - Math.sin(c.h) * d, y: c.y + rise(s, d), h: c.h, half: c.half, i: c.i };
     }
     /* Nearest place on the course. With a hint only nearby road is searched, so nobody can jump to another part of the lap. */
     function project(x, z, hint) {
@@ -95,12 +117,46 @@
         const dx = x - a.x - ux * f, dz = z - a.z - uz * f, dist = dx * dx + dz * dz;
         if (dist < best) { best = dist; const u = f / a.len; out = { i, s: a.s + f, d: dx * uz - dz * ux, y: a.y + (b.y - a.y) * u, half: a.half + (b.half - a.half) * u }; }
       }
-      out.dist = Math.sqrt(best);
+      out.dist = Math.sqrt(best); out.y += rise(out.s, out.d);
       return out;
     }
 
+    /* ----- open ground: height above the centre line, and what it is made of: 0 firm, 1 grass, 2 mud ----- */
+    const wide = field && mod(field.to - field.from, L), along = s => mod(s - field.from, L) / wide;
+    const trail = (k, s) => { const u = along(s); return u >= 1 ? 0 : field.trails[k](u, 1); };
+    function rise(s, d) {
+      if (!field || !(along(s) < 1)) return 0;
+      let y = 0;
+      for (const [ks, kd, r, h] of field.knolls) { const q = ((s - ks) ** 2 + (d - kd) ** 2) / (r * r); if (q < 1) y += h * (1 - q) * (1 - q); }
+      return y;
+    }
+    const broad = s => { const u = along(s), t = Math.max(0, 1 - Math.min(u, 1 - u) * wide / 26); return field.path + 9 * t * t; };      // half as wide as the dirt road where they part and meet
+    /* Metres from the edge of the nearest path, and of the nearest mud; negative inside */
+    function trailEdge(s, d) { let best = Infinity; for (let k = 0; k < field.trails.length; k++) { const slope = (trail(k, s + 2) - trail(k, s - 2)) / 4; best = Math.min(best, Math.abs(d - trail(k, s)) / Math.hypot(1, slope)); } return best - broad(s); }
+    function mudEdge(s, d) { let best = Infinity; for (const [ms, md, rs, rd] of field.mud) { const a = Math.atan2((d - md) / rd, (s - ms) / rs), q = Math.hypot((s - ms) / rs, (d - md) / rd); best = Math.min(best, (q - 1 - 0.1 * Math.sin(3 * a + ms) - 0.06 * Math.sin(5 * a)) * Math.min(rs, rd)); } return best; }
+    function ground(s, d) { return !field || !(along(s) < 1) ? 0 : mudEdge(s, d) < 0 ? 2 : trailEdge(s, d) < 0 ? 0 : 1; }
+
+    /* ----- the walls either side of a place d metres left of the centre: lo and hi, and how far each turns away from the road's direction ----- */
+    const alley = lane && backstreet(lane, { pts, N, project }), walls = { lo: 0, hi: 0, lt: 0, ht: 0 };
+    function sides(p) {                                            // p: { i, d, half } as from project()
+      const w = walls, i = p.i, q = pts[i];
+      w.hi = p.half; w.lo = -p.half; w.lt = w.ht = 0;
+      if (field) { const t = Math.atan((pts[(i + 1) % N].half - q.half) / q.len); w.ht = t; w.lt = -t; }
+      if (alley && alley.d[i] === alley.d[i]) {
+        const mid = alley.d[i], lo = mid - alley.wide, hi = mid + alley.wide;
+        if (!alley.apart(i)) { if (hi > w.hi) { w.hi = hi; w.ht = alley.turn[i]; } }
+        else if (p.d > (lo + p.half) / 2) { w.lo = lo; w.hi = hi; w.lt = w.ht = alley.turn[i]; }
+      }
+      return w;
+    }
+
+    // where an alley or a path has them, they lie in its middle
+    const nearest = s => pts.reduce((b, p, i) => (Math.abs(p.s - s) < Math.abs(pts[b].s - s) ? i : b), 0);
+    const strips = [...pads, ...(lane ? lane.pads.map(s => [s, alley.d[nearest(s)]]) : []), ...(field ? field.pads.map(([k, s]) => [s, trail(k, s)]) : [])];
     // Boost strips: where along the lap, and how far left of centre
-    return { zones: {}, traffic: null, cows: null, ...rest, pts, N, L, HALF, pads: pads.map(([s, d]) => ({ s, d, ...point(s, d) })), at, point, project, wrapAngle, mod };
+    /* Five item boxes in a row across the road; in the field they hang over the paths */
+    const spread = [-10, -5, 0, 5, 10], boxesAt = s => (field && along(s) < 1 ? [trail(2, s) - 2.6, trail(2, s) + 2.6, trail(1, s), trail(0, s) - 2.6, trail(0, s) + 2.6] : spread.map(d => d * at(s).half / HALF));
+    return { zones: {}, traffic: null, cows: null, ...rest, alley: alley || null, field: field ? { ...field, trail, trailEdge, mudEdge, along, broad } : null, sides, ground, rise, boxesAt, pts, N, L, HALF, pads: strips.map(([s, d], i) => ({ s, d, ...point(s, d), aside: i >= pads.length })), at, point, project, wrapAngle, mod };
   }
 
   /* ---------- the courses, in race order ---------- */
@@ -111,16 +167,27 @@
       id: 'redwood', name: 'Redwood Ramble',
       dense: streets([
         [250, -330], [105, -330, 30], [105, -215, 30], [-35, -215, 30], [-35, -322, 32], [-180, -322, 60], [-262, -208, 60], [-398, -238, 55], [-446, -118, 60], [-328, -62, 50], [-345, 62, 50], [-482, 72, 50], [-505, 195, 58], [-392, 226, 55],
-        [-368, 412, 38], [-245, 392, 50], [-196, 282, 50], [-78, 284, 52], [-32, 392, 50], [92, 402, 60], [150, 290, 58], [62, 190, 52], [112, 86, 55], [240, 108, 60], [326, 214, 58], [446, 172, 72], [432, 20, 90], [338, -66, 80], [402, -186, 90], [384, -330, 45],
+        [-368, 412, 38], [-245, 392, 50], [-196, 282, 50], [-78, 284, 52], [-32, 392, 50], [120, 362, 260], [292, 205, 260], [446, 172, 72], [432, 20, 90], [338, -66, 80], [402, -186, 90], [384, -330, 45],
       ].map(([x, y, r]) => [-x, y, r])),
-      height: keyed([[0, 6], [560, 6.5], [700, 9], [860, 15], [1030, 23], [1190, 27], [1360, 36], [1520, 40], [1700, 43], [1850, 42], [1990, 34], [2100, 26], [2260, 16], [2400, 11.5], [2510, 14], [2640, 10], [2790, 13], [2930, 10], [3060, 13.5], [3190, 11], [3300, 12], [3460, 6.5], [3560, 6]]),
-      half: keyed([[0, 13], [90, 13], [120, 12], [1680, 12], [1750, 10.5], [2110, 10.5], [2180, 11], [2920, 11], [2960, 12], [3560, 12], [3600, 13]]),
-      pads: [[36, 0], [300, 4], [530, -5], [795, 0], [1030, 4], [1138, -5], [1375, 0], [1775, -3.5], [1990, 4], [2110, 0], [2360, 4], [2515, -4], [2742, 4], [3062, -4], [3320, 5], [3590, 4]],
-      rows: [190, 660, 1262, 1875, 2455, 2920, 3430],
-      zones: { town: 566, detour: 1700, forest: 2130, dirt: [1700, 2925], bridge: [3040, 3088] },
-      // side roads: s where the bend starts, way it leaves (+1 onwards), how sharply, and metres of straight before the dark
-      traffic: { lane: 5.5, speed: 19.6, slow: 12, fast: 566, count: 13, ends: [{ s: 78, way: -1, angle: Math.PI / 2, radius: 13, out: 16 }, { s: 1592, way: 1, angle: 1.08, radius: 26, out: 34 }] },
-      cows: [[2212, 2], [2332, 3], [2565, 2], [2692, 3], [2805, 2]],
+      height: keyed([[0, 6], [560, 6.5], [700, 9], [860, 15], [1030, 23], [1190, 27], [1360, 36], [1520, 40], [1700, 43], [1850, 42], [1990, 34], [2100, 26], [2250, 15], [2400, 11.5], [2540, 13], [2670, 10], [2744, 13.5], [2874, 11], [2984, 12], [3144, 6.5], [3244, 6]]),
+      half: keyed([[0, 13], [90, 13], [120, 12], [1680, 12], [1750, 10.5], [2110, 10.5], [2184, 11], [2246, 50], [2574, 50], [2652, 12], [3244, 12], [3284, 13]]),
+      pads: [[36, 0], [300, 4], [795, 0], [1030, 4], [1138, -5], [1375, 0], [1775, -3.5], [1990, 4], [2110, 0], [2746, -4], [3004, 5], [3274, 4]],
+      rows: [190, 660, 1262, 1875, 2420, 2704, 3114],
+      zones: { town: 566, detour: 1700, forest: 2130, dirt: [1700, 2676], bridge: [2724, 2772] },
+      // side roads: s where the bend starts, way it leaves (+1 onwards), how sharply, and metres of straight before the dark. `left` is where the oncoming side has its own
+      traffic: { lane: 5.5, speed: 19.6, slow: 12, fast: 566, count: 13, ends: [{ s: 78, way: -1, angle: Math.PI / 2, radius: 13, out: 16, left: { s: 700, angle: 1.08, radius: 26, out: 34 } }, { s: 1592, way: 1, angle: 1.08, radius: 26, out: 34 }] },
+      cows: [[2196, 2], [2296, 3], [2376, 3], [2466, 4], [2548, 3]],
+      // straight on where the street turns, and between the backs of the houses
+      alley: { path: [[28, -262], [28, -345, 44], [88, -345, 60], [160, -327]], wide: 4.5, pads: [478, 500, 522, 544, 566] },
+      field: {
+        from: 2190, to: 2655, path: 4.6,
+        // paths from one end of the field (0) to the other (1), metres left of the middle; the racers use the first three
+        trails: [[[0, 0], [0.16, 24], [0.32, 38], [0.5, 20], [0.64, 34], [0.8, 20], [1, 0]], [[0, 0], [0.2, -4], [0.35, 9], [0.5, -9], [0.66, 6], [0.82, -4], [1, 0]], [[0, 0], [0.16, -24], [0.34, -36], [0.52, -18], [0.68, -37], [0.82, -18], [1, 0]], [[0, 0], [0.16, -24], [0.34, -36], [0.64, 34], [0.8, 20], [1, 0]]].map(keyed),
+        pads: [[0, 2318], [0, 2500], [1, 2560], [2, 2330], [2, 2510]],
+        // s, d and how far they reach: knolls with their height, mud along and across
+        knolls: [[2310, -14, 17, 3.3], [2350, -20, 16, 2.9], [2384, 14, 18, 3.8], [2400, 42, 16, 3.2], [2440, 2, 17, 3.5], [2450, -38, 16, 3.2], [2502, 18, 17, 3.6], [2530, -22, 17, 3.5], [2570, 8, 15, 2.6]],
+        mud: [[2356, 2, 9, 5], [2392, -14, 11, 7], [2322, 22, 9, 5.5], [2472, 14, 10, 6], [2488, -23, 9, 5], [2524, -4, 9, 5], [2432, 34, 9, 6]],
+      },
     }),
     /* A lap of a seaside town and the cliffs beyond it. `zones` names what the road runs through, `highway` is where the traffic lives. */
     coast: () => build({

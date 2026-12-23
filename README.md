@@ -51,9 +51,14 @@ The tracks are raced in this order.
 
 | Track | Lap | What to expect |
 | --- | --- | --- |
-| Redwood Ramble | 3.6 km | A plaza town, a two-way highway through redwoods, roadworks, and a dirt road through a farm valley with crossing cows |
+| Redwood Ramble | 3.3 km | A plaza town, a two-way highway through redwoods, roadworks, and a farm valley with crossing cows |
 | Pelican Coast | 3.0 km | A seaside town at sunset, a cliff highway with slow traffic, tunnels, a bridge and a pier |
 | Sunway Loop | 1.7 km | A sunny island circuit with no traffic |
+
+Redwood Ramble has two places where you choose your way:
+
+- **The alley** runs behind the houses on the way out of town. It is narrow, but has no traffic and a row of five boost strips.
+- **The open field** in the farm valley has several dirt paths, with boost strips and item boxes along them. Grass slows you a little and mud slows you a lot. A boost carries you over grass, and a star over both. Hit a knoll fast and you take off.
 
 ## Power-ups
 
@@ -76,7 +81,8 @@ Drive through an item box to get one.
 | --- | --- |
 | `main.js` | Screens, input, cameras, on-screen display and the main loop |
 | `race.js` | Race rules, driving physics, collisions and power-up behaviour, in fixed 60 Hz steps with no drawing |
-| `track.js` | The shape of each track, its boost strips and its item boxes |
+| `track.js` | The shape of each track, its boost strips and item boxes, and Redwood Ramble's alley and field |
+| `ways.js` | Which way each rival takes through the alley and the field |
 | `traffic.js`, `highway.js` | Slow traffic, two-way traffic and cows |
 | `original.js`, `cruiser.js`, `planner.js` | The 50cc, 100cc and 150cc rivals |
 | `driver.js`, `brain.js` | The neural network rivals: the code that runs the network, and its trained weights |
@@ -89,6 +95,6 @@ Drive through an item box to get one.
 | `cinema.js` | The cameras that film the race after you finish |
 | `audio.js` | Sound effects and music, all generated in code |
 
-The network has 64 inputs, one hidden layer of 48 and 3 outputs (steer, drift, brake), which makes 3,267 weights. It uses the same controls as a player. A hand-written reflex steers it around traffic.
+The network has 64 inputs, one hidden layer of 48 and 3 outputs (steer, drift, brake), which makes 3,267 weights. It uses the same controls as a player. Hand-written code steers it around traffic and through the alley.
 
 [`training/`](training/README.md) has the code that trained the network, the saved weights and logs, and the game's tests.

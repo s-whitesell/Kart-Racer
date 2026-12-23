@@ -351,6 +351,7 @@
         g.gain.setValueAtTime(0.55, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.6);
         n.connect(f); f.connect(g); g.connect(master); n.start(t); n.stop(t + 0.65); tone(110, t, 0.35, 'square', 0.16, 0.35);
       }
+      else if (name === 'mud') { tone(150, t, 0.16, 'sine', 0.3, 0.4); tone(95, t + 0.07, 0.22, 'triangle', 0.22, 0.5); }
       else if (name === 'moo') for (const [type, vol, part] of [['sawtooth', 0.1, 1], ['triangle', 0.16, 1.01]]) { tone(196 * part, t, 0.22, type, vol, 0.78); tone(152 * part, t + 0.16, 0.75, type, vol, 0.82); }
       else if (name === 'finish') [65, 69, 72, 77, 72, 77, 81].forEach((n, i) => tone(midi(n), t + i * 0.13, 0.32, 'square', 0.11));
     },

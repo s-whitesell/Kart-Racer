@@ -18,7 +18,7 @@ The logs show the results of each run. The exact command lines were not saved, s
     node bc.js 1 runs/new-copy 75
     bash brain.sh runs/new.best.json
 
-Training runs on `game-snapshots/final`, the game as it was then: one track, no traffic, three power-ups. The live game has changed a lot since. Set `GAME=/some/js/folder/` to use another copy; newer versions also need `highway.js` and `traffic.js` added to the load list in `common.js`.
+Training runs on `game-snapshots/final`, the game as it was then: one track, no traffic, three power-ups. The live game has changed a lot since. Set `GAME=/some/js/folder/` to use another copy; newer versions also need `ways.js`, `highway.js` and `traffic.js` added after `track.js` to the load list in `common.js`.
 `frozen` and `frozen2` are earlier snapshots. `hand_*.js`, `tune.js`, `opt*.sh`, `field.js`, `solo2.js`, `meas.js`, `cost.js`, `v1.js` and `railpack.js` are small measuring and tuning scripts, kept as they were; some may need their paths adjusted.
 
 ## Tests
