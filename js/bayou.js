@@ -3,7 +3,7 @@
    Placement is by Track (s along the lap, d left of the centre) or map(x, y), x to the right and y up as on the minimap. Seeded. */
 World.sets.bayou = renderer => {
   const T = THREE, Track = globalThis.Track.course('bayou'), { pts, N, L, zones, alley, field } = Track, TAU = Math.PI * 2;
-  const { Batch, shape, unitBall, canvas, texture, fitText, makePlants, makeSun, smooth, lerp, clamp01, decal } = World.tools, { prism, hip, arch, plane } = World.tools;
+  const { Batch, trim, tiles, fit, LAST, shape, unitBall, canvas, texture, fitText, makePlants, makeSun, smooth, lerp, clamp01, decal } = World.tools, { prism, hip, arch, plane } = World.tools;
   const SECTORS = 24, WATER = 0.35, DUSK = { fog: '#c9798c', low: '#ff9a6a', mid: '#a4508f', high: '#33296b' }, NIGHT = { fog: '#28305e', low: '#4a4a8c', mid: '#232a5c', high: '#0b1030' };
   const LAMP = '#ffd98a', WINDOW = ['#ffd27a', '#ffc25e', '#ffe3a0', '#ffb04e'], CARNIVAL = ['#8a3fd1', '#22b066', '#ffc931'], WALLS = ['#e8a28a', '#f2cf8a', '#8fc7b5', '#d98aa0', '#9fb4dd', '#f0e2c8', '#c9a3d8', '#e9b56a', '#7fb0a0'], SHUTTER = ['#2f6f62', '#35518a', '#7a3550', '#3f6b3c', '#5a3f7c'], IRON = '#2a2740', SKIN = ['#8a5a3c', '#c98a62', '#f0c09a', '#6a4430', '#e0a67e'];
   let seed = 31;
@@ -34,7 +34,7 @@ World.sets.bayou = renderer => {
           #include <colorspace_fragment>
         }`,
     }));
-    sky.frustumCulled = false; sky.renderOrder = -1; group.add(sky);
+    sky.frustumCulled = false; sky.renderOrder = LAST; group.add(sky);
   }
   /* Soft glows round lamps, fireflies: one cloud of points each */
   function glows(list, wander) {
@@ -69,7 +69,7 @@ World.sets.bayou = renderer => {
       if (!i || !j) continue; const k = [q - W - 1, q - W, q - 1, q]; if (k.every(n => dist[n] < -4)) continue; idx.push(k[0], k[2], k[1], k[1], k[2], k[3]);
     }
     const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(P, 3)); g.setAttribute('color', new T.Float32BufferAttribute(C, 3)); g.setIndex(idx); g.computeVertexNormals();
-    const m = new T.Mesh(g, new T.MeshLambertMaterial({ vertexColors: true })); m.receiveShadow = true; group.add(m);
+    const m = new T.Mesh(g, new T.MeshLambertMaterial({ vertexColors: true })); m.receiveShadow = true; tiles(group, m, 300);
     return { y };
   })();
   {
@@ -84,7 +84,7 @@ World.sets.bayou = renderer => {
           gl_FragColor = vec4(mix(c, haze, smoothstep(90., 620., far)), 1.);
           #include <colorspace_fragment>
         }`,
-    })); group.add(sea);
+    })); sea.renderOrder = LAST - 1; group.add(sea);
   }
 
   /* ---------- road ---------- */
@@ -266,7 +266,7 @@ World.sets.bayou = renderer => {
     const s = rnd(a, b) % L, side = pick([1, -1]), p = Track.point(s, side * (Track.at(s).half + rnd(1.3, 2.9))); if (inDoorway(s) || s > 14 && s < 33) continue; const f = fans[i % 2], c = pick([...CARNIVAL, '#ff6fae', '#3fb6c9']), skin = pick(SKIN), k = rnd(0.85, 1.1), h = p.h - side * Math.PI / 2, o = new Batch().cyl(c, [0, 0.75, 0], 0.42, 1.3, { top: 0.55, sides: 6 }).ball(skin, [0, 1.72, 0], 0.36, 6, 5);
     for (const e of [-1, 1]) if (rnd() < 0.7) o.cyl(skin, [e * 0.42, 1.65, 0.05], 0.09, 0.9, { sides: 4, r: [0, 0, -e * 0.35] }); for (const e of [-1, 1]) o.ball('#1a1430', [e * 0.13, 1.78, 0.33], 0.06, 4, 3); if (rnd() < 0.5) o.cyl(pick(CARNIVAL), [0, 2.1, 0], 0.3, 0.45, { top: 0.1, sides: 5 }); f.stamp(o, p.x, p.y + 0.1, p.z, h, k);
   }
-  const crowd = fans.map(f => { const m = f.mesh(Kit.toon); group.add(m); return m; });
+  const crowd = fans.map(f => { const m = trim(f.mesh(Kit.toon)); group.add(m); return m; });
   /* The halls floats and streetcars come out of */
   Track.routes.forEach((r, k) => { for (const s of [r.from, r.to]) for (const e of k ? [-1, 1] : [1]) { const c = Track.at(s), p = Track.point(s, e * (c.half + 8.5)), o = new Batch(), paint = k ? '#7a3fc0' : '#3f7a5c'; for (const x of [-3.7, 3.7]) o.box(paint, [x, 3.6, 0], [0.7, 8, 17]); o.box(paint, [0, 8, 0], [8.1, 1.6, 17]).add(prism(), '#5a4a68', [0, 8.7, 0], [0, 0, 0], [9, 2.6, 18]).box('#1a1430', [0, 3.6, (s === r.from ? -1 : 1) * r.way * (r.way > 0 ? 8 : -8) * r.way], [7, 7.6, 0.4]).box('#ffc931', [0, 7.3, 8.6], [6.4, 0.5, 0.3]).box('#ffc931', [0, 7.3, -8.6], [6.4, 0.5, 0.3]); const l = new Batch(); for (const z of [-8.75, 8.75]) { for (let i = 0; i <= 8; i++) for (const x of [-3.3, 3.3]) l.ball(CARNIVAL[i % 3], [x, 0.6 + i * 0.8, z], 0.2, 5, 4); for (let i = 1; i < 8; i++) l.ball(CARNIVAL[i % 3], [-3.3 + i * 0.83, 7.3, z], 0.2, 5, 4); l.add(shape('star5', () => { const q = new T.Shape(); for (let i = 0; i < 10; i++) { const a = i * Math.PI / 5, k = i % 2 ? 0.42 : 1; q[i ? 'lineTo' : 'moveTo'](Math.sin(a) * k, Math.cos(a) * k); } return new T.ShapeGeometry(q); }), '#ffe08a', [0, 9.4, z + (z > 0 ? 0.4 : -0.4)], [0, z > 0 ? 0 : Math.PI, 0], 0.9); }
     for (const x of [-4.1, 4.1]) for (let i = 0; i < 5; i++) o.box('#ffc931', [x, 3.8, -6.4 + i * 3.2], [0.1, 6.4, 0.35]); at(bright, s).stamp(l, p.x, p.y, p.z, c.h); at(near, s).stamp(o, p.x, p.y, p.z, c.h); } });
@@ -341,13 +341,13 @@ World.sets.bayou = renderer => {
   /* Bonfires of stacked logs along the levees */
   const pyres = []; for (const [s, e] of [[1918, 1], [1944, -1], [1972, 1], [2000, -1], [2030, 1], [1296, -1], [1306, 1]]) { const p = Track.point(s, e * (Track.at(s).half + 9)), y = p.y - 3.2, o = new Batch(); for (let i = 0; i < 9; i++) { const a = i * TAU / 9; o.cyl(i % 2 ? '#6a4a36' : '#7d5a40', [Math.cos(a) * 1.7, 3.4, Math.sin(a) * 1.7], 0.3, 7.6, { sides: 5, r: [-Math.sin(a) * 0.42, 0, Math.cos(a) * 0.42] }); } at(near, s).stamp(o, p.x, y, p.z); pyres.push({ x: p.x, y: y + 0.6, z: p.z, i: pyres.length }); halo(p.x, y + 4, p.z, 13, '#ff7a24'); }
   const tongues = new T.InstancedMesh(new T.ConeGeometry(1, 1, 7).translate(0, 0.5, 0), new T.MeshBasicMaterial(), pyres.length * 4); tongues.frustumCulled = false; group.add(tongues); for (let i = 0; i < pyres.length * 4; i++) tongues.setColorAt(i, tint.set(['#ff6a1f', '#ff9a2e', '#ffc93f', '#fff0a8'][i % 4]));
-  const burn = t => { const m = new T.Matrix4(); pyres.forEach((p, n) => { for (let k = 0; k < 4; k++) { const a = k * 2.1 + n, w = [2.3, 1.7, 1.2, 0.7][k], h = [6.4, 8, 6, 4][k] * (0.85 + 0.22 * Math.sin(t * (7 + k) + n * 2 + k)); m.makeScale(w, h, w).setPosition(p.x + Math.cos(a) * 0.35, p.y, p.z + Math.sin(a) * 0.35); tongues.setMatrixAt(n * 4 + k, m); } }); tongues.instanceMatrix.needsUpdate = true; };
+  const burn = t => { const m = new T.Matrix4(); pyres.forEach((p, n) => { for (let k = 0; k < 4; k++) { const a = k * 2.1 + n, w = [2.3, 1.7, 1.2, 0.7][k], h = [6.4, 8, 6, 4][k] * (0.85 + 0.22 * Math.sin(t * (7 + k) + n * 2 + k)); m.makeScale(w, h, w).setPosition(p.x + Math.cos(a) * 0.35, p.y, p.z + Math.sin(a) * 0.35); tongues.setMatrixAt(n * 4 + k, m); } }); tongues.instanceMatrix.needsUpdate = true; fit(tongues, 10); };
 
   /* Things on the horizon */
   for (let i = 0; i < 26; i++) { const x = rnd(-300, 520), z = -rnd(480, 640), h = rnd(20, 78), w = rnd(16, 30); far[i % 3].box('#4a3f70', [x, h / 2, z], [w, h, w]); for (let k = 0; k < h / 5; k++) bright[i % 3].box(pick(WINDOW), [x + rnd(-w / 2.4, w / 2.4), rnd(4, h - 3), z + w / 2 + 0.1], [1.6, 1.8, 0.1]); }
 
   const glow = new T.MeshBasicMaterial({ vertexColors: true }), cull = [];
-  for (const [list, skin, casts, reach] of [[near, Kit.toon, true, 430], [far, Kit.toon, false, 700], [bright, glow, false, 520], [minor, Kit.toon, false, 230]]) for (const b of list) if (b.size) { const m = b.mesh(skin, casts); m.geometry.computeBoundingSphere(); group.add(m); cull.push([m, reach]); }
+  for (const [list, skin, casts, reach] of [[near, Kit.toon, true, 430], [far, Kit.toon, false, 700], [bright, glow, false, 520], [minor, Kit.toon, false, 230]]) for (const b of list) if (b.size) { const m = b.mesh(skin, casts); m.geometry.computeBoundingSphere(); group.add(trim(m)); cull.push([m, reach]); }
   glows(halos); { const flies = []; for (let i = 0; i < 260; i++) { const s = rnd(1330, 1920), p = Track.point(s, rnd(-48, 48)); flies.push({ x: p.x, y: 1.6 + rnd(0.6, 6), z: p.z, r: 0.9, c: '#d8ff6a' }); } glows(flies, true); }
 
   /* Mist lying between the tombs and over the shallows */
@@ -428,14 +428,14 @@ World.sets.bayou = renderer => {
   const A = {}, B = {}; for (const k in DUSK) { A[k] = new T.Color(DUSK[k]); B[k] = new T.Color(NIGHT[k]); } const mist = new T.Color('#9fa3cc'), swampy = new T.Color('#4a8078'); let thick = 0, damp = 0, last = null;
   const update = (t, focus, race, lag = 0) => {
     time.value = t; if (!focus) return; follow(focus);
-    const p = race?.player, k = p ? clamp01(p.progress / (2 * L) * 1.15) : 0.12; dark.value = k; veil.value = Math.max(thick * 0.95, damp * 0.8); for (const n of ['low', 'mid', 'high']) skyTone[n].value.copy(A[n]).lerp(B[n], k);
+    const p = race?.player || race?.eye, k = p ? clamp01(p.progress / (race.laps * L) * 1.15) : 0.12; dark.value = k; veil.value = Math.max(thick * 0.95, damp * 0.8); for (const n of ['low', 'mid', 'high']) skyTone[n].value.copy(A[n]).lerp(B[n], k);
     sun.color.set('#ffb08a').lerp(tint.set('#a8b8ff'), smooth(0.2, 0.7, k)); sun.intensity = lerp(2.1, 1.35, k); if (hemi) hemi.intensity = lerp(1.6, 1.25, k);
     // fog gathers in the cemetery and the swamp
     const i = Track.project(focus.x, focus.z).s, wantA = smooth(640, 720, i) * (1 - smooth(1000, 1090, i)), wantB = smooth(1300, 1420, i) * (1 - smooth(1840, 1960, i)), jump = last === null ? 1 : Math.min(1, Math.max(0, t - last) * 1.6); last = t; thick += (wantA - thick) * jump; damp += (wantB - damp) * jump;
     haze.value.copy(A.fog).lerp(B.fog, k).lerp(tint.copy(mist).multiplyScalar(lerp(1, 0.55, k)), thick * 0.9).lerp(tint.copy(swampy).multiplyScalar(lerp(1, 0.5, k)), damp * 0.8);
     const fog = group.parent?.fog; if (fog && group.visible) { fog.color.copy(haze.value); fog.near = lerp(lerp(130, 8, thick), 26, damp); fog.far = lerp(lerp(780, 125, thick), 235, damp); }
     movers(race, lag, focus, t); crowd.forEach((m, n) => { m.position.y = 0.32 * Math.abs(Math.sin(t * 5 + n * 1.57)); }); burn(t); if (Math.hypot(focus.x - pts[12].x, focus.z - pts[12].z) < 220) band.forEach((m, n) => { m.visible = true; m.position.y = m.userData.y + 0.22 * Math.abs(Math.sin(t * 7.4 + n)); m.rotation.y = m.userData.h + 0.35 * Math.sin(t * 3.7 + n); m.rotation.x = -0.1 - 0.12 * Math.sin(t * 7.4 + n); }); else band.forEach(m => { m.visible = false; }); wheels.forEach(w => { w.rotation.x = t * 0.9; });
-    for (let n = 0; n < PUFFS; n++) { const q = smokeAt[n % 2], u = (t * 0.12 + n / PUFFS) % 1, r = 1 + 4.5 * u; smoke.setMatrixAt(n, m4.makeScale(r, r, r).setPosition(q.x + 26 * u * u, q.y + 20 * u, q.z + Math.sin(n) * 2 * u)); } smoke.instanceMatrix.needsUpdate = true;
+    for (let n = 0; n < PUFFS; n++) { const q = smokeAt[n % 2], u = (t * 0.12 + n / PUFFS) % 1, r = 1 + 4.5 * u; smoke.setMatrixAt(n, m4.makeScale(r, r, r).setPosition(q.x + 26 * u * u, q.y + 20 * u, q.z + Math.sin(n) * 2 * u)); } smoke.instanceMatrix.needsUpdate = true; fit(smoke, 1);
     veils.visible = thick + damp > 0.1; fireworks.visible = k > 0.42 && thick < 0.5; if (fireworks.visible) bang(t);
     for (const [m, reach] of cull) { const { center: c, radius } = m.geometry.boundingSphere, r = Math.min(reach, fog ? fog.far : 999); m.visible = Math.hypot(c.x - focus.x, c.z - focus.z) < radius + r; }
   };

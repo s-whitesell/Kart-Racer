@@ -52,7 +52,7 @@
   }
 
   /* entries: [{character, vehicle, bike, stats:{speed,accel,handling,weight}, isPlayer}] in grid order */
-  function create(entries, rand = Math.random, { items = true, speed = 1 } = {}) {      // speed: the class's multiplier, the same for every racer
+  function create(entries, rand = Math.random, { items = true, speed = 1, laps = LAPS } = {}) {      // speed: the class's multiplier, the same for every racer
     const racers = entries.map((e, i) => {
       const back = 9 + Math.floor(i / 3) * 7.5 + (i % 3) * 2, p = point(-back, 7 - (i % 3) * 7);
       const pr = project(p.x, p.z);
@@ -69,7 +69,7 @@
       return r;
     });
     return {
-      racers, time: 0, running: false, over: false, result: null, player: racers.find(r => r.isPlayer), rand, events: [],
+      racers, laps, time: 0, running: false, over: false, result: null, player: racers.find(r => r.isPlayer), rand, events: [],
       traffic: Traffic.create(rand), boxes: items ? BOXES.map(b => ({ ...b })) : [], items: [], fires: [], honks: [], nextItem: 0, fx: [],
     };
   }
@@ -268,11 +268,11 @@
       r.high = r.y - p.y;
     } else { r.high = 0; r.leap = false; if (!Elements.air(r, p)) { r.y = p.y; r.vy = 0; } }
     if (Track.rules) Track.rules.settle(race, r, p);
-    const laps = clamp(Math.floor(r.progress / L), 0, LAPS);
+    const laps = clamp(Math.floor(r.progress / L), 0, race.laps);
     if (laps > r.laps) {
       r.laps = laps;
       if (r.isPlayer) race.events.push('lap');
-      if (laps === LAPS && r.finishTime == null) r.finishTime = race.time + DT * clamp((LAPS * L - before) / step, 0, 1);
+      if (laps === race.laps && r.finishTime == null) r.finishTime = race.time + DT * clamp((race.laps * L - before) / step, 0, 1);
     }
     if (r.spin <= 0) for (const q of pads) if (Math.abs(p.d - q.d) < 3.4 && Math.abs(p.s - q.s) < 3.5) {
       if (r.boost < 0.9 && r.isPlayer) race.events.push('boost');
@@ -621,6 +621,12 @@
     }
   }
 
+  /* The scoreboard as things stand */
+  const board = race => standings(race).map((r, i) => ({
+    place: i + 1, id: r.id, character: r.character, vehicle: r.vehicle, isPlayer: !!r.isPlayer, type: r.type,
+    time: r.finishTime, lap: Math.min(race.laps, r.laps + 1), toGo: Math.max(0, race.laps * L - r.progress),
+  }));
+
   /* One 60 Hz tick. Returns true on the tick in which the player finishes. */
   function step(race) {
     if (!race.running || race.over) return false;
@@ -628,9 +634,12 @@
     if (racers.length > 1) for (const r of racers) draft(race, r);
     for (const r of racers) {
       if (driven(r)) {
-        Elements.think(race, r); if (Track.rules) Track.rules.guide(race, r);
-        if (Track.hazard) Track.hazard.think(race, r);
-        if (r.v < 12) r.input.brake = false;                       // rivals never need reverse: after a crash they just get going again
+        if (r.ai.mind?.free) Neural.think(race, r);                // drives on its own
+        else {
+          Elements.think(race, r); if (Track.rules) Track.rules.guide(race, r);
+          if (Track.hazard) Track.hazard.think(race, r);
+          if (r.v < 12) r.input.brake = false;                     // rivals never need reverse: after a crash they just get going again
+        }
         if (tactics) tactics.useItem(race, r);
       }
       Elements.feel(race, r);
@@ -654,10 +663,7 @@
     race.time += DT;
     if (race.player && race.player.finishTime != null && !race.result) {
       race.over = true; race.running = false;
-      race.result = standings(race).map((r, i) => ({
-        place: i + 1, id: r.id, character: r.character, vehicle: r.vehicle, isPlayer: !!r.isPlayer, type: r.type,
-        time: r.finishTime, lap: Math.min(LAPS, r.laps + 1), toGo: Math.max(0, LAPS * L - r.progress),
-      }));
+      race.result = board(race);
       return true;
     }
     return false;
@@ -670,5 +676,5 @@
     p.ai.mind = mind; race.over = false; race.running = true;
   }
 
-  globalThis.Race = { create, goOn, step, standings, aim, backward, odds, spinOut, knock, fx, LAPS, DT, K };
+  globalThis.Race = { create, goOn, step, standings, board, aim, backward, odds, spinOut, knock, fx, LAPS, DT, K };
 }

@@ -36,6 +36,7 @@
     return best;
   }
   const slips = (l => [...l[-1].slips, ...l[1].slips])(Highway.line('redwood'));
+  const inBlock = q => q.town && q.e < 0;                          // one leads into a block of the town, the others off the edge of the course
   const slipAt = (x, z) => { let best = Infinity, y = 0; for (const q of slips) for (let i = 0; i < q.list.length; i += 3) { const p = q.list[i], e = (p.x - x) ** 2 + (p.z - z) ** 2; if (e < best) { best = e; y = p.y; } } return { D: Math.sqrt(best), y }; };
   /* The old highway runs straight on behind the roadblock */
   const END = Track.at(1674), ahead = (u, d = 0) => ({ x: END.x + Math.sin(END.h) * u + Math.cos(END.h) * d, z: END.z + Math.cos(END.h) * u - Math.sin(END.h) * d, y: END.y });
@@ -168,7 +169,8 @@
         g.fillStyle = c; g.fillRect(0, 0, w, h); g.fillStyle = 'rgba(255,255,255,.2)'; for (const [x, y, r, q] of [[60, 60, 90, 60], [610, 40, 100, 50], [30, 300, 80, 70], [640, 310, 110, 60], [340, 350, 120, 40]]) { g.beginPath(); g.ellipse(x, y, r, q, x * 0.01, 0, 7); g.fill(); }
         g.fillStyle = c1; fitText(g, brand, w / 2, h * 0.42, 110, w - 90); g.fillStyle = c2; fitText(g, line, w / 2, h * 0.74, 44, w - 100); g.strokeStyle = '#ffffff'; g.lineWidth = 18; g.strokeRect(0, 0, w, h);
       }));
-      [['CIDER ST', '#a8433a'], ['MAIN ST', '#35597f'], ['VINE ST', '#6a3f7a']].forEach(([t, c], i) => cell('street' + i, (i % 2) * 256, 1024 + (i >> 1) * 128, 256, 128, (w, h) => { g.fillStyle = '#fff3d6'; g.fillRect(0, 0, w, h); g.fillStyle = c; g.fillRect(7, 7, w - 14, h - 14); g.fillStyle = '#fff3d6'; fitText(g, t, w / 2, h / 2 + 4, 58, w - 36); }));
+      [['CIDER ST', '#a8433a'], ['MAIN ST', '#35597f'], ['VINE ST', '#6a3f7a']].forEach(([t, c], i) => cell('street' + i, (i % 2) * 256, 1024 + (i >> 1) * 128, 256, 128, (w, h) => { g.fillStyle = '#fff3d6'; g.fillRect(0, 0, w, h); g.fillStyle = c; g.fillRect(7, 7, w - 14, h - 14); g.fillStyle = '#fff3d6'; fitText(g, t, w / 2, i ? h / 2 + 4 : h * 0.33, 58, w - 36); if (i) return;
+        g.fillStyle = '#ffcf3a'; g.fillRect(14, h * 0.58, w - 28, h * 0.32); g.fillStyle = '#1f1f26'; fitText(g, 'ONCOMING CARS', w / 2, h * 0.75, 30, w - 44); }));
       cell('either', 256, 1152, 256, 128, (w, h) => { g.fillStyle = '#1f1f26'; g.fillRect(0, 0, w, h); g.fillStyle = '#ffcf3a'; g.fillRect(6, 6, w - 12, h - 12); g.fillStyle = '#1f1f26'; for (const e of [-1, 1]) { g.beginPath(); for (const [x, y] of [[14, -14], [58, -14], [58, -42], [108, 0], [58, 42], [58, 14], [14, 14]]) g.lineTo(w / 2 + e * x, h / 2 + y); g.fill(); } });
       const plate = (name, x, y, w, c, ink, lines) => cell(name, x, y, w, 212, (w, h) => { g.fillStyle = ink; g.fillRect(0, 0, w, h); g.fillStyle = c; g.fillRect(10, 10, w - 20, h - 20); g.fillStyle = ink; lines.forEach((t, i) => fitText(g, t, w / 2, h * (i + 1) / (lines.length + 1) + (lines.length > 1 ? (i ? 14 : -10) : 4), lines.length > 1 ? 76 : 96, w - 60)); });
       plate('closed', 0, 1622, 512, '#ffffff', '#1f1f26', ['ROAD CLOSED', 'gone fishing']);
@@ -279,9 +281,16 @@
     const bar = (o, s0, s1, d, wide) => strip(o, s0, s1, () => [d + wide / 2, d - wide / 2], 0.035, 1, (f, q, t) => [f, t]);
     group.add(stripMesh(o => {
       for (const [s, d, n] of [[144, 0, 5], [157, SIDE, 3], [157, -SIDE, 3], [229, 0, 5], [334, -SIDE, 3], [342, 0, 5], [426, -SIDE, 3], [508, 0, 5], [508, SIDE + 2, 2], [3244, 0, 5]]) for (let k = -n; k <= n; k++) bar(o, s, s + 3.4, d + k * 2, 1.1);
-      for (const [a, b] of town.blocks.slice(1, 4).concat([[350, 502]])) for (const d of [SIDE, -SIDE]) for (let s = a + 4; s < b - 4; s += 7) bar(o, s, s + 3.2, d, 0.26);
+      for (const [a, b] of town.blocks.slice(1, 4).concat([[350, 502]])) for (let s = a + 4; s < b - 4; s += 7) bar(o, s, s + 3.2, -SIDE, 0.26);
     }, new T.MeshLambertMaterial({ color: '#fff8e8', ...decal })));
-    group.add(stripMesh(o => { for (const [a, b] of [[8, 62], [76, 136], [168, 222], [352, 500], [520, zones.town]]) for (const d of [-0.32, 0.32]) bar(o, a, b, d, 0.26); }, new T.MeshLambertMaterial({ color: '#ffc640', ...decal })));
+    group.add(stripMesh(o => { for (const [a, b] of [[8, 62], [76, 136], [168, 222], [352, 500], [520, zones.town]]) for (const d of [-0.32, 0.32]) bar(o, a, b, d, 0.26); for (const [a, b] of [[74, 520]]) for (const d of [-0.24, 0.24]) bar(o, a, b, LEFT + d, 0.22); }, new T.MeshLambertMaterial({ color: '#ffc640', ...decal })));
+    // arrows in the lane of the oncoming cars, pointing the way they go
+    group.add(stripMesh(o => {
+      for (let s = 92; s < 520; s += 38) {
+        bar(o, s, s + 3, ONCOMING, 0.7);
+        const base = o.pos.length / 3; for (const [u, d] of [[0.1, 1.5], [0.1, -1.5], [-3, 0]]) { const p = Track.point(s + u, ONCOMING + d); o.pos.push(p.x, p.y + 0.035, p.z); o.nor.push(0, 1, 0); o.uv.push(0, 0); } o.idx.push(base, base + 1, base + 2, base, base + 2, base + 1);
+      }
+    }, new T.MeshLambertMaterial({ color: '#fff8e8', ...decal })));
     // dirt spilling over the end of the asphalt, both ways
     const spill = texture(canvas(512, 256, (g, w, h) => { for (let i = 0; i < 900; i++) { const y = h * (1 - rnd() ** 2.1); g.globalAlpha = 0.55; g.fillStyle = pick(['#b98a58', '#c4966a', '#ab7d4c']); g.beginPath(); g.ellipse(rnd(0, w), h - y, rnd(6, 24), rnd(6, 22), 0, 0, 7); g.fill(); } }), renderer);
     group.add(stripMesh(o => { strip(o, DIRT[0] - 15, DIRT[0] + 1, full, 0.03, 4, (f, s, t) => [f, t]); strip(o, DIRT[1] - 1, DIRT[1] + 15, full, 0.03, 4, (f, s, t) => [f, 1 - t]); strip(o, field.from - 14, field.from + 1, full, 0.03, 4, (f, s, t) => [f, t]); strip(o, field.to - 1, field.to + 13, full, 0.03, 4, (f, s, t) => [f, 1 - t]); }, new T.MeshLambertMaterial({ map: spill, transparent: true, depthWrite: false, ...decal })));
@@ -291,7 +300,7 @@
     group.add(meadow(renderer), backLane(renderer));
     // side roads, and the stretch of highway behind the roadblock
     const grey = new T.MeshLambertMaterial({ color: '#7d7b84' }), earth = new T.MeshLambertMaterial({ color: '#8d7350' });
-    for (const q of slips.filter(q => !q.town)) { const list = q.list.filter(p => Math.abs(p.d) > Track.at(p.s).half - 5); group.add(stripMesh(o => ribbon(o, list, 4.6, -0.03), grey), stripMesh(o => ribbon(o, list, 8, -0.28), earth)); }
+    for (const q of slips.filter(q => !inBlock(q))) { const list = q.list.filter(p => Math.abs(p.d) > Track.at(p.s).half - 5); group.add(stripMesh(o => ribbon(o, list, 4.6, -0.03), grey), stripMesh(o => ribbon(o, list, 8, -0.28), earth)); }
     const old = []; for (let u = 6; u <= 122; u += 4) old.push(ahead(u));
     group.add(stripMesh(o => ribbon(o, old, 12, -0.06), skins.highway), stripMesh(o => ribbon(o, old, 17, -0.3), earth));
 
@@ -358,7 +367,7 @@
   }
 
   /* ---------- the town: three streets, with Butter Alley between two of them ---------- */
-  const SIDE = 41.5, [WEST, EAST] = town.alley.map(k => town.blocks[k]), ALLEY = { from: WEST[0], to: WEST[1], d: (WEST[3] + EAST[2]) / 2, wide: (EAST[2] - WEST[3]) / 2 };
+  const SIDE = 41.5, ONCOMING = 46.5, LEFT = 43.6, [WEST, EAST] = town.alley.map(k => town.blocks[k]), ALLEY = { from: WEST[0], to: WEST[1], d: (WEST[3] + EAST[2]) / 2, wide: (EAST[2] - WEST[3]) / 2 };
   function backLane(renderer) {
     const cobbles = texture(canvas(512, 512, (g, w, h) => { g.fillStyle = '#8a6f64'; g.fillRect(0, 0, w, h); for (let y = 0; y < 16; y++) for (let x = 0; x < 12; x++) { g.fillStyle = pick(['#c08a72', '#b57c66', '#cb9880', '#a9735f', '#bb9484']); g.beginPath(); g.roundRect(((x + (y % 2) * 0.5) % 12) * w / 12 + 2, y * h / 16 + 2, w / 12 - 4, h / 16 - 4, 6); g.fill(); } g.fillStyle = 'rgba(70,45,45,.22)'; g.fillRect(w * 0.46, 0, w * 0.08, h); }), renderer, true);
     return stripMesh(o => strip(o, ALLEY.from + 1, ALLEY.to - 1, () => [ALLEY.d + ALLEY.wide, ALLEY.d - ALLEY.wide], 0.02, 1, (f, s) => [f, s / 9]), new T.MeshLambertMaterial({ map: cobbles, ...decal }));
@@ -378,7 +387,7 @@
   };
   const TINT = { brick: ['#c26a50', '#ce7a5c'], top: ['#fff4dc', '#fff4dc'], walk: ['#e6d3b4', '#dcc7a6'], bark: ['#8a5a3a', '#7d5034'], cut: ['#c9935c', '#d6a36a'], mossy: ['#7f9a48', '#8aa850'], needles: ['#94663f', '#8a6a42'], soil: ['#a07448', '#a87c50'], grass: ['#86c04e', '#7ab548'], white: ['#fff8ea', '#fff8ea'], path: ['#a8794a', '#b08253'], grey: ['#7d7b84', '#7d7b84'] };
   for (const k in TINT) TINT[k] = TINT[k].map(c => new T.Color(c));
-  const mouthAt = (s, side) => slips.find(q => q.e === side && !q.town && Math.abs(s - q.gate.s) < 10);
+  const mouthAt = (s, side) => slips.find(q => q.e === side && !inBlock(q) && Math.abs(s - q.gate.s) < 10);
   function edgeKind(s, side) {
     if (mouthAt(s, side)) return 'mouth';
     if (inside([BRIDGE[0] - 1, BRIDGE[1] + 1], s)) return 'deck';
@@ -391,7 +400,7 @@
       const [from, to] = block, wide = (block[3] - block[2]) / 2, stops = [from, from + wide]; for (let s = from + wide + 6; s < to - wide - 3; s += 6) stops.push(s); stops.push(to - wide, to);
       const side = (s, e) => { const o = town.edge(block, s); return o ? o.mid + e * o.half : (block[2] + block[3]) / 2; };
       for (let i = 0; i + 1 < stops.length; i++) {
-        const a = stops[i], c = stops[i + 1], b = sector(a), form = EDGES.block, two = i % 2, gate = slips.find(q => q.town && n === 1 && q.gate.s > a - 5 && q.gate.s < c + 5);
+        const a = stops[i], c = stops[i + 1], b = sector(a), form = EDGES.block, two = i % 2, gate = slips.find(q => inBlock(q) && n === 1 && q.gate.s > a - 5 && q.gate.s < c + 5);
         const floor = b.size, inner = e => [a, c].map(s => { const d = side(s, e), m = (block[2] + block[3]) / 2; return Track.point(s, d - e * Math.min(0.6, Math.abs(d - m))); });
         const [l0, l1] = inner(1), [r0, r1] = inner(-1); for (const p of [l0, r0, l1, r1]) b.vertex(p.x, p.y + 0.12, p.z, 0, 1, 0, TINT.walk[two]); b.idx.push(floor, floor + 1, floor + 2, floor + 1, floor + 3, floor + 2);
         for (const e of [1, -1]) {
@@ -573,7 +582,7 @@
       const o = new Batch(), lit = new Batch(), hang = (TOWN[kind] || BUILD[kind])(o, lit, w, d, h); near[sectorOf(s)].stamp(o, x, y, z, ry); shine(s).stamp(lit, x, y, z, ry);
       if (hang) panels.add(x + Math.sin(ry) * (d / 2 + 0.45), y + hang[0], z + Math.cos(ry) * (d / 2 + 0.45), ry + Math.PI, hang[1], hang[1] / 4, 'shop' + shopNo++ % 16);
     };
-    // the garage that the town's traffic comes out of
+    // the garages that the town's traffic comes out of and goes into
     slips.filter(q => q.town).forEach(({ door: p }) => {
       const o = new Batch(), lit = new Batch(), ry = p.h + Math.PI;
       o.box('#c98f62', [0, 4.6, -9], [17, 12, 18]).box(CREAM, [0, 10.7, -9], [18, 0.8, 19]).box('#e6d2ac', [0, 6.8, 0.25], [17, 1, 0.8]); for (const e of [-1, 1]) o.box('#e6d2ac', [e * 5.6, 3, 0.25], [1.2, 7, 0.8]); for (let i = -3; i <= 3; i++) lit.add(plane(), LAMP, [i * 2.2, 8.9, 0.04], [0, 0, 0], [1.3, 1.4, 1]);
@@ -659,7 +668,7 @@
       near[q].stamp(o, p.x, p.y, p.z, ry); plain[q].stamp(new Batch().box('#121015', [0, 3.2, 0.1], [10.6, 7, 0.1]), p.x, p.y, p.z, ry); claim(p.x - Math.sin(ry) * 12, p.z - Math.cos(ry) * 12, 15);
       const m = list[Math.floor(list.length * 0.5)]; for (const f of [0.42, 0.55, 0.68]) for (const e of [-1, 1]) { const i = Math.floor(list.length * f), a = list[i], b = list[i + 1], l = Math.hypot(b.x - a.x, b.z - a.z); near[q].stamp(trees.barrel, a.x + (b.z - a.z) / l * 5.6 * e, a.y - 0.1, a.z - (b.x - a.x) / l * 5.6 * e, 0); }
     });
-    for (const q of slips.filter(q => !q.town)) {                  // a plate beside every gate
+    for (const q of slips.filter(q => !inBlock(q))) {              // a plate beside every gate
       const wide = 12, p = Track.point(q.gate.s - wide, q.e * (Track.at(q.gate.s).half + 1.7)), o = new Batch().cyl('#8a8a90', [0, 1.2, 0.15], 0.1, 3.6, { sides: 6 }).box('#5a5a60', [0, 2.7, 0.08], [2.9, 1.3, 0.08]); sector(q.gate.s).stamp(o, p.x, p.y, p.z, p.h); panels.add(p.x, p.y + 2.7, p.z, p.h, 2.8, 1.16, 'local'); claim(p.x, p.z, 1.5);
     }
     // the roadblock: barricades right across, a closed sign, a big yellow tipper, a digger on its heap
@@ -852,10 +861,11 @@ for (const m of list === near ? pieces(b.mesh(skin, casts), 70) : [b.mesh(skin, 
   /* The boom gates across the side roads. They go up for the traffic only */
   function addGates(group) {
     const gates = slips.map(q => {
-      const reach = q.town ? 7 : 10, arms = [-1, 1].map(way => {
-        const p = Track.point(q.gate.s + way * reach, q.town ? q.gate.d + q.e * 0.2 : q.e * (Track.at(q.gate.s).half + 0.25)), b = new Batch(), n = 8, part = (reach - 0.1) / n; for (let i = 0; i < n; i++) b.box(i % 2 ? '#fffaf0' : '#e23a2e', [0, 0, (i + 0.5) * part], [0.22, 0.42, part]); b.box('#e23a2e', [0, 0.42, 1.2], [0.5, 0.36, 0.5]).box('#5a5a60', [0, 0, -0.6], [0.6, 0.8, 1]);
-        const post = new Batch().box('#fffaf0', [0, 0.5, 0], [0.8, 1.7, 0.8]).box('#e23a2e', [0, 1.45, 0], [0.9, 0.25, 0.9]).mesh(Kit.toon); post.position.set(p.x, p.y, p.z); post.rotation.y = p.h;
-        const arm = b.mesh(Kit.toon, true); arm.position.set(p.x, p.y + 1.15, p.z); arm.rotation.order = 'YXZ'; arm.rotation.y = p.h + (way > 0 ? Math.PI : 0); group.add(post, arm); return arm;
+      const reach = inBlock(q) ? 7 : 10, ends = [-1, 1].map(way => { const at = q.gate.s + way * reach; return Track.point(at, inBlock(q) ? q.gate.d + q.e * 0.2 : q.e * (Track.at(at).half + 0.25)); }), long = Math.hypot(ends[1].x - ends[0].x, ends[1].z - ends[0].z) / 2, turn = Math.atan2(ends[1].x - ends[0].x, ends[1].z - ends[0].z);
+      const arms = [-1, 1].map((way, k) => {
+        const p = ends[k], b = new Batch(), n = 8, part = (long - 0.1) / n; for (let i = 0; i < n; i++) b.box(i % 2 ? '#fffaf0' : '#e23a2e', [0, 0, (i + 0.5) * part], [0.22, 0.42, part]); b.box('#e23a2e', [0, 0.42, 1.2], [0.5, 0.36, 0.5]).box('#5a5a60', [0, 0, -0.6], [0.6, 0.8, 1]);
+        const post = new Batch().box('#fffaf0', [0, 0.5, 0], [0.8, 1.7, 0.8]).box('#e23a2e', [0, 1.45, 0], [0.9, 0.25, 0.9]).mesh(Kit.toon); post.position.set(p.x, p.y, p.z); post.rotation.y = turn;
+        const arm = b.mesh(Kit.toon, true); arm.position.set(p.x, p.y + 1.15, p.z); arm.rotation.order = 'YXZ'; arm.rotation.y = turn + (way > 0 ? Math.PI : 0); group.add(post, arm); return arm;
       });
       return { q, arms };
     });

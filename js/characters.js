@@ -381,7 +381,7 @@
     body.position.set(...v.seat);
     const root = new THREE.Group(), tilt = new THREE.Group();     // tilt leans, hops and slides; root is placed on the road
     tilt.add(car.group, body); root.add(tilt);
-    return { root, tilt, body, car, vehicle: v, character: c };
+    return { root, tilt, body, car, vehicle: v, character: c, distant: Kit.whole(tilt) };      // distant(far, ringed): draw it as one simple mesh
   }
 
   globalThis.Characters = { list, standing, driving };

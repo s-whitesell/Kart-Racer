@@ -3,7 +3,7 @@
    Reflections: the lit signs are drawn a second time upside down, only where wet road is what you see (stencil), so they cost a few draw calls. */
 World.sets.tokyo = renderer => {
   const T = THREE, Track = globalThis.Track.course('tokyo'), { pts, N, L, zones, alley, hazard } = Track, TAU = Math.PI * 2, STREET = 6;
-  const { Batch, shape, canvas, texture, fitText, makeSun, smooth, lerp, decal, addTraffic } = World.tools;
+  const { Batch, trim, fit, LAST, shape, canvas, texture, fitText, makeSun, smooth, lerp, decal, addTraffic } = World.tools;
   const HAZE = '#231a4a', [T1, T2] = zones.towers, [A0, A1] = zones.arcade, [E0, E1] = zones.express, [C0, C1] = zones.canal, HALL = 9;
   const NEON = ['#ff3d8f', '#2fe6ff', '#ffd23f', '#a86bff', '#4dff9d', '#ff6a3d', '#ff4fd8', '#6fa8ff'];
   let seed = 23;
@@ -296,12 +296,43 @@ World.sets.tokyo = renderer => {
   {
     const water = new T.MeshBasicMaterial({ color: '#1b2a78', ...wet });
     stripMesh(o => strip(o, C0 + 30, C1 - 40, p => [-p.half - 9, -p.half - 21], -0.09, 2, (f, s) => [f, s / 10]), water).renderOrder = 1;
-    const tree = new Batch().cyl('#4a2f4a', [0, 2.2, 0], 0.42, 4.8, { top: 0.6, sides: 7 }).cyl('#4a2f4a', [1.1, 4.7, 0], 0.22, 3, { sides: 5, r: [0, 0, -0.8] }).cyl('#4a2f4a', [-1, 4.8, 0.3], 0.2, 2.8, { sides: 5, r: [0, 0, 0.8] });
+    const tree = new Batch().cyl('#4a2f4a', [0, 2.2, 0], 0.42, 4.8, { top: 0.6, sides: 7 }).cyl('#4a2f4a', [0, 0.45, 0], 0.8, 0.9, { top: 0.48, sides: 7, open: true }).cyl('#4a2f4a', [1.1, 4.7, 0], 0.22, 3, { sides: 5, r: [0, 0, -0.8] }).cyl('#4a2f4a', [-1, 4.8, 0.3], 0.2, 2.8, { sides: 5, r: [0, 0, 0.8] });
     for (const [x, y, z, r, c] of [[0, 6.6, 0, 2.7, '#ff9fcb'], [2.3, 5.8, 0.6, 2, '#ffb7d9'], [-2.2, 5.9, -0.5, 2.1, '#ff8dc0'], [0.5, 5.9, 2, 1.9, '#ffc4e0'], [-0.4, 5.8, -2.1, 1.9, '#ffa9d2'], [0.4, 8.3, 0.2, 1.7, '#ffd0e6']]) tree.ball(c, [x, y, z], [r, r * 0.78, r], 9, 6);
-    const paper = new Batch().ball('#ffc2dc', [0, 0, 0], [0.42, 0.6, 0.42], 7, 5);
+    const planted = [], paper = new Batch().ball('#ffc2dc', [0, 0, 0], [0.42, 0.6, 0.42], 7, 5);
     for (let s = C0 + 24, i = 0; s < C1 - 30; s += 11, i++) {
-      for (const [out, side] of [[3.6, -1], [24.5, -1], [4.2, 1]]) { const p = side < 0 ? bank(s + (out > 10 ? 5 : 0), out) : Track.point(s + 5, Track.at(s + 5).half + out); if (side > 0 && i % 2 || clearance(p.x, p.z) < 2.5) continue; solidAt(tree, p, rnd(0, TAU), STREET, rnd(0.85, 1.15)); if (out < 10) claim(p.x, p.z, 1); }
+      for (const [out, side] of [[3.6, -1], [24.5, -1], [4.2, 1]]) { const p = side < 0 ? bank(s + (out > 10 ? 5 : 0), out) : Track.point(s + 5, Track.at(s + 5).half + out); if (side > 0 && i % 2 || clearance(p.x, p.z) < 2.5) continue; solidAt(tree, p, rnd(0, TAU), STREET, rnd(0.85, 1.15)); planted.push([p, s + (side > 0 || out > 10 ? 5 : 0), side * out]); if (out < 10) claim(p.x, p.z, 1); }
       for (let k = 0; k < 3; k++) { const p = bank(s + k * 3.7, 7.6); glowAt(paper, p, 0, STREET + 3 + Math.sin(k * 2) * 0.2); } const q = bank(s, 7.6); solidAt(post, q, 0, STREET - 2.6);
+    }
+    /* What the trees grow in: a grass bank on either side of the water, a round bed for each tree in front of the shops, and petals on the ground.
+       It has its own dice, so that nothing else in the city moves */
+    let dice = 77; const any = (a, b) => { dice = (dice * 16807) % 2147483647; return a + (b - a) * dice / 2147483647; };
+    const grass = texture(canvas(512, 512, (g, w, h) => {
+      g.fillStyle = '#3c8560'; g.fillRect(0, 0, w, h); g.lineCap = 'round';
+      for (let i = 0; i < 2600; i++) { const x = any(0, w), y = any(0, h - 16); g.strokeStyle = ['#2c6b52', '#4a9a68', '#5cae70', '#35785a'][i % 4]; g.globalAlpha = 0.6; g.lineWidth = any(2, 4); g.beginPath(); g.moveTo(x, y + 14); g.lineTo(x + any(-5, 5), y); g.stroke(); } g.globalAlpha = 1;
+      for (let i = 0; i < 80; i++) { g.fillStyle = i % 3 ? '#ffb7d9' : '#ffdcec'; g.beginPath(); g.ellipse(any(8, w - 8), any(8, h - 8), 6, 4, any(0, 3), 0, 7); g.fill(); }
+    }), renderer, true);
+    // from the kerb side to the water side, in metres from the rail; the edges wander
+    const wander = s => 0.3 * Math.sin(s * 0.9) + 0.25 * Math.sin(s * 0.37 + 2), BANKS = [[s => 2.25 + wander(s), s => 8.75, 0.08], [s => 21.25, s => 27.6 + 2 * wander(s), -0.2]];
+    const bankY = ([from, to, low], s, out) => { const f = (out - from(s)) / (to(s) - from(s)); if (f <= 0 || f >= 1) return -1; const up = smooth(0, 0.16, f) * (1 - smooth(0.8, 1, f)); return lerp(f < 0.5 ? low : -0.2, 0.36 + 0.06 * Math.sin(s * 0.6 + out), up); };
+    const onGrass = (s, out) => Math.max(...BANKS.map(b => bankY(b, s, out)));
+    const lawn = { pos: [], uv: [], idx: [] }, S0 = C0 + 14, S1 = C1 - 34, COLS = 9;
+    for (const b of BANKS) for (let s = S0, r = 0; s <= S1; s += 2, r++) {
+      const base = lawn.pos.length / 3, end = smooth(0, 8, Math.min(s - S0, S1 - s)), [lo, hi] = [b[0](s), b[1](s)], mid = lo < 10 ? hi : lo;      // both ends run out in a point by the water
+      for (let k = 0; k <= COLS; k++) { const f = k / COLS, out = lerp(mid, lerp(lo, hi, f), end), p = bank(s, out), y = k === 0 ? b[2] : k === COLS ? -0.2 : bankY(b, s, lerp(lo, hi, f)); lawn.pos.push(p.x, STREET + lerp(-0.2, y, end), p.z); lawn.uv.push(p.x / 5, p.z / 5);
+        if (r && k) { const q = base + k, a = bank(s - 1, out); if (clearance(a.x, a.z) > 1.4) lawn.idx.push(q - COLS - 2, q - COLS - 1, q - 1, q - 1, q - COLS - 1, q); } }
+    }
+    const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(lawn.pos, 3)); g.setAttribute('uv', new T.Float32BufferAttribute(lawn.uv, 2)); g.setIndex(lawn.idx); g.computeVertexNormals();
+    const turf = new T.Mesh(g, new T.MeshLambertMaterial({ map: grass })); turf.receiveShadow = true; group.add(trim(turf));
+    const tuft = (x, y, z) => { const o = chunk(x, z).solid, c = col(['#4a9a68', '#5cae70', '#35785a'][Math.floor(any(0, 3))]); for (let i = 0; i < 3; i++) { const a = any(0, TAU), n = o.size, w = 0.09, h = any(0.3, 0.55), lx = any(-0.16, 0.16), lz = any(-0.16, 0.16), px = x + any(-0.18, 0.18), pz = z + any(-0.18, 0.18); o.vertex(px - Math.cos(a) * w, y - 0.05, pz - Math.sin(a) * w, 0, 1, 0, c); o.vertex(px + Math.cos(a) * w, y - 0.05, pz + Math.sin(a) * w, 0, 1, 0, c); o.vertex(px + lx, y + h, pz + lz, 0, 1, 0, c); o.idx.push(n, n + 1, n + 2, n, n + 2, n + 1); } };
+    for (let s = S0 + 8; s < S1 - 8; s += 1.1) for (const out of [BANKS[0][0](s) + 0.35, 8.1, 21.9]) { if (any(0, 1) < 0.3) continue; const p = bank(s, out); if (clearance(p.x, p.z) > 1.4) tuft(p.x, STREET + Math.max(0.1, onGrass(s, out)), p.z); }
+    const bed = new Batch().cyl('#8d86c4', [0, 0.2, 0], 1.32, 0.42, { top: 0.95, sides: 14 }).ball('#3c8560', [0, 0.36, 0], [1.12, 0.26, 1.12], 12, 6), flake = ['#ff9fcb', '#ffb7d9', '#ffd0e6', '#e87fb2'].map(col);
+    for (const [p, s, d] of planted) {
+      const shop = d > 0, out = Math.abs(d); if (shop) { solidAt(bed, p, p.h, STREET + 0.1); for (let i = 0; i < 9; i++) { const a = i * 0.7, r = i % 2 ? 0.75 : 1.02; tuft(p.x + Math.cos(a) * r, STREET + 0.5, p.z + Math.sin(a) * r); } }
+      for (let i = out > 10 ? 12 : 34; i--;) {                    // thickest under the crown
+        const a = any(0, TAU), r = 0.6 + 4 * any(0, 1) ** 0.8, ds = Math.cos(a) * r, o = out + Math.sin(a) * r; if (o < 0.6 || out < 10 && o > 8.6 || out > 10 && o < 21.6 || shop && (o > 5.3 || r < 1.4 && r > 1)) continue;
+        const q = Track.point(s + ds, Math.sign(d) * (Track.at(s + ds).half + o)), y = STREET + 0.03 + (shop ? r <= 1 ? 0.68 : 0.14 : Math.max(o < 5.4 ? 0.14 : -0.1, onGrass(s + ds, o) + 0.02)), b = chunk(q.x, q.z).glow, n = b.size, t = any(0, TAU), c = flake[i % 4]; if (clearance(q.x, q.z) < 0.5) continue;
+        for (const [u, v] of [[-0.13, 0], [0, 0.09], [0.13, 0], [0, -0.09]]) b.vertex(q.x + Math.cos(t) * u - Math.sin(t) * v, y + 0.02, q.z + Math.sin(t) * u + Math.cos(t) * v, 0, 1, 0, c); b.idx.push(n, n + 1, n + 2, n, n + 2, n + 3);
+      }
     }
     for (const s of [2250, 2360, 2560]) {                          // little red bridges
       const c = Track.at(s), o = new Batch(); for (let k = -6; k < 6; k++) { const u = (k + 0.5) / 6, y = 1.7 * (1 - u * u); o.box('#c8344a', [-c.half - 15 + k * 1.2 + 0.6, y, 0], [1.3, 0.3, 4], [0, 0, -u * -0.45]); for (const e of [-1, 1]) o.box('#ff5a5a', [-c.half - 15 + k * 1.2 + 0.6, y + 1, e * 1.9], [1.35, 0.18, 0.18]).box('#ff5a5a', [-c.half - 15 + k * 1.2 + 0.6, y + 0.5, e * 1.9], [0.16, 1, 0.16]); } solidAt(o, c, c.h, STREET);
@@ -311,7 +342,7 @@ World.sets.tokyo = renderer => {
   for (let i = 0; i < PETALS; i++) petals.push([rnd(-22, 22), rnd(0, 9), rnd(-14, 48), rnd(0, 7)]);
 
   /* Three paper carp, lit from inside, swim over the road along the canal */
-  const KOI = 3, BITS = 11, koi = new T.InstancedMesh(new T.SphereGeometry(1, 12, 8), new T.MeshBasicMaterial(), KOI * BITS); koi.frustumCulled = false; group.add(koi);
+  const KOI = 3, BITS = 11, koi = new T.InstancedMesh(new T.SphereGeometry(1, 12, 8), new T.MeshBasicMaterial(), KOI * BITS); group.add(koi);
   for (let k = 0; k < KOI; k++) for (let j = 0; j < BITS; j++) koi.setColorAt(k * BITS + j, col(j > 8 ? '#20142e' : j > 6 ? '#ffd9b0' : (j + k) % 3 === 0 ? '#fff0d8' : ['#ff5a3a', '#ffb23f', '#ff6fae'][k]));
 
   /* ---------- people with umbrellas, vending machines, the start gate, the tower ---------- */
@@ -341,7 +372,7 @@ World.sets.tokyo = renderer => {
           vec3 m = normalize(vec3(.35, .42, .85)); float d = dot(n, m); c += vec3(.5, .45, .6) * pow(max(d, 0.), 60.) * .35; c = mix(c, vec3(1., .95, .82), smoothstep(.9982, .9985, d));
           gl_FragColor = vec4(c, 1.);
           #include <colorspace_fragment>
-        }` })); sky.frustumCulled = false; sky.renderOrder = -1; sky.raycast = () => {}; group.add(sky);
+        }` })); sky.frustumCulled = false; sky.renderOrder = LAST; sky.raycast = () => {}; group.add(sky);
     const q = new Quads(), dim = col('#6f62c0'), foot = col('#c070c8'); for (let i = 0; i < 120; i++) { const a = i * TAU / 120, r = rnd(640, 720), w = rnd(28, 46), tall = rnd(30, 90) * (1 + 0.6 * Math.sin(a * 3)), u = rnd(); q.add(Math.sin(a) * r, tall / 2, 60 + Math.cos(a) * r, a, w, tall, [u, u, u + w / 40, u + tall / 40], foot, dim); }
     const far = q.mesh(new T.MeshBasicMaterial({ map: windows, vertexColors: true, fog: false })); far.raycast = () => {}; group.add(far);
   }
@@ -359,7 +390,7 @@ World.sets.tokyo = renderer => {
       }` });
   const parts = [];
   for (const k in chunks) { const { walls, neon, solid, glow: g } = chunks[k];
-    const put = (m, reach) => { m.geometry.computeBoundingSphere(); group.add(m); parts.push([m, reach]); return m; };
+    const put = (m, reach) => { m.geometry.computeBoundingSphere(); group.add(trim(m)); parts.push([m, reach]); return m; };
     if (walls.idx.length) put(walls.mesh(facade), 600);
     if (neon.idx.length) { const m = put(neon.mesh(lit), 420), r = new T.Mesh(m.geometry, mirror); r.renderOrder = 3; r.frustumCulled = false; r.raycast = () => {}; group.add(r); parts.push([r, 130]); }
     if (solid.size) put(solid.mesh(Kit.toon, true), 420).receiveShadow = false; if (g.size) put(g.mesh(glow), 420); }
@@ -375,7 +406,7 @@ World.sets.tokyo = renderer => {
     koi.visible = !focus || focus.y < STREET + 5; if (koi.visible) {
       for (let k = 0; k < KOI; k++) { const s = C0 + 60 + ((t * 7 + k * 165) % (C1 - C0 - 110)), wag = j => Math.sin(t * 2.6 - j * 0.75 + k * 2);
         for (let j = 0; j < BITS; j++) { const body = j < 7, c = Track.at(s + (body ? 5 - j * 1.55 : j < 9 ? 1.6 : 6)), side = j % 2 ? 1 : -1, d = Math.sin(t * 0.3 + k * 2) * 4 + (body ? wag(j) * j * 0.24 : j < 9 ? side * 2 : side * 0.95), r = body ? [1.1, 1.65, 1.75, 1.45, 1.05, 0.6, 0.35][j] : 0; v3.set(c.x + Math.cos(c.h) * d, STREET + 10.5 + Math.sin(t * 0.7 + k) * 0.8 + (j > 8 ? 0.5 : 0), c.z - Math.sin(c.h) * d);
-          one.set(...(body ? [r * (j > 5 ? 0.35 : 0.85), j > 5 ? 1.7 : r, 1.25] : j < 9 ? [1.4, 0.12, 0.7] : [0.24, 0.28, 0.24])); koi.setMatrixAt(k * BITS + j, m4.compose(v3, quat.setFromEuler(eul.set(0, c.h + (body ? wag(j) * 0.2 : j < 9 ? side * 0.5 : 0), 0)), one)); } } one.set(1, 1, 1); koi.instanceMatrix.needsUpdate = true; }
+          one.set(...(body ? [r * (j > 5 ? 0.35 : 0.85), j > 5 ? 1.7 : r, 1.25] : j < 9 ? [1.4, 0.12, 0.7] : [0.24, 0.28, 0.24])); koi.setMatrixAt(k * BITS + j, m4.compose(v3, quat.setFromEuler(eul.set(0, c.h + (body ? wag(j) * 0.2 : j < 9 ? side * 0.5 : 0), 0)), one)); } } one.set(1, 1, 1); koi.instanceMatrix.needsUpdate = true; fit(koi, 2); }
     if (!focus) return; follow(focus);
     for (const [m, reach] of parts) { const { center: c, radius } = m.geometry.boundingSphere; m.visible = Math.hypot(c.x - focus.x, c.z - focus.z) < radius + reach; }
     const here = Track.project(focus.x, focus.z), on = canalside(here.s) && Math.abs(focus.y - STREET) < 3; petal.visible = on;

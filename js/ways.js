@@ -17,23 +17,29 @@
   /* Is this racer on, or about to turn into, the alley? */
   const inAlley = r => beside(r) || !!alley && r.ai.alley && nearAlley(r.s) && r.s > alley.span(r.s).from - 20;
 
-  function through(rand) {                                         // a way through town: [lane, from s, to s]
+  function through(rand, keen = {}) {                                         // a way through town: [lane, from s, to s]
     const list = []; let here = 'start';
     while (town.next[here]) {
-      const all = town.next[here]; let left = rand() * all.reduce((sum, w) => sum + w[1], 0), k = 0; while (k < all.length - 1 && (left -= all[k][1]) >= 0) k++;
+      const all = town.next[here].map(([to, often, a, b]) => [to, often * (keen[to] || 1), a, b]); let left = rand() * all.reduce((sum, w) => sum + w[1], 0), k = 0; while (k < all.length - 1 && (left -= all[k][1]) >= 0) k++;
       const [to, , a, b] = all[k], [d, vary] = town.lanes[to]; list.push([d + (rand() * 2 - 1) * vary, a, b, to]); here = to;
     }
     return list;
   }
+  /* The second neural drivers know from experience which ways are quick, and mostly take those (neural.js) */
+  const odds = r => (r.ai.mind?.free ? Neural.ROUTES[Track.id] : null);
+  function path(race, r, n) {                                      // one of n paths through the field
+    const list = odds(r)?.path; if (!list) return Math.floor(race.rand() * n);
+    let left = race.rand() * list.reduce((sum, w) => sum + w, 0), k = 0; while (k < n - 1 && (left -= list[k]) >= 0) k++; return k;
+  }
   function choose(race, r) {
     if (alley) {
       const { ai } = r, k = alley && alley.spans.length > 1 ? alley.spans.indexOf(alley.span(r.s)) : 0, lap = Math.floor(r.progress / L) * 10 + k; if (ai.chosen === lap) return;
-      ai.chosen = lap; ai.alley = k >= 0 && (Track.rules?.fork ? Track.rules.fork(race, r, k) : race.rand() < ALLEY); ai.way = Math.floor(race.rand() * 3);
+      ai.chosen = lap; ai.alley = k >= 0 && (Track.rules?.fork ? Track.rules.fork(race, r, k, odds(r)?.alley[k]) : race.rand() < (odds(r)?.alley[k] ?? ALLEY)); ai.way = path(race, r, 3);
       return;
     }
     const { ai } = r, lap = Math.floor((r.progress + NEW) / L); if (ai.chosen === lap) return;
     ai.chosen = lap; ai.line = (ai.line || new Float64Array(N)).fill(NaN); ai.planned = null;
-    if (town) { ai.streets = through(race.rand); let i = 0; for (; pts[i].s < town.to; i++) { let d = 0; for (const [to, a, b] of ai.streets) d += (to - d) * ease((pts[i].s - a) / (b - a)); ai.line[i] = d; } }
+    if (town) { ai.streets = through(race.rand, r.held ? {} : town.keen); let i = 0; for (; pts[i].s < town.to; i++) { let d = 0; for (const [to, a, b] of ai.streets) d += (to - d) * ease((pts[i].s - a) / (b - a)); ai.line[i] = d; } }
     if (field) { const n = field.trails.length / 2; ai.way = Math.floor(race.rand() * n) + (race.rand() < 0.5 ? n : 0); pts.forEach((p, i) => { if (field.along(p.s + 25) < 1.1) ai.line[i] = field.trail(ai.way, p.s); }); }
   }
   /* Metres left of the centre line that this racer means to be at s; null where any line will do */

@@ -63,12 +63,13 @@
   let faces = [], mugs = [];
 
   /* ---------- game state ---------- */
-  let screen = 'loading', race = null, views = [], chosen = 0, ride = 0, clock = 0, spare = 0, count = 0, camHead = 0, shown = {}, encore = 0, shake = 0, boardAt = 0, hintTimer;
+  let screen = 'loading', race = null, views = [], chosen = 0, ride = 0, clock = 0, spare = 0, count = 0, camHead = 0, shown = {}, encore = 0, shake = 0, boardAt = 0, hintTimer, spectating = false, before = 'race';
+  const eye = () => race.player || race.eye;                   // whose race is being shown
   const show = name => { screen = name; document.body.dataset.screen = name; };
 
   function placeRacers(grid) {
     views.forEach(v => { world.scene.remove(v.root); free(v.root); });
-    race = Race.create(grid, Math.random, { speed: mode.speed });
+    race = Race.create(grid, Math.random, { speed: mode.speed, laps: cup.laps });
     views = race.racers.map(r => {
       const v = Characters.driving(cast[r.character], rides[r.vehicle]);
       v.flames = v.car.exhaust.map(p => {
@@ -90,8 +91,9 @@
     { name: '50cc', speed: 0.8, mind: 'original', skill: [0.78, 0.96], color: '#1fa864', note: 'Relaxed rivals, gentle speed' },
     { name: '100cc', speed: 0.9, mind: 'cruiser', skill: [0.94, 1], color: '#1473e6', note: 'Steady rivals who drift and dodge' },
     { name: '150cc', speed: 1, mind: 'planner', color: '#d4243a', note: 'Full speed, rivals who plan ahead' },
-    { name: 'n150cc', speed: 1, mind: Brain, icon: NEURAL, color: '#7a2fd0', note: 'Full speed, neural network rivals' },
+    { name: 'n150cc', speed: 1, mind: Neural.team(Brain2), icon: NEURAL, color: '#7a2fd0', note: 'Full speed, neural network rivals' },
   ];
+  const NEURAL_CLASS = MODES[3];
   let mode = MODES[0];
   /* A cup is one race on each of its tracks, in order. Tracks still without scenery wait outside */
   const CUPS = Track.cups().map(c => ({ ...c, tracks: c.tracks.filter(t => World.sets[t.id]) })).filter(c => c.tracks.length);
@@ -110,7 +112,7 @@
   }
 
   function toMenu() {
-    encore = 0; watching(false);
+    encore = 0; watching(false); spectate(false);
     Sound.engine(null); Sound.music(false);
     placeRacers(lineUp());                                  // on whichever track was raced last
     show('menu');
@@ -127,30 +129,45 @@
     leg = at; travel(cup.tracks[leg].id, lights);
   }
   function lights() {
-    placeRacers(lineUp(chosen, ride));
-    const p = race.player;
+    placeRacers(spectating ? lineUp() : lineUp(chosen, ride));
+    if (spectating) { race.eye = race.racers[0]; cinema.start(); }
+    const p = eye();
     count = calm ? 3.2 : 3.9; clock = performance.now(); spare = 0; camHead = p.h; shown = {}; keys.clear();
     $('order').innerHTML = race.racers.map(() => '<li><b></b><img alt=""><span></span><em></em></li>').join('');
     clearTimeout(hintTimer); $('keys').classList.remove('gone'); banner('');
-    show('race');
+    show(spectating ? 'watch' : 'race');
     document.activeElement?.blur?.();
     Sound.music(true, Track.id);
     hud(true);
   }
 
   function finish() {
-    const rows = race.result, me = rows.find(r => r.isPlayer);
+    const rows = race.result, me = rows.find(r => r.isPlayer) || rows.find(r => r.id === race.eye.id);
     Sound.engine(null); Sound.music(false); Sound.play('finish');
-    $('resulthead').textContent = me.place === 1 ? 'You won the race!' : `You finished ${me.place}${ORD(me.place)}`;
-    $('resultnote').textContent = `${mode.name}, ${cup.name}, race ${leg + 1} of ${cup.tracks.length}: ${Track.name}. Positions as you crossed the line`;
-    $('next').textContent = leg + 1 < cup.tracks.length ? 'Next race' : 'Choose a cup';
-    $('board').innerHTML = rows.map(r => `<li class="${r.isPlayer ? 'me' : ''}"><b>${r.place}${ORD(r.place)}</b><img src="${faces[r.character]}" alt="">
+    $('resulthead').textContent = spectating ? `${cast[rows[0].character].name} wins!` : me.place === 1 ? 'You won the race!' : `You finished ${me.place}${ORD(me.place)}`;
+    $('resultnote').textContent = spectating ? `Neural networks at ${mode.name}: ${Track.name}` : `${mode.name}, ${cup.name}, race ${leg + 1} of ${cup.tracks.length}: ${Track.name}. Positions as you crossed the line`;
+    $('next').textContent = leg + 1 < cup.tracks.length ? 'Next race' : spectating ? 'Choose a track' : 'Choose a cup'; $('watch').hidden = spectating;
+    $('board').innerHTML = rows.map(r => `<li class="${r === me ? 'me' : ''}"><b>${r.place}${ORD(r.place)}</b><img src="${faces[r.character]}" alt="">
       <span><strong>${cast[r.character].name}${r.isPlayer ? ' (you)' : ''}</strong><small>${rides[r.vehicle].name}</small></span>
-      <span>${r.time != null ? clockText(r.time) : `Lap ${r.lap}, ${Math.ceil(r.toGo)} m left`}</span></li>`).join('');
-    confetti = 90; banner(''); Race.goOn(race, mode.mind, mode.skill?.[1]); cinema.start(); encore = 2;
+      <span>${r.time != null ? clockText(r.time) : `${race.laps > 1 ? `Lap ${r.lap}, ` : ''}${Math.ceil(r.toGo)} m left`}</span></li>`).join('');
+    confetti = 90; banner(''); if (race.player) { Race.goOn(race, mode.mind, mode.skill?.[1]); cinema.start(); } encore = 2;
     hud(true); show('result');
     boardAt = performance.now();
     $('resulthead').focus({ preventScroll: true });       // not the button: a held drift key would press it
+  }
+
+  /* Spectating: nine neural racers, filmed by the race cameras, which stay with one of them */
+  function spectate(on) { spectating = on; document.body.toggleAttribute('data-spectate', on); $('resume').textContent = on ? 'Keep watching' : 'Keep racing'; }
+  function follow(r) { if (!r || r === race.eye) return; race.eye = r; Sound.play('click'); hud(true); }
+  const neighbour = by => { const order = Race.standings(race), n = order.length; return order[(order.indexOf(race.eye) + by + n) % n]; };      // the next one up or down the order
+  function watchRace(dt) {
+    if (count > 0) return countdown(dt);
+    spare += dt;
+    while (spare >= Race.DT) { spare -= Race.DT; Race.step(race); }
+    race.events.length = race.honks.length = 0;
+    const done = race.racers.filter(r => r.finishTime != null);
+    if (done.length === race.racers.length || done.length && race.time > Math.min(...done.map(r => r.finishTime)) + 40) { race.result = Race.board(race); finish(); }      // nobody waits for ever for the last one
+    return spare / Race.DT;
   }
 
   /* The race goes on behind the scoreboard. The board keeps the places the player finished with; put away, it makes room for the live order */
@@ -189,8 +206,8 @@
     for (const w of v.car.wheels) { w.spin.rotation.x += (r.v * dt) / w.radius; if (w.steer) w.steer.rotation.y = r.steer * 0.38; }
     if (v.car.bars) v.car.bars.rotation.y = r.steer * 0.22;
     for (const f of v.flames) { f.visible = r.boost > 0; if (f.visible) f.scale.setScalar(0.8 + Math.random() * 0.6); }
-    const far = camera.position.distanceTo(v.root.position) > 70;      // drop fine outlines in the distance
-    if (far !== v.far) { v.far = far; v.root.traverse(m => { if (m.userData.outline) m.visible = !far; }); }
+    const away = camera.position.distanceTo(v.root.position), far = away > 70 ? 2 : away * 1.66 > 50 * camera.projectionMatrix.elements[5] ? 1 : 0;      // one simple mesh in the distance, from 70 m without its outline
+    if (far !== v.far) { v.far = far; v.distant(far > 0, far < 2); }
   }
 
   /* Sparks, dust and confetti share one pool */
@@ -205,7 +222,7 @@
   }
   function particles(dt) {
     const rnd = k => (Math.random() - 0.5) * k;
-    if (race.running && Track.field) for (const r of race.racers) if (r.soil && r.v > 12 && Math.random() < dt * (r.soil === 2 ? 60 : 16) && Math.abs(r.x - race.player.x) + Math.abs(r.z - race.player.z) < 90)
+    if (race.running && Track.field) for (const r of race.racers) if (r.soil && r.v > 12 && Math.random() < dt * (r.soil === 2 ? 60 : 16) && Math.abs(r.x - eye().x) + Math.abs(r.z - eye().z) < 90)
       spit(r.x - Math.sin(r.h) * 1.4 + rnd(1.8), r.y + 0.3, r.z - Math.cos(r.h) * 1.4 + rnd(1.8), Math.sin(r.vh) * r.v * 0.35 + rnd(5), 3 + Math.random() * 4, Math.cos(r.vh) * r.v * 0.35 + rnd(5), 0.7, r.soil === 2 ? 1.9 : 1, r.soil === 2 ? '#5a3a20' : '#7dbb49');
     if (race.running) for (const r of race.racers) if (r.drift || (r.boost > 0 && r.isPlayer)) {
       const c = r.boost > 0 ? '#ffb020' : r.charge > Race.K.DRIFT_TWO ? '#ff7a1a' : r.charge > Race.K.DRIFT_ONE ? '#35c8ff' : '#ffffff', b = -1.3, side = Math.random() < 0.5 ? 0.9 : -0.9;
@@ -213,7 +230,7 @@
       spit(r.x + sx * b + cz * side, r.y + 0.2, r.z + cz * b - sx * side, -sx * 4 + rnd(5), 2 + Math.random() * 3, -cz * 4 + rnd(5), 0.4, 1, c);
     }
     if (screen === 'result' && confetti > 0 && !calm) for (let i = 0; i < 2; i++, confetti--) {
-      const p = race.player; spit(p.x + rnd(9), p.y + 7 + rnd(2), p.z + rnd(9), rnd(3), 0, rnd(3), 3, 1.3, ['#ff4b3e', '#ffd21f', '#35c8ff', '#ff7ab8', '#7ddc4a'][slot % 5], 2);
+      const p = eye(); spit(p.x + rnd(9), p.y + 7 + rnd(2), p.z + rnd(9), rnd(3), 0, rnd(3), 3, 1.3, ['#ff4b3e', '#ffd21f', '#35c8ff', '#ff7ab8', '#7ddc4a'][slot % 5], 2);
     }
     bits.forEach((b, i) => {
       if (!b) return;
@@ -234,7 +251,7 @@
   smoke.frustumCulled = false;
   world.scene.add(smoke);
   let puffSlot = 0;
-  function clearPuffs() { puffs.length = 0; for (let i = 0; i < PUFFS; i++) smoke.setMatrixAt(i, hidden); smoke.instanceMatrix.needsUpdate = true; }
+  function clearPuffs() { puffs.length = smoke.count = 0; }
   function exhaust(dt) {
     if (race.running && dt > 0) race.racers.forEach((r, i) => {
       const v = views[i], gain = (r.v - (v.speed ?? r.v)) / dt;
@@ -250,15 +267,15 @@
         puffSlot = (puffSlot + 1) % PUFFS;
       }
     });
-    puffs.forEach((b, i) => {
+    let n = 0; puffs.forEach((b, i) => {
       if (!b) return;
       b.age += dt;
-      if (b.age >= b.life) { puffs[i] = null; smoke.setMatrixAt(i, hidden); return; }
+      if (b.age >= b.life) { puffs[i] = null; return; }
       b.x += b.vx * dt; b.y += b.vy * dt; b.z += b.vz * dt;
       const q = b.age / b.life, size = b.size * (q < 0.55 ? 0.45 + q : 1 - ((q - 0.55) / 0.45) ** 2);      // swell, then shrink away
-      smoke.setMatrixAt(i, m4.makeScale(size, size, size).setPosition(b.x, b.y, b.z));
+      smoke.setMatrixAt(n++, m4.makeScale(size, size, size).setPosition(b.x, b.y, b.z));
     });
-    smoke.instanceMatrix.needsUpdate = true;
+    smoke.count = n; smoke.instanceMatrix.needsUpdate = true;
   }
   clearPuffs();
 
@@ -280,17 +297,10 @@
   const mapCv = $('map');
   let mapFit = null, mapAt = 0;
   Track.follow(() => { mapFit = null; });
-  function drawMap() {
-    // The track, plus every racer as a round close-up of their face. Player largest, on top, with a heading pointer.
-    const w = mapCv.clientWidth || 190, h = w / 1.15, k = Math.min(devicePixelRatio || 1, 2), g = mapCv.getContext('2d');
-    if (mapCv.width !== Math.round(w * k)) { mapCv.width = Math.round(w * k); mapCv.height = Math.round(h * k); mapFit = null; }
-    if (!mapFit) {
-      const xs = Track.pts.map(p => p.x), zs = Track.pts.map(p => p.z), x0 = Math.min(...xs), x1 = Math.max(...xs), z0 = Math.min(...zs), z1 = Math.max(...zs);
-      const s = Math.min((w - 44) / (x1 - x0), (h - 44) / (z1 - z0));
-      mapFit = p => [w / 2 - (p.x - (x0 + x1) / 2) * s, h / 2 - (p.z - (z0 + z1) / 2) * s];   // seen from above, start straight at the bottom
-      mapFit.scale = s;
-    }
-    g.setTransform(k, 0, 0, k, 0, 0); g.clearRect(0, 0, w, h);
+  /* The track itself is painted once, whenever the course or the size changes, and copied under the racers after that */
+  const ground = document.createElement('canvas');
+  function paintGround(g, w, h, k) {
+    g.setTransform(k, 0, 0, k, 0, 0);
     g.beginPath(); Track.pts.forEach((p, i) => g[i ? 'lineTo' : 'moveTo'](...mapFit(p))); g.closePath(); g.lineJoin = 'round';
     g.lineWidth = 12; g.strokeStyle = '#14233b'; g.stroke(); g.lineWidth = 6.5; g.strokeStyle = '#ffffff'; g.stroke();
     const broad = Track.pts.filter(p => p.half > Track.HALF + 2);              // a highway shows as a wider road
@@ -309,13 +319,25 @@
         const [w, e] = town.alley.map(k => town.blocks[k]); path([w[0], w[1]].map(s => Track.point(s, (w[3] + e[2]) / 2))); g.lineWidth = 2; g.strokeStyle = '#ffb400'; g.stroke();
       }
     }
-    if (!race?.player || !mugs.length) return;
+  }
+  function drawMap() {
+    // The track, plus every racer as a round close-up of their face. Player largest, on top, with a heading pointer.
+    const w = mapCv.clientWidth || 190, h = w / 1.15, k = Math.min(devicePixelRatio || 1, 2), g = mapCv.getContext('2d');
+    if (mapCv.width !== Math.round(w * k)) { mapCv.width = Math.round(w * k); mapCv.height = Math.round(h * k); mapFit = null; }
+    if (!mapFit) {
+      const xs = Track.pts.map(p => p.x), zs = Track.pts.map(p => p.z), x0 = Math.min(...xs), x1 = Math.max(...xs), z0 = Math.min(...zs), z1 = Math.max(...zs);
+      const s = Math.min((w - 44) / (x1 - x0), (h - 44) / (z1 - z0));
+      mapFit = p => [w / 2 - (p.x - (x0 + x1) / 2) * s, h / 2 - (p.z - (z0 + z1) / 2) * s];   // seen from above, start straight at the bottom
+      mapFit.scale = s; ground.width = mapCv.width; ground.height = mapCv.height; paintGround(ground.getContext('2d'), w, h, k);
+    }
+    g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, mapCv.width, mapCv.height); g.drawImage(ground, 0, 0); g.setTransform(k, 0, 0, k, 0, 0); g.lineJoin = 'round';
+    const mine = race && eye(); if (!mine || !mugs.length) return;
 
-    const small = Math.max(8, w * 0.043), big = small * 1.25, now = performance.now(), pins = Pins.layout(race.racers, mapFit, mapFit.scale, r => r.isPlayer ? big : small, Math.min(0.1, (now - mapAt) / 1000)); mapAt = now;
+    const small = Math.max(8, w * 0.043), big = small * 1.25, now = performance.now(), pins = Pins.layout(race.racers, mapFit, mapFit.scale, r => r === mine ? big : small, Math.min(0.1, (now - mapAt) / 1000)); mapAt = now;
     for (const p of pins) { p.sx = Math.max(p.size + 2, Math.min(w - p.size - 2, p.x)); p.sy = Math.max(p.size + 2, Math.min(h - p.size - 2, p.y)); }
-    pins.reverse().sort((a, b) => !!a.r.isPlayer - !!b.r.isPlayer);             // leaders over followers, the player over everybody
+    pins.reverse().sort((a, b) => (a.r === mine) - (b.r === mine));             // leaders over followers, the player over everybody
     for (const { r, sx, sy, size } of pins) {
-      if (r.isPlayer) {
+      if (r === mine) {
         const [hx, hy] = mapFit({ x: r.x + Math.sin(r.h) * 30, z: r.z + Math.cos(r.h) * 30 }), [x, y] = mapFit(r);
         g.save(); g.translate(sx, sy); g.rotate(Math.atan2(hy - y, hx - x)); g.beginPath(); g.moveTo(size + 8, 0); g.lineTo(size - 1, 7); g.lineTo(size - 1, -7); g.closePath();
         g.fillStyle = '#ff4b3e'; g.lineWidth = 2; g.strokeStyle = '#14233b'; g.fill(); g.stroke(); g.restore();
@@ -323,7 +345,7 @@
       g.save(); g.beginPath(); g.arc(sx, sy, size, 0, 7); g.fillStyle = pale(tileColor(cast[r.character])); g.fill(); g.clip();
       g.drawImage(mugs[r.character], sx - size, sy - size, size * 2, size * 2); g.restore();
       g.beginPath(); g.arc(sx, sy, size, 0, 7); g.lineWidth = 4.5; g.strokeStyle = '#14233b'; g.stroke();
-      g.lineWidth = 2.5; g.strokeStyle = r.isPlayer ? '#ffd21f' : tileColor(cast[r.character]); g.stroke();
+      g.lineWidth = 2.5; g.strokeStyle = r === mine ? '#ffd21f' : tileColor(cast[r.character]); g.stroke();
     }
   }
   let bannerTimer;
@@ -334,7 +356,7 @@
   }
   let hudAt = 0;
   function hud(force) {
-    const p = race.player, order = Race.standings(race), place = order.indexOf(p) + 1;
+    const p = eye(), order = Race.standings(race), place = order.indexOf(p) + 1;
     if (place !== shown.place) {
       $('placenum').textContent = place; $('placeord').textContent = ORD(place);
       const el = $('place'); el.className = place === 1 ? 'first' : ''; if (shown.place && place < shown.place) { void el.offsetWidth; el.classList.add('up'); }
@@ -346,13 +368,17 @@
     const now = performance.now();
     if (!force && now - hudAt < 200) return;
     hudAt = now;
-    $('lap').textContent = `Lap ${Math.min(Race.LAPS, p.laps + 1)}/${Race.LAPS}`;
+    if (spectating) {
+      const c = cast[p.character]; $('starplace').textContent = place + ORD(place); $('starname').textContent = c.name; $('starride').textContent = rides[p.vehicle].name;
+      if ($('starface').dataset.of !== c.name) { $('starface').src = faces[p.character]; $('starface').dataset.of = c.name; }
+    }
+    $('lap').textContent = `Lap ${Math.min(race.laps, p.laps + 1)}/${race.laps}`;
     [...$('order').children].forEach((li, i) => {
-      const r = order[i], c = cast[r.character], key = `${r.id},${r.laps},${r.finishTime != null}`;
+      const r = order[i], c = cast[r.character], key = `${r.id},${r.laps},${r.finishTime != null},${r === p}`;
       if (li.dataset.key === key) return;
-      li.dataset.key = key; li.className = r.isPlayer ? 'me' : '';
+      li.dataset.key = key; li.className = r === p ? 'me' : '';
       const [n, img, name, lap] = li.children;
-      n.textContent = i + 1; img.src = faces[r.character]; name.textContent = c.name; lap.textContent = r.finishTime != null ? clockText(r.finishTime, 1) : `Lap ${Math.min(Race.LAPS, r.laps + 1)}`;
+      n.textContent = i + 1; img.src = faces[r.character]; name.textContent = c.name; lap.textContent = r.finishTime != null ? clockText(r.finishTime, 1) : `Lap ${Math.min(race.laps, r.laps + 1)}`;
     });
   }
 
@@ -366,10 +392,11 @@
     if (MAP[e.code] && (screen === 'race' || screen === 'paused')) keys.add(MAP[e.code]);     // keep tracking while paused
     if (MAP[e.code] === 'item' && screen === 'race' && !e.repeat) tapItem();
     if (screen === 'race' && MAP[e.code]) e.preventDefault();
-    else if (e.code === 'Escape' || e.code === 'KeyP') { if (screen === 'race') pause(); else if (screen === 'paused') resume(); }
-    else if (e.code === 'KeyM' && (screen === 'race' || screen === 'paused')) mute();
+    else if (screen === 'watch' && /^(up|down|left|right)$/.test(MAP[e.code])) { e.preventDefault(); if (!e.repeat) follow(neighbour(/up|left/.test(MAP[e.code]) ? -1 : 1)); }
+    else if (e.code === 'Escape' || e.code === 'KeyP') { if (screen === 'race' || screen === 'watch') pause(); else if (screen === 'paused') resume(); }
+    else if (e.code === 'KeyM' && (screen === 'race' || screen === 'watch' || screen === 'paused')) mute();
     else if ((screen === 'mode' || screen === 'cup') && e.code.startsWith('Arrow')) {
-      const all = [...$(screen + 's').children], to = all.indexOf(document.activeElement) + (/Left|Up/.test(e.code) ? -1 : 1);
+      const all = [...$(screen + 's').querySelectorAll('button')], to = all.indexOf(document.activeElement) + (/Left|Up/.test(e.code) ? -1 : 1);
       all[Math.max(0, Math.min(all.length - 1, to))].focus(); e.preventDefault();
     }
     else if ((screen === 'character' || screen === 'vehicle') && e.code.startsWith('Arrow')) {
@@ -379,8 +406,8 @@
     }
   });
   addEventListener('keyup', e => { if (MAP[e.code]) keys.delete(MAP[e.code]); });
-  addEventListener('blur', () => { keys.clear(); pause(); });
-  document.addEventListener('visibilitychange', () => { if (document.hidden && screen === 'race') pause(); else if (screen === 'result') Sound.music(!document.hidden && encore <= 0); });
+  addEventListener('blur', () => { keys.clear(); if (screen === 'race') pause(); });
+  document.addEventListener('visibilitychange', () => { if (document.hidden && (screen === 'race' || screen === 'watch')) pause(); else if (screen === 'result') Sound.music(!document.hidden && encore <= 0); });
   addEventListener('contextmenu', e => { if (screen === 'race') e.preventDefault(); });
   document.querySelectorAll('#touch button').forEach(b => {
     const off = () => (/left|right/.test(b.dataset.k) ? [...b.parentElement.children] : [b]).forEach(o => { keys.delete(o.dataset.k); o.classList.remove('on'); });
@@ -404,8 +431,8 @@
     i.drift = keys.has('drift');
   }
 
-  function pause() { if (screen !== 'race') return; document.querySelectorAll('#touch .on').forEach(b => { b.classList.remove('on'); keys.delete(b.dataset.k); }); Sound.engine(null); Sound.music(false); show('paused'); $('resume').focus(); }
-  function resume() { clock = performance.now(); show('race'); document.activeElement?.blur?.(); Sound.music(true); }
+  function pause() { if (screen !== 'race' && screen !== 'watch') return; before = screen; document.querySelectorAll('#touch .on').forEach(b => { b.classList.remove('on'); keys.delete(b.dataset.k); }); Sound.engine(null); Sound.music(false); show('paused'); $('resume').focus(); }
+  function resume() { clock = performance.now(); show(before); document.activeElement?.blur?.(); Sound.music(true); }
   const ICONS = {
     on: '<svg viewBox="0 0 24 24"><path d="M3 9v6h4l6 5V4L7 9zM16 8a5 5 0 0 1 0 8M18 5a9 9 0 0 1 0 14" stroke="#14233b" stroke-width="2"/></svg>',
     off: '<svg viewBox="0 0 24 24"><path d="M3 9v6h4l6 5V4L7 9z"/><path d="M16 9l6 6m0-6l-6 6" stroke="#14233b" stroke-width="2.5"/></svg>',
@@ -432,9 +459,11 @@
     const bar = (name, x, lo, hi) => `<dt>${name}</dt><dd><i style="width:${Math.round(18 + 82 * (x - lo) / (hi - lo))}%"></i></dd>`;
     $('stats').innerHTML = bar('Top speed', v.stats.speed, 0.985, 1.04) + bar('Acceleration', v.stats.accel, 0.88, 1.1) + bar('Handling', v.stats.handling, 0.92, 1.1) + bar('Weight', v.stats.weight, 0.75, 1.4);
   }
+  const EYE = '<svg class="neural" viewBox="0 0 48 40" aria-hidden="true"><path d="M3 20C10 9 17 5 24 5s14 4 21 15C38 31 31 35 24 35S10 31 3 20z"/><circle cx="24" cy="20" r="8" fill="#7a2fd0"/></svg>';
   $('modes').innerHTML = MODES.map(m => `<button style="--c:${m.color}"><b>${m.icon || ''}${m.name}</b><span>${m.note}</span></button>`).join('');
-  [...$('modes').children].forEach((b, i) => { b.onclick = () => { mode = MODES[i]; Sound.play('click'); toCups(); }; });
-  function toModes() { show('mode'); $('modes').children[MODES.indexOf(mode)].focus(); }
+  $('modes').insertAdjacentHTML('beforeend', `<button class="spectate" style="--c:#14233b"><b>${EYE}Spectate</b><span>Watch the neural networks race at n150cc</span></button>`);
+  [...$('modes').children].forEach((b, i) => { b.onclick = () => { spectate(i === MODES.length); mode = MODES[i] || NEURAL_CLASS; Sound.play('click'); toCups(); }; });
+  function toModes() { show('mode'); $('modes').children[spectating ? MODES.length : MODES.indexOf(mode)].focus(); }
   /* Each cup shows its tracks, drawn as on the minimap */
   function outline(id) {
     const { pts } = Track.course(id), xs = pts.map(p => -p.x), ys = pts.map(p => -p.z), x = Math.min(...xs), y = Math.min(...ys), w = Math.max(...xs) - x, h = Math.max(...ys) - y, k = 84 / Math.max(w, h);
@@ -442,9 +471,18 @@
     return `<svg viewBox="0 0 100 100" aria-hidden="true"><path d="M${d}Z"/><path d="M${d}Z"/></svg>`;
   }
   const TROPHY = '<svg class="trophy" viewBox="0 0 48 48" aria-hidden="true"><path d="M13 9H5c0 9 4 14 11 15M35 9h8c0 9-4 14-11 15" fill="none"/><path d="M12 5h24v12c0 8-5 13-12 13S12 25 12 17zM21 29h6v7h-6zM14 36h20v7H14z"/></svg>';
-  $('cups').innerHTML = CUPS.map(c => `<button style="--c:${c.color}"><b>${TROPHY}${c.name}</b><span class="stops">${c.tracks.map(t => `<span>${outline(t.id)}${t.name}</span>`).join('')}</span></button>`).join('');
-  [...$('cups').children].forEach((b, i) => { b.onclick = () => { cup = CUPS[i]; Sound.play('click'); toCharacters(); }; });
-  function toCups() { show('cup'); $('cups').children[CUPS.indexOf(cup)].focus(); }
+  /* A driver picks a whole cup, a spectator any one track */
+  const signs = tag => CUPS.map(c => `<${spectating ? 'div' : 'button'} class="sign" style="--c:${c.color}"><b>${TROPHY}${c.name}</b><span class="stops">${c.tracks.map(t => `<${tag}>${outlines[t.id] ||= outline(t.id)}${t.name}</${tag}>`).join('')}</span></${spectating ? 'div' : 'button'}>`).join(''), outlines = {};
+  function toCups() {
+    $('cuphead').textContent = spectating ? 'Choose a track to watch' : 'Choose your cup';
+    $('cups').innerHTML = signs(spectating ? 'button' : 'span');
+    [...$('cups').children].forEach((sign, i) => {
+      if (!spectating) sign.onclick = () => { cup = CUPS[i]; Sound.play('click'); toCharacters(); };
+      else sign.querySelectorAll('button').forEach((b, k) => { b.onclick = () => { cup = CUPS[i]; Sound.play('click'); startRace(k); }; });
+    });
+    show('cup');
+    const sign = $('cups').children[CUPS.indexOf(cup)]; (spectating ? sign.querySelectorAll('button')[Math.min(leg, cup.tracks.length - 1)] : sign).focus();
+  }
   function toCharacters() { show('character'); pickCharacter(chosen); }
   function toVehicles() {
     const c = cast[chosen];
@@ -460,7 +498,7 @@
   $('charok').onclick = () => { Sound.play('click'); toVehicles(); };
   $('vehback').onclick = toCharacters;
   $('vehok').onclick = () => startRace(0);
-  $('next').onclick = () => { if (performance.now() - boardAt < 700) return; if (leg + 1 < cup.tracks.length) startRace(leg + 1); else { toMenu(); toCups(); } };
+  $('next').onclick = () => { if (performance.now() - boardAt < 700) return; if (leg + 1 < cup.tracks.length) startRace(leg + 1); else { const on = spectating; toMenu(); spectate(on); toCups(); } };
   $('again').onclick = () => { if (performance.now() - boardAt > 700) startRace(leg); };
   $('watch').onclick = () => { if (performance.now() - boardAt > 700) watching(!document.body.hasAttribute('data-watch')); };
   $('tomenu').onclick = toMenu;
@@ -468,16 +506,20 @@
   $('resume').onclick = resume;
   $('pause').onclick = pause;
   $('mute').onclick = mute;
+  $('ahead').onclick = () => { follow(neighbour(-1)); $('ahead').blur(); };
+  $('behind').onclick = () => { follow(neighbour(1)); $('behind').blur(); };
+  $('order').onclick = e => { const n = [...$('order').children].indexOf(e.target.closest('li')); if (screen === 'watch' && n >= 0) follow(Race.standings(race)[n]); };
   $('pause').innerHTML = ICONS.pause; muteIcon();
 
   /* ---------- main loop ---------- */
+  function countdown(dt) {
+    const last = Math.ceil(count); count -= dt; const now = Math.ceil(count);
+    if (count <= 0) { race.running = true; banner('GO!', 900); Sound.play('go'); hintTimer = setTimeout(() => $('keys').classList.add('gone'), 7000); }
+    else if (now <= 3 && (now !== last || $('banner').textContent === '')) { banner(String(now)); Sound.play('count'); }
+    return 1;
+  }
   function advance(dt) {
-    if (count > 0) {
-      const before = Math.ceil(count); count -= dt; const now = Math.ceil(count);
-      if (count <= 0) { race.running = true; banner('GO!', 900); Sound.play('go'); hintTimer = setTimeout(() => $('keys').classList.add('gone'), 7000); }
-      else if (now <= 3 && (now !== before || $('banner').textContent === '')) { banner(String(now)); Sound.play('count'); }
-      return 1;
-    }
+    if (count > 0) return countdown(dt);
     readInput();
     spare += dt;
     while (spare >= Race.DT) { spare -= Race.DT; if (Race.step(race)) { race.events.length = 0; finish(); return 1; } tapped = race.player.input.item = false; }
@@ -485,7 +527,7 @@
     for (const e of race.events.splice(0)) {
       Sound.play(e);
       shake = Math.max(shake, { bump: 0.35, spin: 0.7, boom: 0.6 }[e] || 0);
-      if (e === 'lap') banner(race.player.laps === Race.LAPS - 1 ? 'FINAL LAP' : `LAP ${race.player.laps + 1}`, 1600);
+      if (e === 'lap') banner(race.player.laps === race.laps - 1 ? 'FINAL LAP' : `LAP ${race.player.laps + 1}`, 1600);
     }
     if (race.player.wrong > 0.7) banner('WRONG WAY', 0, true); else if ($('banner').textContent === 'WRONG WAY') banner('');
     return spare / Race.DT;
@@ -493,7 +535,7 @@
 
   function frame(dt, t) {
     let a = 1;
-    if (screen === 'race') a = advance(dt); else if (screen === 'result') a = drift(dt);
+    if (screen === 'race') a = advance(dt); else if (screen === 'watch') a = watchRace(dt); else if (screen === 'result') a = drift(dt);
     if (screen === 'character' || screen === 'vehicle') {
       const box = $(screen === 'character' ? 'charstage' : 'vehstage').getBoundingClientRect(), v = stage.userData.view;
       if (!calm) turntable.rotation.y += dt * 0.55;
@@ -506,7 +548,7 @@
       return;
     }
     renderer.setScissorTest(false); renderer.setViewport(0, 0, innerWidth, innerHeight);
-    const live = screen === 'race' || screen === 'result' ? dt : 0;
+    const live = screen === 'race' || screen === 'watch' || screen === 'result' ? dt : 0;
     frameUp(screen === 'result');
     let focus = race.player;
     if (screen === 'menu') {
@@ -515,16 +557,17 @@
       camera.position.set(focus.x + Math.sin(focus.h + sway) * back, focus.y + 4.2, focus.z + Math.cos(focus.h + sway) * back);
       camera.lookAt(focus.x, focus.y + (innerWidth > innerHeight ? 2.6 : 3), focus.z);
       if (camera.fov !== 50) { camera.fov = 50; camera.updateProjectionMatrix(); }
-    } else if (screen === 'result') focus = cinema.update(race, a, dt);
+    } else if (screen === 'result' || screen === 'watch' || screen === 'paused' && spectating) focus = cinema.update(race, a, live);
     else if (screen === 'race') chase(a, dt);
     views.forEach((v, i) => pose(v, race.racers[i], a, live));
     if (screen !== 'paused') { particles(dt); exhaust(dt); }
     world.update(t, focus, race, a - 1);
     if (screen === 'race' && race.player) { const i = race.racers.indexOf(race.player); Sound.alarm(alert.update(race, race.player, views[i].root.position, dt, t, race.running, calm)); if (keys.has('behind')) alert.blind(); }      // looking back shows the shot itself
     else if (screen !== 'paused') alert.hide();
-    if (screen !== 'paused') { effects.update(race, views, screen === 'race' || screen === 'result' ? dt : 0, t); race.fx.length = 0; }
+    if (screen !== 'paused') { effects.update(race, views, live, t); race.fx.length = 0; }
     renderer.render(world.scene, camera);
     if (screen === 'result' && document.body.hasAttribute('data-watch')) hud();
+    if (screen === 'watch') { hud(); Sound.engine(race.eye, race); }
     if (screen === 'race') { hud(); ItemHud.update(race.player); Sound.engine(race.player, race, keys.has('behind') && count <= 0); }
   }
 
@@ -532,7 +575,7 @@
   if (touchy.matches) Planner.P.W = 8;
   let slow = 0, seen = 0;
   function tune(ms) {
-    if (screen !== 'race' && screen !== 'result' || ms > 400) return;
+    if (screen !== 'race' && screen !== 'watch' && screen !== 'result' || ms > 400) return;
     slow += ms; if (++seen < 50) return;
     const avg = slow / seen; slow = seen = 0;
     if (avg < 23) return;

@@ -210,23 +210,25 @@
         [-368, 412, 38], [-245, 392, 50], [-196, 282, 50], [-78, 284, 52], [-32, 392, 50], [120, 362, 260], [292, 205, 260], [446, 172, 72], [432, 20, 90], [360, -70, 80], [400, -190, 70], [500, -220, 50], [500, -330, 45],
       ].map(([x, y, r]) => [-x, y, r])),
       height: keyed([[0, 6], [560, 6.5], [700, 9], [860, 15], [1030, 23], [1190, 27], [1360, 36], [1520, 40], [1700, 43], [1850, 42], [1990, 34], [2100, 26], [2250, 15], [2400, 11.5], [2540, 13], [2670, 10], [2744, 13.5], [2874, 11], [2984, 12], [3144, 6.5], [3244, 6]]),
-      half: keyed([[0, 13], [8, 13], [70, 50], [502, 50], [570, 12], [1680, 12], [1750, 10.5], [2110, 10.5], [2184, 11], [2246, 50], [2574, 50], [2652, 12], [3244, 12], [3284, 13]]),
+      half: keyed([[0, 13], [8, 13], [70, 50], [530, 50], [594, 12], [1680, 12], [1750, 10.5], [2110, 10.5], [2184, 11], [2246, 50], [2574, 50], [2652, 12], [3244, 12], [3284, 13]]),
       pads: [[795, 0], [1030, 4], [1138, -5], [1375, 0], [1775, -3.5], [1990, 4], [2110, 0], [2746, -4], [3004, 5], [3240, 3]],
-      rows: [195, 386, 660, 1262, 1875, 2420, 2704, 3114],
-      zones: { town: 566, detour: 1700, forest: 2130, dirt: [1700, 2676], bridge: [2724, 2772] },
+      rows: [124, 195, 215, 290, 386, 456, 660, 1262, 1875, 2420, 2704, 3114],
+      zones: { town: 590, detour: 1700, forest: 2130, dirt: [1700, 2676], bridge: [2724, 2772] },
       // side roads: s where the bend starts, way it leaves (+1 onwards), how sharply, and metres of straight before the dark. `left` is where the oncoming side has its own
-      traffic: { lane: 5.5, speed: 19.6, slow: 12, fast: 566, count: 13, around: [[205, 262, -21.5], [306, 363, 21.5]], ends: [{ s: 112, way: -1, angle: Math.PI / 2, radius: 7, out: 1.5, hide: 11, left: { s: 700, angle: 1.08, radius: 26, out: 34 } }, { s: 1592, way: 1, angle: 1.08, radius: 26, out: 34 }] },
+      traffic: { lane: 5.5, speed: 19.6, slow: 12, fast: 590, count: 13, around: [[205, 262, -21.5], [306, 363, 21.5]], over: [[597, 527, 41]], ends: [{ s: 112, way: -1, angle: Math.PI / 2, radius: 7, out: 1.5, hide: 11, left: { s: 78, angle: 0.7, radius: 22, out: 30, hide: 13 } }, { s: 1592, way: 1, angle: 1.08, radius: 26, out: 34 }] },
       cows: [[2196, 2], [2280, 3], [2422, 4], [2586, 3]],
       // blocks of houses: from, to, and how far left of the middle they begin and end. Four rows of streets, and a plaza everybody has to go round
       town: {
         to: 600,
         blocks: [[70, 141, 13, 33], [70, 141, -33, -13], [163, 226, 13, 33], [163, 226, -33, -13], [238, 330, -20, 20], [350, 421, -33, -13], [443, 506, -33, -13], [348, 502, 13, 20.5], [348, 502, 29.5, 37]],
         plaza: 4, alley: [7, 8],
-        pads: [[104, 41.5], [192, 41.5], [104, -41.5], [372, 25], [428, 25], [484, 25], [408, 43.5], [392, -41.5], [472, -41.5], [408, 5]],
-        boxes: { 195: [-44, -39, 3, 8, -1], 386: [-1, 4, 9, 41, 46] },
+        pads: [[104, 38.5], [192, 38.5], [104, -41.5], [372, 25], [428, 25], [484, 25], [408, 40.8], [392, -41.5], [472, -41.5], [408, 5]],
+        boxes: { 124: [35, 38.5, 42, 45.5, 48], 195: [-44, -39, 3, 8, -1], 215: [35, 38.5, 42, 45.5, 48], 290: [24, 29, 34, 39, 44], 386: [-1, 4, 9, 40.5, 46], 456: [39, 41.25, 43.5, 45.75, 48] },
+        // the street with the oncoming cars also has the most item boxes, so whoever comes along with empty hands is keener on it
+        keen: { L1: 1.8, L2: 1.8, left: 1.3, O: 2 },
         // the lanes computer drivers keep to between one crossing and the next, [metres left of the middle, how much that varies], and
         // how they go on from each: [lane, how often, from s, to s]
-        lanes: { start: [0, 0], R1: [-41.5, 3], M1: [5, 2.5], L1: [41.5, 3], R2: [-41.5, 3], M2: [5, 2.5], L2: [41.5, 3], right: [-36.5, 2.5], left: [32, 3], R3: [-41.5, 3], M3: [5, 2.5], A: [25, 1], O: [43.5, 2], R4: [-41.5, 3], M4: [5, 2.5], endR: [-4, 2], endM: [2, 2], endL: [6, 1.5] },
+        lanes: { start: [0, 0], R1: [-41.5, 3], M1: [5, 2.5], L1: [38.5, 2], R2: [-41.5, 3], M2: [5, 2.5], L2: [38.5, 2], right: [-36.5, 2.5], left: [30, 3], R3: [-41.5, 3], M3: [5, 2.5], A: [25, 1], O: [40, 0.6], R4: [-41.5, 3], M4: [5, 2.5], endR: [-4, 2], endM: [2, 2], endL: [-0.5, 1.2] },
         next: {
           start: [['R1', 3, -5, 81], ['M1', 3, 20, 80], ['L1', 3, -5, 81]],
           R1: [['R2', 2, 120, 180], ['M2', 1, 108, 196]], M1: [['M2', 2, 120, 180], ['R2', 1, 108, 196], ['L2', 1, 110, 194]], L1: [['L2', 2, 120, 180], ['M2', 1, 110, 194]],
@@ -281,10 +283,10 @@
   const courses = {}, followers = [], list = [];
   const course = id => courses[id] ||= PLANS[id]();
 
-  /* The cups, in the order they are shown */
+  /* The cups, in the order they are shown, and how many laps each of their races takes */
   const CUPS = [
-    { id: 'classic', name: 'Classic Cup', color: '#1473e6' },
-    { id: 'prototype', name: 'Prototype Cup', color: '#d9501e' },
+    { id: 'classic', name: 'Classic Cup', color: '#1473e6', laps: 2 },
+    { id: 'prototype', name: 'Prototype Cup', color: '#d9501e', laps: 1 },
   ];
 
   const Track = globalThis.Track = {

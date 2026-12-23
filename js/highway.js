@@ -9,8 +9,9 @@
   const HOP = 1.1, WALK = 3, BACK = 6;                              // a startled cow's jump; walking speed; how far outside the rails cows wait
   const smooth = t => t * t * (3 - 2 * t), clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 
-  /* How far left of the middle the lane is. `around`: where the outbound one swings aside for a block in its way */
-  const laneAt = (s, e) => e * plan.lane + (e < 0 && plan.around ? plan.around.reduce((sum, [a, b, by]) => sum + by * smooth(clamp((s - a) / (b - a), 0, 1)), 0) : 0);
+  /* How far left of the middle the lane is. `around`: where the outbound one swings aside for a block in its way;
+     `over`: where the oncoming one does */
+  const laneAt = (s, e) => e * plan.lane + ((e < 0 ? plan.around : plan.over) || []).reduce((sum, [a, b, by]) => sum + by * smooth(clamp((s - a) / (b - a), 0, 1)), 0);
   /* A side road, from the lane outwards: a bend, then straight on into the dark. e is the side of the road it is on, way the direction it leaves in */
   function slip(end, e) {
     const { s, way, angle, radius, out, hide = HIDE } = { ...end, ...(e > 0 ? end.left : null) };

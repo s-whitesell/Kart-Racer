@@ -3,7 +3,7 @@
    Everything is made afresh by each call, so the course can be built, thrown away and built again. */
 {
   const T = THREE, Track = globalThis.Track.course('canyon'), { pts, N, L, zones, alley, canyon } = Track, { JUMP } = canyon, TAU = Math.PI * 2;
-  const { Batch, shape, canvas, texture, fitText, makeSun, smooth, lerp, clamp01, decal } = World.tools;
+  const { Batch, trim, fit, LAST, shape, canvas, texture, fitText, makeSun, smooth, lerp, clamp01, decal } = World.tools;
   const SECTORS = 24, HAZE = '#f6c79a', WIDE = alley.wide, SUN = new T.Vector3(0.8, 0.36, -0.42).normalize();
   const STRATA = ['#b5492f', '#d9713f', '#c4553a', '#eda063', '#a63f2e', '#dd7d49', '#f3c08a', '#c05236', '#e58f58'].map(c => new T.Color(c));
   const strata = y => STRATA[((Math.floor(y / 2.6) % 9) + 9) % 9], inside = ([a, b], s) => (a <= b ? s >= a && s <= b : s >= a || s <= b);
@@ -108,7 +108,7 @@
           #include <colorspace_fragment>
         }`,
     }));
-    sky.frustumCulled = false; sky.renderOrder = -1; group.add(sky);
+    sky.frustumCulled = false; sky.renderOrder = LAST; group.add(sky);
   }
 
   /* ---------- lettering ---------- */
@@ -368,7 +368,7 @@
     for (let i = 0; i < 18; i++) { const a = i * TAU / 18 + rnd(-0.1, 0.1), r = rnd(960, 1180), x = Math.cos(a) * r - 60, z = Math.sin(a) * r + 30, w = rnd(70, 150), h = rnd(60, 130); const o = mesas; for (let k = 0; k < 4; k++) o.cyl(STRATA[(k * 2 + i) % 9].clone().lerp(new T.Color('#e8a583'), 0.45).getStyle(), [x, h * (k + 0.5) / 4 - 4, z], w * (1.3 - k * 0.14), h / 4 + 1, { top: 0.94, sides: 9 }); }
 
     const glow = new T.MeshBasicMaterial({ vertexColors: true }), matt = new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide }), minor = [];
-    for (const [list, skin, casts, reach] of [[near, Kit.toon, true, 430], [far, Kit.toon, false, 700], [bright, glow, false, 420], [plain, matt, true, 700], [dim, glow, true, 260], [walls, rockSkin(true), true, 500], [small, Kit.toon, true, 150]]) for (const b of list) if (b.size) { const m = b.mesh(skin, casts); m.receiveShadow = skin === matt; group.add(m); m.geometry.computeBoundingSphere(); minor.push([m, reach]); }
+    for (const [list, skin, casts, reach] of [[near, Kit.toon, true, 430], [far, Kit.toon, false, 700], [bright, glow, false, 420], [plain, matt, true, 700], [dim, glow, true, 260], [walls, rockSkin(true), true, 500], [small, Kit.toon, true, 150]]) for (const b of list) if (b.size) { const m = b.mesh(skin, casts); m.receiveShadow = skin === matt; group.add(trim(m)); m.geometry.computeBoundingSphere(); minor.push([m, reach]); }
     group.add(signs.mesh(), mesas.mesh(Kit.toon));
     return { minor, flash, arms };
   }
@@ -387,6 +387,7 @@
     const lamps = new T.InstancedMesh(new T.SphereGeometry(0.4, 9, 7), new T.MeshBasicMaterial(), flash.length), on = new T.Color('#ff3020'), off = new T.Color('#4a1a1a'); flash.forEach((p, i) => { lamps.setMatrixAt(i, m.makeTranslation(...p)); lamps.setColorAt(i, off); }); lamps.frustumCulled = false; group.add(lamps);
     // two hawks circling over the canyon
     const bird = many(new Batch().ball('#5a3428', [0, 0, 0], [0.4, 0.35, 1.3], 7, 4).ball('#7a4a34', [2, 0.25, 0], [2.2, 0.08, 0.6], 8, 3).ball('#7a4a34', [-2, 0.25, 0], [2.2, 0.08, 0.6], 8, 3), 4); let shut = 0;
+    const moving = [[engine, 9], [wagon, 9], [smoke, 1], [cart, 4], [weed, 2], [devil, 1], [bird, 5]];
     return (t, race, lag, focus) => {
       const now = race ? Math.max(0, race.time + lag / 60) : t, fx = focus || pts[0];
       canyon.wagons(now).forEach((w, i) => {
@@ -405,7 +406,7 @@
       const g = canyon.devil(now), p = Track.point(g.s, g.d);
       for (let i = 0; i < PUFFS; i++) { const f = ((i / PUFFS + t * 0.09) % 1), j = Math.abs(Math.sin(i * 78.23) * 437.58) % 1, a = j * 40 + t * (6 + 3 * j), r = (1.2 + 6.5 * f ** 1.3) * (0.7 + 0.5 * j), k = (0.9 + f * 2.6) * (1 - f ** 6) * Math.min(1, f * 12), sway = Math.sin(t * 0.9 + f * 4) * f * 3; devil.setMatrixAt(i, m.makeScale(k, k, k).setPosition(p.x + Math.cos(a) * r + sway, p.y + f * 25, p.z + Math.sin(a) * r)); }
       for (let i = 0; i < 4; i++) { const a = t * 0.25 + i * 1.7, o = map(275, 345); bird.setMatrixAt(i, m.compose(v.set(o.x + Math.cos(a) * (34 + i * 9), 62 + i * 4, o.z + Math.sin(a) * (34 + i * 9)), q.setFromEuler(e.set(0, -a, 0.35)), one)); }
-      for (const o of [engine, wagon, smoke, cart, weed, devil, bird]) o.instanceMatrix.needsUpdate = true;
+      for (const [o, size] of moving) { o.instanceMatrix.needsUpdate = true; fit(o, size); }
     };
   }
 
@@ -417,7 +418,7 @@
       const dt = Math.min(0.1, Math.max(0, time - before)); before = time; due += dt; const go = due > 0.05; if (go) due = 0;
       if (go && race?.running && focus) for (const r of race.racers) if (r.v > 14 && !r.leap && (r.s > 1838 && r.s < 2800 || tunnel(r.s) || r.d > 18) && Math.abs(r.x - focus.x) + Math.abs(r.z - focus.z) < 110) { const e = Math.random() < 0.5 ? 0.8 : -0.8, s = Math.sin(r.h), c = Math.cos(r.h); Object.assign(puffs[next], { x: r.x - s * 1.5 + c * e, y: r.y + 0.25, z: r.z - c * 1.5 - s * e, vx: s * r.v * 0.25 + (Math.random() - 0.5) * 2, vz: c * r.v * 0.25 + (Math.random() - 0.5) * 2, life: 1, size: (r.drift ? 1.25 : 0.8) * (0.8 + Math.random() * 0.4) }); next = (next + 1) % MAX; }
       puffs.forEach((p, i) => { if (p.life <= 0) { o.setMatrixAt(i, none); return; } p.life -= dt * 1.3; p.x += p.vx * dt; p.z += p.vz * dt; p.y += dt * 1.1; const u = Math.max(0, p.life), k = p.size * (1.5 - u) * Math.min(1, u * 3); o.setMatrixAt(i, m.makeScale(k, k * 0.8, k).setPosition(p.x, p.y, p.z)); });
-      o.instanceMatrix.needsUpdate = true;
+      o.instanceMatrix.needsUpdate = true; fit(o, 1);
     };
   }
 

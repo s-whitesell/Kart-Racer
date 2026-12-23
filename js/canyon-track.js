@@ -63,9 +63,9 @@
       return false;
     },
     /* Which way at a fork: 0 the wash, 1 the crystal shaft, 2 the jump */
-    fork(race, r, k) {
-      if (k) return race.rand() < (k === 1 ? 0.45 : 0.5);
-      const t = race.time + Math.max(0, CROSS - r.s) / Math.max(25, r.v); return rules.blocked(t - 1, t + 1.2) || race.rand() < 0.12;
+    fork(race, r, k, odds) {
+      if (k) return race.rand() < (odds ?? (k === 1 ? 0.45 : 0.5));
+      const t = race.time + Math.max(0, CROSS - r.s) / Math.max(25, r.v); return rules.blocked(t - 1, t + 1.2) || race.rand() < (odds ?? 0.12);
     },
     /* A rival who has not gone round waits for the train */
     guide(race, r) {

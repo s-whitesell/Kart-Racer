@@ -40,7 +40,7 @@ h2{font-size:clamp(26px,5vmin,44px);line-height:1.05}
 #stats i{display:block;height:100%;background:var(--red);border-radius:7px;transition:width .2s}
 
 /* Race */
-[data-screen=race] #hud,[data-screen=paused] #hud{display:block;pointer-events:none}
+[data-screen=race] #hud,[data-screen=watch] #hud,[data-screen=paused] #hud{display:block;pointer-events:none}
 #hud button{pointer-events:auto}
 #lapsign{position:absolute;left:16px;top:16px;background:var(--sign);color:#fff;border:3px solid #fff;box-shadow:0 0 0 3px var(--sign);border-radius:12px;padding:8px 16px 4px;width:150px}
 #lap{font-size:28px;line-height:1;display:block}
@@ -165,13 +165,34 @@ kbd{font:800 14px Overpass,sans-serif;background:#fff;color:var(--ink);text-shad
 
 /* Cup picker: every cup a wide sign with its tracks */
 #cups{display:grid;gap:26px;width:min(100%,940px);margin:auto;grid-column:1/-1}
-#cups button{background:var(--c);color:#fff;border:4px solid #fff;box-shadow:0 0 0 4px var(--ink),0 9px 0 4px var(--ink);border-radius:20px;padding:16px 20px 18px;display:grid;gap:12px;justify-items:center;transition:transform .1s}
-#cups button:hover,#cups button:focus-visible{transform:scale(1.02);border-color:var(--yel);outline:0}
+#cups .sign{background:var(--c);color:#fff;border:4px solid #fff;box-shadow:0 0 0 4px var(--ink),0 9px 0 4px var(--ink);border-radius:20px;padding:16px 20px 18px;display:grid;gap:12px;justify-items:center;transition:transform .1s}
+#cups .sign:hover,#cups .sign:focus-visible{transform:scale(1.02);border-color:var(--yel);outline:0}
 #cups b{font:400 clamp(28px,5.4vmin,46px)/1 "Lilita One",sans-serif;display:flex;align-items:center;gap:12px;-webkit-text-stroke:.12em var(--ink);paint-order:stroke fill}
 .trophy{width:1em;height:1em;flex:none;fill:var(--yel);stroke:var(--ink);stroke-width:3;stroke-linejoin:round}
 .stops{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:12px;width:100%}
 .stops span{display:grid;gap:4px;justify-items:center;align-content:start;font-weight:800;font-size:16px;line-height:1.15}
 .stops svg{height:clamp(64px,15vh,128px);max-width:100%;fill:none;stroke-linejoin:round}
 .stops path{stroke:var(--ink);stroke-width:9}.stops path+path{stroke:#fff;stroke-width:4.5}
-@media (max-width:600px){#cups{gap:22px}#cups button{padding:12px 10px}.stops{gap:6px}.stops span{font-size:12px}}
-@media (max-height:520px){#cups{gap:18px}#cups button{padding:8px 12px;gap:4px}#cups b{font-size:24px}.stops span{font-size:13px}.stops svg{height:15vh}}
+@media (max-width:600px){#cups{gap:22px}#cups .sign{padding:12px 10px}.stops{gap:6px}.stops span{font-size:12px}}
+@media (max-height:520px){#cups{gap:18px}#cups .sign{padding:8px 12px;gap:4px}#cups b{font-size:24px}.stops span{font-size:13px}.stops svg{height:15vh}}
+
+/* Spectating: tracks to pick from, and a name plate for the racer in the picture */
+.stops button{background:none;color:#fff;border:3px solid transparent;border-radius:14px;padding:6px 4px;display:grid;gap:4px;justify-items:center;align-content:start;font:inherit;font-weight:800;font-size:16px;line-height:1.15}
+.stops button:hover,.stops button:focus-visible{background:rgba(255,255,255,.18);border-color:var(--yel);outline:0}
+[data-spectate] #cups .sign:hover{transform:none;border-color:#fff}
+#modes .spectate{grid-column:1/-1;padding:14px 20px 12px}#modes .spectate b{font-size:clamp(28px,5vmin,44px)}
+#star{display:none}
+[data-spectate] #star{display:grid;grid-template-columns:auto auto auto auto;gap:4px 12px;align-items:center;position:absolute;left:50%;bottom:max(14px,env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--sign);color:#fff;border:3px solid #fff;box-shadow:0 0 0 3px var(--sign);border-radius:16px;padding:8px 10px}
+#star button{width:52px;height:52px;border-radius:12px;background:#fff;color:var(--ink);border:3px solid var(--ink);font-size:20px;padding:0;touch-action:manipulation}
+#star button:hover{background:var(--yel)}
+#star img{width:54px;height:54px;object-fit:contain}
+#star div{display:grid;grid-template-columns:auto auto;gap:0 10px;align-items:center;justify-content:start;width:168px;line-height:1.1}
+#star b{font:400 32px/1 "Lilita One",sans-serif;color:var(--yel);grid-row:1/3;min-width:1.9em}
+#star strong{font-weight:900;font-size:18px}#star small{font-weight:600;font-size:13px}
+#star p{grid-column:1/-1;text-align:center;font-size:13px;font-weight:800;margin:0}#star kbd{font-size:12px;padding:3px 6px 1px;margin-left:4px}
+[data-spectate] :is(#item,#place,#speed,#keys,#touch){display:none!important}
+[data-spectate][data-screen=result] #hud{display:none}
+[data-screen=watch] #order{pointer-events:auto}[data-screen=watch] #order li{cursor:pointer}
+@media (pointer:coarse){#star p{display:none}}
+@media (max-width:600px){#modes .spectate{grid-column:auto}.stops button{font-size:12px;padding:4px 0}}
+@media (max-height:520px){.stops button{font-size:13px;padding:2px}#modes .spectate{padding:6px 12px}#modes .spectate b{font-size:26px}#star p{display:none}#star button{width:44px;height:44px}#star img{width:42px;height:42px}}

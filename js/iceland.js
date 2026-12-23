@@ -3,7 +3,7 @@
    map(x, y) has x to the right and y up, as on the minimap. The sea is on the left. Everything that changes lives inside iceland(), so it can be built again. */
 {
   const T = THREE, Track = globalThis.Track.course('iceland'), { pts, N, L, zones, shelf } = Track, TAU = Math.PI * 2;
-  const { Batch, shape, canvas, texture, fitText, makeSun, smooth, lerp, clamp01, decal } = World.tools;
+  const { Batch, trim, tiles, fit, LAST, shape, canvas, texture, fitText, makeSun, smooth, lerp, clamp01, decal } = World.tools;
   const SECTORS = 24, HAZE = '#1f4664', CAVE = zones.cave, FALLS = zones.falls, LAVA = zones.lava, BEACH = zones.beach;
   const TIN = ['#d8433f', '#f2b632', '#2f8fc4', '#3aa56b', '#f07b3a', '#7d5bc0', '#e9edf0', '#1f6f86', '#e5679a'], ROOF = ['#8f2f35', '#33506b', '#3b4654', '#7a3b2c', '#2c5f58'], WINDOW = ['#ffd978', '#ffc65c', '#ffe7a0'];
 
@@ -79,7 +79,7 @@
       idx.push(quad[0], quad[2], quad[1], quad[1], quad[2], quad[3]);
     }
     const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(P, 3)); g.setAttribute('color', new T.BufferAttribute(C, 3)); g.setIndex(idx); g.computeVertexNormals();
-    const m = new T.Mesh(g, new T.MeshLambertMaterial({ vertexColors: true, flatShading: true })); m.receiveShadow = true; group.add(m);
+    const m = new T.Mesh(g, new T.MeshLambertMaterial({ vertexColors: true, flatShading: true })); m.receiveShadow = true; tiles(group, m, 300);
   }
 
   /* ---------- sky and sea ---------- */
@@ -107,10 +107,10 @@
           #include <colorspace_fragment>
         }`,
     }));
-    sky.frustumCulled = false; sky.renderOrder = -1; group.add(sky);
+    sky.frustumCulled = false; sky.renderOrder = LAST; group.add(sky);
   }
   function addSea(group, time) {
-    group.add(new T.Mesh(new T.PlaneGeometry(3200, 3200).rotateX(-Math.PI / 2), new T.ShaderMaterial({
+    const sea = new T.Mesh(new T.PlaneGeometry(3200, 3200).rotateX(-Math.PI / 2), new T.ShaderMaterial({
       uniforms: { time }, vertexShader: 'varying vec3 p; void main(){ p = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
       fragmentShader: `varying vec3 p; uniform float time;
         void main(){ vec3 e = p - cameraPosition; float far = length(e), graze = pow(1. - max(-e.y / far, 0.), 3.), fine = 1. - smoothstep(80., 420., far);
@@ -121,7 +121,7 @@
           c = mix(c, vec3(.013, .061, .127), smoothstep(350., 1100., far)); gl_FragColor = vec4(c, 1.);
           #include <colorspace_fragment>
         }`,
-    })));
+    })); sea.renderOrder = LAST - 1; group.add(sea);
   }
 
   /* ---------- strips along the road ---------- */
@@ -347,7 +347,7 @@
     }
 
     const glow = new T.MeshBasicMaterial({ vertexColors: true, side: T.DoubleSide }), stony = new T.MeshLambertMaterial({ vertexColors: true, flatShading: true, side: T.DoubleSide }), minor = [];
-    for (const [list, skin, casts] of [[near, Kit.toon, true], [rocky, stony, false], [bright, glow, false]]) for (const b of list) if (b.size) { const m = b.mesh(skin, casts); m.receiveShadow = skin === stony; m.geometry.computeBoundingSphere(); group.add(m); minor.push([m, 520]); }
+    for (const [list, skin, casts] of [[near, Kit.toon, true], [rocky, stony, false], [bright, glow, false]]) for (const b of list) if (b.size) { const m = b.mesh(skin, casts); m.receiveShadow = skin === stony; m.geometry.computeBoundingSphere(); group.add(trim(m)); minor.push([m, 520]); }
     group.add(far.mesh(new T.MeshLambertMaterial({ vertexColors: true, flatShading: true })));
     // molten rock beside the road
     const hot = molten(time);
@@ -469,11 +469,11 @@
   function addWildlife(group) {
     const b = new Batch().ball('#1f2433', [0, 0.75, 0], [0.42, 0.6, 0.4], 8, 6).ball('#f8fbff', [0, 0.7, 0.14], [0.33, 0.5, 0.33], 8, 6).ball('#1f2433', [0, 1.42, 0], 0.34, 8, 6).ball('#f8fbff', [0, 1.4, 0.12], [0.29, 0.25, 0.26], 8, 6).cyl('#ff7a2a', [0, 1.36, 0.5], 0.17, 0.44, { top: 0.1, sides: 6, r: [Math.PI / 2, 0, 0] }).box('#ff7a2a', [0, 0.08, 0.14], [0.6, 0.12, 0.45]).ball('#1f2433', [-0.45, 0.8, 0], [0.12, 0.42, 0.26], 6, 4).ball('#1f2433', [0.45, 0.8, 0], [0.12, 0.42, 0.26], 6, 4);
     const n = 44, spots = Array.from({ length: n }, (_, i) => { const s = i < 18 ? rnd(-34, 98) : i < 34 ? rnd(BEACH[0] + 10, BEACH[1] - 10) : rnd(2890, 2960), p = i < 18 ? Track.point(s, Track.at(s).half + rnd(3, 8)) : Track.point(s, -Track.at(s).half - rnd(1.8, 6)); return { p, h: p.h + (i < 18 ? -1 : 1) * Math.PI / 2 + rnd(-0.6, 0.6), t: rnd(0, 9), k: rnd(1.1, 1.6) }; });
-    const birds = new T.InstancedMesh(b.geometry(), Kit.toon, n); birds.frustumCulled = false; group.add(birds);
+    const flocks = [spots.filter((_, i) => i < 18 || i > 33), spots.slice(18, 34)].map(list => { const o = new T.InstancedMesh(b.geometry(), Kit.toon, list.length); group.add(o); return [o, list]; });      // by the town, on the beach
     const w = new Batch().ball('#33506b', [0, 0, 0], [4, 3.6, 13], 14, 9).ball('#d5e8f5', [0, -1.2, 2], [3.4, 2.8, 9.5], 12, 7).box('#33506b', [0, 0.4, -14.5], [9, 0.8, 3.4], [0.2, 0, 0]).box('#33506b', [4.6, -0.8, 3], [5, 0.6, 2.4], [0, 0.4, -0.4]).box('#33506b', [-4.6, -0.8, 3], [5, 0.6, 2.4], [0, -0.4, 0.4]), whale = w.mesh(Kit.toon), pool = map(404, -345); whale.rotation.order = 'YXZ'; group.add(whale); const spray = [0, 1, 2].map(() => cloud(group, '#dff4ff', 0.6));
     const m = new T.Matrix4(), q = new T.Quaternion(), e = new T.Euler(0, 0, 0, 'YXZ'), v = new T.Vector3(), one = new T.Vector3();
     return time => {
-      spots.forEach(({ p, h, t, k }, i) => { const u = (time + t) % 5, up = u < 0.5 ? Math.sin(u * TAU) ** 2 * 0.6 : 0; birds.setMatrixAt(i, m.compose(v.set(p.x, p.y + up, p.z), q.setFromEuler(e.set(0, h + 0.4 * Math.sin(time * 0.7 + t), 0.12 * Math.sin(time * 5 + t) * (up > 0))), one.setScalar(k))); }); birds.instanceMatrix.needsUpdate = true;
+      for (const [birds, list] of flocks) { list.forEach(({ p, h, t, k }, i) => { const u = (time + t) % 5, up = u < 0.5 ? Math.sin(u * TAU) ** 2 * 0.6 : 0; birds.setMatrixAt(i, m.compose(v.set(p.x, p.y + up, p.z), q.setFromEuler(e.set(0, h + 0.4 * Math.sin(time * 0.7 + t), 0.12 * Math.sin(time * 5 + t) * (up > 0))), one.setScalar(k))); }); birds.instanceMatrix.needsUpdate = true; fit(birds, 4); }
       const u = (time % 11) / 3.4, on = u < 1; whale.visible = on; if (on) { whale.position.set(pool.x + (u - 0.5) * -46, -7 + 20 * 4 * u * (1 - u) * 0.8, pool.z); whale.rotation.set(-1.15 + 2.3 * u, -Math.PI / 2, 0.3); }
       const after = (time % 11) - 3; spray.forEach((c, i) => { c.visible = after > 0 && after < 1.6; if (c.visible) { c.position.set(pool.x - 23 + i * 7 - 7, 3 + 5 * after * (1.6 - after) * (1 + i % 2), pool.z); c.scale.setScalar(10 + 8 * after); c.material.opacity = 0.6 * (1 - after / 1.6); } });
     };

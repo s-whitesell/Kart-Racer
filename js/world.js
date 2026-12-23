@@ -18,6 +18,8 @@
   const rnd = (a = 0, b = 1) => { seed = (seed * 16807) % 2147483647; return a + (b - a) * seed / 2147483647; };
   const pick = list => list[Math.floor(rnd() * list.length)];
 
+  const LAST = 50;       // renderOrder for skies and seas: after everything solid, so that they are only worked out where they show
+
   /* ---------- geometry collector ---------- */
   const cache = {};
   const shape = (key, make) => cache[key] || (cache[key] = make());
@@ -64,6 +66,59 @@
       return g;
     }
     mesh(material, cast = false) { const m = new T.Mesh(this.geometry(), material); m.castShadow = cast; return m; }
+  }
+
+  /* Works on only the part of a big mesh that is in the picture, or in the shadow's reach, without more draw calls: its triangles are put in order along
+     the way it stretches, in slices of `slice` metres, and each time it is drawn from the first slice that counts to the last. Returns the mesh */
+  const frusta = [], matrix = new T.Matrix4(), ball = new T.Sphere();
+  function frustumOf(camera, frame) {
+    let f = frusta.find(q => q.camera === camera); if (!f) { if (frusta.length > 7) frusta.shift(); frusta.push(f = { camera, frame: -1, planes: new T.Frustum() }); }
+    if (f.frame !== frame) { f.frame = frame; f.planes.setFromProjectionMatrix(matrix.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)); }
+    return f.planes;
+  }
+  function trim(mesh, slice = 12) {
+    const { geometry: g } = mesh, P = g.attributes.position.array, all = g.index.array, n = all.length / 3; if (n < 200) return mesh;
+    if (!g.boundingBox) g.computeBoundingBox();
+    // the direction it stretches in: the main axis of where its triangles are, seen from above
+    const X = new Float32Array(n), Z = new Float32Array(n); let mx = 0, mz = 0, xx = 0, zz = 0, xz = 0;
+    for (let t = 0; t < n; t++) { const [a, b, c] = [all[t * 3] * 3, all[t * 3 + 1] * 3, all[t * 3 + 2] * 3]; mx += X[t] = (P[a] + P[b] + P[c]) / 3; mz += Z[t] = (P[a + 2] + P[b + 2] + P[c + 2]) / 3; }
+    mx /= n; mz /= n; for (let t = 0; t < n; t++) { const x = X[t] - mx, z = Z[t] - mz; xx += x * x; zz += z * z; xz += x * z; }
+    const turn = Math.atan2(2 * xz, xx - zz) / 2, ux = Math.cos(turn), uz = Math.sin(turn), slices = new Map();
+    for (let t = 0; t < n; t++) { const k = Math.floor(((X[t] - mx) * ux + (Z[t] - mz) * uz) / slice); if (!slices.has(k)) slices.set(k, []); slices.get(k).push(t); }
+    if (slices.size < 2) return mesh;
+    const index = new all.constructor(all.length), parts = [], box = new T.Box3(), v = new T.Vector3(); let at = 0;
+    for (const k of [...slices.keys()].sort((a, b) => a - b)) {
+      const from = at; box.makeEmpty(); for (const t of slices.get(k)) for (let q = 0; q < 3; q++) box.expandByPoint(v.fromArray(P, (index[at++] = all[t * 3 + q]) * 3));
+      parts.push({ from, to: at, ball: box.getBoundingSphere(new T.Sphere()) });
+    }
+    g.index.array.set(index);
+    const range = (camera, frame) => {
+      const f = frustumOf(camera, frame), seen = p => f.intersectsSphere(ball.copy(p.ball).applyMatrix4(mesh.matrixWorld)); let a = 0, b = parts.length - 1;
+      while (a <= b && !seen(parts[a])) a++; while (b > a && !seen(parts[b])) b--;
+      if (a > b) g.setDrawRange(0, 0); else g.setDrawRange(parts[a].from, parts[b].to - parts[a].from);
+    }, whole = () => g.setDrawRange(0, Infinity);
+    mesh.onBeforeRender = (renderer, scene, camera) => range(camera, renderer.info.render.frame); mesh.onAfterRender = whole;
+    mesh.onBeforeShadow = (renderer, object, camera, shadowCamera) => range(shadowCamera, renderer.info.render.frame); mesh.onAfterShadow = whole;
+    return mesh;
+  }
+
+  /* A wide mesh, such as the ground, as squares of `size` metres that share its vertices. The squares are added to the group */
+  function tiles(group, mesh, size) {
+    const { geometry: g } = mesh, P = g.attributes.position.array, all = g.index.array, squares = new Map();
+    for (let t = 0; t < all.length; t += 3) { const k = [0, 2].map(a => Math.floor((P[all[t] * 3 + a] + P[all[t + 1] * 3 + a] + P[all[t + 2] * 3 + a]) / 3 / size)).join(); if (!squares.has(k)) squares.set(k, []); squares.get(k).push(all[t], all[t + 1], all[t + 2]); }
+    for (const list of squares.values()) {
+      const part = new T.BufferGeometry(), box = new T.Box3(), v = new T.Vector3(); for (const name in g.attributes) part.setAttribute(name, g.attributes[name]);
+      for (const i of list) box.expandByPoint(v.fromArray(P, i * 3)); part.setIndex(list); part.boundingBox = box; part.boundingSphere = box.getBoundingSphere(new T.Sphere());
+      const m = new T.Mesh(part, mesh.material); m.receiveShadow = mesh.receiveShadow; group.add(m);
+    }
+  }
+
+  /* Tells three.js where the instances of a mesh are now, `size` metres big each, so that it is skipped when none is in the picture */
+  function fit(mesh, size) {
+    const M = mesh.instanceMatrix.array, s = mesh.boundingSphere ||= new T.Sphere(); let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity, z0 = Infinity, z1 = -Infinity;
+    for (let i = 0, n = mesh.count * 16; i < n; i += 16) if (M[i + 15] && (M[i] || M[i + 1] || M[i + 2])) { const x = M[i + 12], y = M[i + 13], z = M[i + 14]; x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); z0 = Math.min(z0, z); z1 = Math.max(z1, z); }
+    mesh.visible = x0 <= x1; mesh.frustumCulled = true; if (!mesh.visible) return;
+    s.center.set((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2); s.radius = Math.hypot(x1 - x0, y1 - y0, z1 - z0) / 2 + size;
   }
 
   /* ---------- the lie of the land ---------- */
@@ -667,5 +722,5 @@
     return { scene, get place() { return now.group; }, get sun() { return now.sun; }, update: (...args) => now.update(...args) };
   }
 
-  globalThis.World = { create, sets: { sunway }, tools: { Batch, shape, unitBall, saucer, canvas, texture, fitText, makePlants, makeSun, smooth, lerp, clamp01, decal } };
+  globalThis.World = { create, sets: { sunway }, tools: { Batch, trim, tiles, fit, LAST, shape, unitBall, saucer, canvas, texture, fitText, makePlants, makeSun, smooth, lerp, clamp01, decal } };
 }

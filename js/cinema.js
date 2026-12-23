@@ -1,4 +1,5 @@
 /* The television crew. Once the player's race is run it films the kart, and now and then a rival, with a new shot every few seconds.
+   A race that is only watched has race.eye instead: the one racer to stay with.
    Places come from the course itself, always between its two edges, and a shot is only used if nothing solid is in the way */
 {
   const { mod, wrapAngle } = Track;
@@ -41,6 +42,7 @@
       return stand(b.x + sin * along + cos * across, b.z + cos * along - sin * across, high, r.idx);
     }
     function choose(race) {
+      if (race.eye) return race.eye;                             // a spectator has picked somebody
       const me = race.player, others = race.racers.filter(r => r !== me && r.spin <= 0);
       if (turn % 3 !== 2 || !others.length) return me;
       const gap = r => Math.min(...race.racers.filter(o => o !== r).map(o => { const g = mod(o.s - r.s, L); return Math.min(g, L - g); }));      // the closest fight
@@ -67,7 +69,7 @@
     }
     /* Films one frame; returns the racer in the picture */
     function update(race, a, dt) {
-      if (!who || !race.racers.includes(who)) cut(race, a);
+      if (!who || !race.racers.includes(who) || race.eye && race.eye !== who) cut(race, a);
       age += dt; checked += dt;
       let b = body(who, a), s = SHOTS[shot];
       const passed = () => mod(who.s - post.s + L / 2, L) - L / 2;
