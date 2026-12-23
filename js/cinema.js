@@ -50,9 +50,9 @@
       look = at(r.s).h; age = 0; bad = 0; checked = 0; post = null;
       from.set(b.x, b.y + 1.3, b.z);
       if (shot !== 'post') { angle = Math.random() * 6; return !blocked(from, place(r, b, 0)); }
-      const lead = clamp(r.v * 1.7, 26, 78), p = at(r.s + lead), d = p.half > 20 ? clamp(r.d + side * 13, 1.5 - p.half, p.half - 1.5) : side * (p.half - 1.5), q = point(r.s + lead, d), high = 1.5 + Math.random() * 2.6;
+      const lead = clamp(r.v * 1.7, 26, 78), p = at(r.s + lead), open = p.half > 20, w = Track.sides({ i: p.i, s: mod(r.s + lead, L), d: r.d, half: p.half }), d = open ? clamp(r.d + side * 13, w.lo + 1.5, w.hi - 1.5) : side * (p.half - 1.5), q = point(r.s + lead, d), high = 1.5 + Math.random() * 2.6;
       post = new THREE.Vector3(q.x, p.y + high, q.z); post.s = r.s + lead;
-      const seen = g => { const c = at(r.s + g); from.set(c.x, c.y + 1.3, c.z); return !blocked(from, post); };
+      const seen = g => { const c = open ? point(r.s + g, r.d) : at(r.s + g); from.set(c.x, c.y + 1.3, c.z); return !blocked(from, post); };
       return seen(lead * 0.55) && seen(lead - 9) && seen(lead + 10);
     }
     function cut(race, a) {

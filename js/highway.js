@@ -9,25 +9,27 @@
   const HOP = 1.1, WALK = 3, BACK = 6;                              // a startled cow's jump; walking speed; how far outside the rails cows wait
   const smooth = t => t * t * (3 - 2 * t), clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 
+  /* How far left of the middle the lane is. `around`: where the outbound one swings aside for a block in its way */
+  const laneAt = (s, e) => e * plan.lane + (e < 0 && plan.around ? plan.around.reduce((sum, [a, b, by]) => sum + by * smooth(clamp((s - a) / (b - a), 0, 1)), 0) : 0);
   /* A side road, from the lane outwards: a bend, then straight on into the dark. e is the side of the road it is on, way the direction it leaves in */
   function slip(end, e) {
-    const { s, way, angle, radius, out } = { ...end, ...(e > 0 ? end.left : null) };
-    const list = [], c = at(s), lane = e * plan.lane, bend = radius * angle, long = bend + out + HIDE;
+    const { s, way, angle, radius, out, hide = HIDE } = { ...end, ...(e > 0 ? end.left : null) };
+    const list = [], c = at(s), lane = laneAt(s, e), bend = radius * angle, long = bend + out + hide;
     for (let u = 0; u <= long; u += 1) {
       const a = Math.min(u, bend) / radius, r = Math.max(0, u - bend), ds = way * (Math.sin(a) * radius + Math.cos(a) * r), d = lane + e * ((1 - Math.cos(a)) * radius + Math.sin(a) * r);
       const cs = Math.cos(c.h), sn = Math.sin(c.h);
       list.push({ x: c.x + sn * ds + cs * d, z: c.z + cs * ds - sn * d, y: at(s + ds).y, s: s + ds, d, u });
     }
-    const gate = list.findIndex(p => Math.abs(p.d) > at(p.s).half), door = list[Math.floor(bend + out)], next = list[Math.floor(bend + out) + 1];
+    const gate = list.findIndex(p => { const c = at(p.s), w = Track.sides({ i: c.i, s: p.s, d: lane, half: c.half }); return p.d > w.hi || p.d < w.lo; }), door = list[Math.floor(bend + out)], next = list[Math.floor(bend + out) + 1];
     return { list, gate: list[gate], door: { ...door, h: Math.atan2(next.x - door.x, next.z - door.z) }, e, way, s, town: s < plan.fast };
   }
 
   /* The whole way of one direction as a timetable: where one is, every TICK seconds */
   function line(e) {
     const [a, b] = plan.ends.map(q => slip(q, e)), road = [];
-    for (let s = a.s + 1; s < b.s; s += 1) { const p = point(s, e * plan.lane); road.push({ x: p.x, z: p.z, y: p.y, s, d: e * plan.lane }); }
+    for (let s = a.s + 1; s < b.s; s += 1) { const d = laneAt(s, e), p = point(s, d); road.push({ x: p.x, z: p.z, y: p.y, s, d, on: true }); }
     let way = [...[...a.list].reverse(), ...road, ...b.list];
-    const top = way.map(p => (Math.abs(p.d) > plan.lane + 0.5 ? (p.s < plan.fast ? plan.slow * 0.75 : plan.slow * 1.1) : p.s < plan.fast ? plan.slow : plan.speed));
+    const top = way.map(p => (!p.on && Math.abs(p.d) > plan.lane + 0.5 ? (p.s < plan.fast ? plan.slow * 0.75 : plan.slow * 1.1) : p.s < plan.fast ? plan.slow : plan.speed));
     if (e > 0) { way.reverse(); top.reverse(); }
     const step = way.map((p, i) => (i ? Math.hypot(p.x - way[i - 1].x, p.z - way[i - 1].z) : 0));
     for (let i = 1; i < way.length; i++) top[i] = Math.min(top[i], Math.sqrt(top[i - 1] ** 2 + 2 * ACCEL * step[i]));
@@ -64,10 +66,13 @@
       const [long, wide] = Traffic.KINDS.cow, far = at(s).half + BACK, trip = 2 * far / WALK, rest = 9 + 7 * rand(), first = rand() * 2 * (trip + rest);
       for (let i = 0; i < count; i++) list.push({ id: list.length, kind: 'cow', cow: true, long, wide, herd: { s: s + (i % 2 ? 2.6 : -1.4), far, trip, rest, first: first - i * (1.5 + rand()) }, toss: 0, hop: 0 });
     });
+    if (Track.hazards) list.push(...Track.hazards(rand));          // a course's own: anything with a path(car, time, out)
     return list;
   }
 
   function put(car, time, out = car) {
+    if (car.path) return car.path(car, time, out);
+    if (car.put) return car.put(car, time, out);
     if (car.cow) {
       const { s, far, trip, rest, first } = car.herd, half = trip + rest, u = mod(first + time, 2 * half), leg = u < half ? 1 : -1, t = u % half, going = t < trip, c = at(s);
       const d = leg * (far - 2 * far * Math.min(1, t / trip)), turned = going ? 0 : smooth(Math.min(1, (t - trip) / 2.5));
@@ -95,19 +100,19 @@
      Steering for a point `lead` metres ahead cuts bends by `cut`, which is allowed for. */
   const then = {}, near = [];
   function dodge(race, r, lane, seconds, lead) {
-    near.length = 0; r.ai.wary = false; r.ai.soon = Infinity;
+    near.length = 0; r.ai.wary = false; r.ai.soon = Infinity; r.ai.out ??= lane;
     if (Ways.inAlley(r)) return lane;                              // nothing on wheels gets in there
-    const ahead = at(r.s + lead * 0.6), edge = ahead.half - 1.9, from = r.d + Math.sin(r.vh - at(r.s).h) * r.v * 0.12, cut = clamp(ahead.k * lead * (lead / 2 - r.v * 0.27), -3, 3);
+    const ahead = at(r.s + lead * 0.6), w = Track.sides({ i: ahead.i, s: mod(r.s + lead * 0.6, L), d: r.d, half: ahead.half }), low = w.lo + 1.9, edge = w.hi - 1.9, from = r.d + Math.sin(r.vh - at(r.s).h) * r.v * 0.12, cut = clamp(ahead.k * lead * (lead / 2 - r.v * 0.27), -3, 3);
     for (const car of race.traffic) {
       let g = car.s - r.s; if (g > L / 2) g -= L; else if (g < -L / 2) g += L;
       const closing = r.v - car.flow, long = car.cow ? car.wide : car.long, wide = car.cow ? car.long : car.wide;
       if (car.toss > 0 || car.hop > 0 || g < -long / 2 - 2 || g > Math.max(0, closing) * (seconds + 0.3) + 10 + long / 2) continue;
       const t0 = Math.max(0, g - long / 2 - 1.5) / Math.max(8, closing), t1 = Math.max(0, g + long / 2 + 1.5) / Math.max(8, closing);
-      if (g > 0) r.ai.soon = Math.min(r.ai.soon, t0);
+      if (g > 0 && !(car.put && Math.abs(put(car, race.time + t0, then).d) > edge + 4)) r.ai.soon = Math.min(r.ai.soon, t0);
       for (const t of [t0, t1]) {
         put(car, race.time + t, then);
         const reach = car.cow ? wide / 2 : wide / 2 + Math.abs(Math.sin(then.h - pts[then.i].h)) * (long - wide) / 2;      // a lorry turning in sticks out
-        if (Math.abs(then.d) < edge + reach + 3) near.push(t, then.d, reach + 1.35);
+        if (then.d < edge + reach + 3 && then.d > low - reach - 3) near.push(t, then.d, reach + 1.35);
       }
     }
     if (!near.length) return lane;
@@ -120,10 +125,10 @@
       return sum;
     };
     const wish = r.ai.out = lane + cut;
-    if (Math.abs(wish) <= edge + 0.6 && danger(wish) === 0) return lane;
+    if (wish <= edge + 0.6 && wish >= low - 0.6 && danger(wish) === 0) return lane;
     r.ai.wary = true;
     let best = Infinity, out = wish;
-    for (let c = -edge; c <= edge; c += 0.6) { const cost = danger(c) + Math.abs(c - wish) * 0.5 + Math.abs(c - from) * 0.8; if (cost < best) { best = cost; out = c; } }
+    for (let c = low; c <= edge; c += 0.6) { const cost = danger(c) + Math.abs(c - wish) * 0.5 + Math.abs(c - from) * 0.8; if (cost < best) { best = cost; out = c; } }
     r.ai.out = out;
     return out - cut + clamp((out - r.d) * 0.4, -1.4, 1.4);
   }

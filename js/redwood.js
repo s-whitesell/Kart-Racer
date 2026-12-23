@@ -2,7 +2,7 @@
    on a clear morning. Built with the tools of world.js and coast.js, by the same rules: placement by Track (s along the lap, d left of centre)
    or by map(x, y), x to the right and y up as on the minimap. Seeded, so it is always the same. */
 {
-  const T = THREE, Track = globalThis.Track.course('redwood'), { pts, N, L, zones, alley, field } = Track, TAU = Math.PI * 2;
+  const T = THREE, Track = globalThis.Track.course('redwood'), { pts, N, L, zones, town, field } = Track, TAU = Math.PI * 2;
   const { Batch, shape, unitBall, saucer, canvas, texture, fitText, makePlants, makeSun, smooth, lerp, clamp01, decal, BUILD, addTraffic, prism, hip, arch, plane, beam } = World.tools;
   const SECTORS = 26, { bridge: BRIDGE, dirt: DIRT } = zones, HAZE = '#f1e7c8', HERDS = Track.cows.map(c => c[0]);
   const SUN = new T.Vector3(-0.62, 0.62, 0.48).normalize();
@@ -24,7 +24,7 @@
   }
   const wave = (x, z) => 0.55 * Math.sin(x * 0.021 + 0.7) * Math.cos(z * 0.023 + 1.4) + 0.3 * Math.sin(x * 0.05 - z * 0.043) + 0.15 * Math.cos(x * 0.1 + z * 0.09);
   const woods = (x, z) => { const edge = -190 + (z + 322) * 0.225; return smooth(edge + 38, edge - 30, -x + 14 * Math.sin(z * 0.03)); };       // 1 in the forest, 0 in the valley
-  const townness = (x, z) => smooth(-138, -178, z) * smooth(-212, -170, -x) * smooth(460, 420, -x) * smooth(-440, -400, z);
+  const townness = (x, z) => smooth(-138, -178, z) * smooth(-212, -170, -x) * smooth(580, 540, -x) * smooth(-470, -430, z);
   /* The creek comes out of a pond, runs under the covered bridge and away to the east */
   const POND = { ...map(322, 62), r: 30 }, CREEK = [[322, 62], [372, 82], [410, 92], [438, 90], [478, 98], [530, 82], [620, 110]].map(([x, y]) => map(x, y)), WATER = 5;
   function water(x, z) {                                          // metres from the water's edge
@@ -42,7 +42,7 @@
   const closedAt = (x, z) => { const dx = x - END.x, dz = z - END.z, u = dx * Math.sin(END.h) + dz * Math.cos(END.h), d = dx * Math.cos(END.h) - dz * Math.sin(END.h); return Math.hypot(Math.max(0, -u, u - 120), Math.max(0, Math.abs(d) - 13)); };
 
   function makeLand() {
-    const X0 = -640, Z0 = -470, CELL = 6.5, W = 196, H = 160, count = W * H;
+    const X0 = -712, Z0 = -496, CELL = 6.5, W = 207, H = 164, count = W * H;
     const height = new Float32Array(count), seen = new Float32Array(count), dist = new Float32Array(count), road = new Uint8Array(count), wet = new Float32Array(count);
     for (let j = 0, q = 0; j < H; j++) for (let i = 0; i < W; i++, q++) {
       const x = X0 + i * CELL, z = Z0 + j * CELL, p = nearest(x, z), D = p.dist, w = wave(x, z), over = inside([BRIDGE[0] + 4, BRIDGE[1] - 4], p.s), room = p.half, F = woods(x, z), t = townness(x, z);
@@ -53,7 +53,7 @@
       if (kindAt(p.s) === 'highway' || F > 0.4 && p.s < 2100) y += F * (p.d < 0 ? 6.5 : -5) * Math.sin(p.s * 0.0062 + 0.4) * smooth(room + 4, room + 26, D);      // cut into the hillside, now on one side, now on the other
       y += F * (16 + 13 * w) * smooth(room + 14, room + 90, D);
       // golden hills all round the valley
-      const rim = Math.max(smooth(465, 600, -x), smooth(425, 560, z), smooth(-395, -470, z) * 0.6);
+      const rim = Math.max(smooth(565, 680, -x), smooth(425, 560, z), smooth(-425, -496, z) * 0.6);
       y += (1 - F * 0.6) * rim * (44 + 20 * w);
       const s = slipAt(x, z), c = closedAt(x, z);
       if (s.D < 24) y = lerp(y, s.y - 0.35, 1 - smooth(8, 24, s.D));
@@ -73,7 +73,7 @@
 
   function addLand(group, land) {
     const { X0, Z0, CELL, W, H, height, seen, dist, road, wet } = land, count = W * H;
-    const P = new Float32Array(count * 3), M = new Float32Array(count * 3), C = new Float32Array(count * 3), idx = [];
+    const P = new Float32Array(count * 3), M = new Float32Array(count * 3), C = new Float32Array(count * 3), TILE = 42, tiles = new Map();       // in squares, so that what is behind the camera isn't drawn
     const [grass, lush, clover, gold, straw, duff, moss, fern, paving, bank, mud] = ['#7fc04b', '#5fae45', '#a6d160', '#e0c46a', '#cfae55', '#8c6544', '#6f8b3c', '#5c7f3a', '#d9c9a8', '#c2a878', '#7a6a4c'].map(c => new T.Color(c)), c = new T.Color(), e = new T.Color(), n = new T.Vector3();
     for (let j = 0, q = 0; j < H; j++) for (let i = 0; i < W; i++, q++) {
       const x = X0 + i * CELL, z = Z0 + j * CELL, y = seen[q], w = wave(x * 1.7 + 40, z * 1.7), fine = Math.sin(x * 0.31 + z * 0.17) * Math.sin(z * 0.27 - x * 0.11), F = woods(x, z), t = townness(x, z);
@@ -87,12 +87,14 @@
       if (!i || !j) continue;
       const quad = [q - W - 1, q - W, q - 1, q];
       if (quad.every(k => dist[k] < -3 && road[k])) continue;      // under the road
-      idx.push(quad[0], quad[2], quad[1], quad[1], quad[2], quad[3]);
+      const key = Math.floor(i / TILE) * 100 + Math.floor(j / TILE); (tiles.get(key) || tiles.set(key, []).get(key)).push(quad[0], quad[2], quad[1], quad[1], quad[2], quad[3]);
     }
-    const g = new T.BufferGeometry();
-    for (const [name, data] of [['position', P], ['normal', M], ['color', C]]) g.setAttribute(name, new T.BufferAttribute(data, 3));
-    g.setIndex(idx);
-    const m = new T.Mesh(g, new T.MeshLambertMaterial({ vertexColors: true })); m.receiveShadow = true; group.add(m);
+    const skin = new T.MeshLambertMaterial({ vertexColors: true }), shared = [['position', P], ['normal', M], ['color', C]].map(([name, data]) => [name, new T.BufferAttribute(data, 3)]);
+    for (const idx of tiles.values()) {
+      const g = new T.BufferGeometry(), box = new T.Box3(), v = new T.Vector3(); for (const [name, data] of shared) g.setAttribute(name, data); g.setIndex(idx);
+      for (const q of idx) box.expandByPoint(v.fromArray(P, q * 3)); g.boundingBox = box; g.boundingSphere = box.getBoundingSphere(new T.Sphere());
+      const m = new T.Mesh(g, skin); m.receiveShadow = true; group.add(m);
+    }
   }
 
   function addWater(group, time) {
@@ -156,16 +158,18 @@
         g.fillStyle = c; g.fillRect(0, 0, w, h); g.strokeStyle = '#fff3d6'; g.lineWidth = 8; g.strokeRect(12, 12, w - 24, h - 24); g.fillStyle = '#fff3d6'; fitText(g, name, w / 2, h / 2 + 4, 62, w - 60);
       }));
       const GREEN = '#17724a', BROWN = '#7a5030';
-      const roads = [['Redwood Hwy 12½', 'curves for days', GREEN], ['Tall Trees Grove', 'look up. not now!', BROWN], ['Clover Valley', 'moo at your own risk', GREEN], ['Marigold', 'welcome back!', '#35597f'], ['Marigold Plaza', 'park. stroll. nap.', '#35597f'], ['Grandmother Tree', 'please drive through', BROWN], ['Creek Bridge', 'troll on holiday', BROWN], ['Farm Stand', 'eggs, honey, gossip', RED]];
-      roads.forEach(([title, sub, c], i) => cell('road' + i, (i % 4) * 512, 768 + Math.floor(i / 4) * 256, 512, 256, (w, h) => {
+      const roads = [['Redwood Hwy 12½', 'curves for days', GREEN], ['Tall Trees Grove', 'look up. not now!', BROWN], ['Clover Valley', 'moo at your own risk', GREEN], ['Marigold', 'welcome back!', '#35597f'], null, ['Grandmother Tree', 'please drive through', BROWN], ['Creek Bridge', 'troll on holiday', BROWN], ['Farm Stand', 'eggs, honey, gossip', RED]];
+      roads.forEach((road, i) => road && (([title, sub, c]) => cell('road' + i, (i % 4) * 512, 768 + Math.floor(i / 4) * 256, 512, 256, (w, h) => {
         g.fillStyle = '#ffffff'; g.fillRect(0, 0, w, h); g.fillStyle = c; g.beginPath(); g.roundRect(12, 12, w - 24, h - 24, 26); g.fill();
         g.fillStyle = '#ffffff'; fitText(g, title, w / 2, 96, 74, w - 70); g.fillStyle = '#fff3a0'; fitText(g, sub, w / 2, 182, 44, w - 70);
-      }));
+      }))(road));
       const ads = [['BUTTER DAYS', 'spread the word', '#f2c23e', '#7a3f1c', '#5a2f14'], ['PASTURE BEDTIME', 'warm milk. every night.', '#3f5fa0', '#fff3b0', '#ffffff'], ['UDDERLY GOOD', 'ice cream, straight from a friend', '#e8788f', '#fff6e0', '#ffffff']];
       ads.forEach(([brand, line, c, c1, c2], i) => cell('ad' + i, i * 682, 1280, 680, 340, (w, h) => {
         g.fillStyle = c; g.fillRect(0, 0, w, h); g.fillStyle = 'rgba(255,255,255,.2)'; for (const [x, y, r, q] of [[60, 60, 90, 60], [610, 40, 100, 50], [30, 300, 80, 70], [640, 310, 110, 60], [340, 350, 120, 40]]) { g.beginPath(); g.ellipse(x, y, r, q, x * 0.01, 0, 7); g.fill(); }
         g.fillStyle = c1; fitText(g, brand, w / 2, h * 0.42, 110, w - 90); g.fillStyle = c2; fitText(g, line, w / 2, h * 0.74, 44, w - 100); g.strokeStyle = '#ffffff'; g.lineWidth = 18; g.strokeRect(0, 0, w, h);
       }));
+      [['CIDER ST', '#a8433a'], ['MAIN ST', '#35597f'], ['VINE ST', '#6a3f7a']].forEach(([t, c], i) => cell('street' + i, (i % 2) * 256, 1024 + (i >> 1) * 128, 256, 128, (w, h) => { g.fillStyle = '#fff3d6'; g.fillRect(0, 0, w, h); g.fillStyle = c; g.fillRect(7, 7, w - 14, h - 14); g.fillStyle = '#fff3d6'; fitText(g, t, w / 2, h / 2 + 4, 58, w - 36); }));
+      cell('either', 256, 1152, 256, 128, (w, h) => { g.fillStyle = '#1f1f26'; g.fillRect(0, 0, w, h); g.fillStyle = '#ffcf3a'; g.fillRect(6, 6, w - 12, h - 12); g.fillStyle = '#1f1f26'; for (const e of [-1, 1]) { g.beginPath(); for (const [x, y] of [[14, -14], [58, -14], [58, -42], [108, 0], [58, 42], [58, 14], [14, 14]]) g.lineTo(w / 2 + e * x, h / 2 + y); g.fill(); } });
       const plate = (name, x, y, w, c, ink, lines) => cell(name, x, y, w, 212, (w, h) => { g.fillStyle = ink; g.fillRect(0, 0, w, h); g.fillStyle = c; g.fillRect(10, 10, w - 20, h - 20); g.fillStyle = ink; lines.forEach((t, i) => fitText(g, t, w / 2, h * (i + 1) / (lines.length + 1) + (lines.length > 1 ? (i ? 14 : -10) : 4), lines.length > 1 ? 76 : 96, w - 60)); });
       plate('closed', 0, 1622, 512, '#ffffff', '#1f1f26', ['ROAD CLOSED', 'gone fishing']);
       plate('local', 512, 1622, 512, '#ffffff', '#1f1f26', ['LOCAL TRAFFIC', 'ONLY']);
@@ -205,10 +209,10 @@
 
   /* ---------- the road ---------- */
   function surface(kind, renderer) {
-    const wide = { street: 24, highway: 24, dirt: 21, country: 24 }[kind];      // metres shown across one tile, which is 24 m long
+    const wide = { town: 24, street: 24, highway: 24, dirt: 21, country: 24 }[kind];      // metres shown across one tile, which is 24 m long
     return texture(canvas(1024, 1024, (g, w, h) => {
       const m = w / wide, half = wide / 2, box = (d0, d1, y0, y1, c) => { g.fillStyle = c; g.fillRect((d0 + half) * m, y0 * h, (d1 - d0) * m, (y1 - y0) * h); };
-      g.fillStyle = { street: '#9a96a0', highway: '#77767f', dirt: '#b98a58', country: '#a3a0a2' }[kind]; g.fillRect(0, 0, w, h);
+      g.fillStyle = { town: '#9a96a0', street: '#9a96a0', highway: '#77767f', dirt: '#b98a58', country: '#a3a0a2' }[kind]; g.fillRect(0, 0, w, h);
       if (kind === 'dirt') {
         // pressed smooth by wheels, with a crown of loose earth and tufts of grass; drawn twice at the seam so that tiles meet
         const smear = (d, wd, c, a) => { for (let i = 0; i < 90; i++) { const x = (d + half + rnd(-wd, wd) * rnd()) * m, y = rnd(0, h), l = rnd(60, 260), t = rnd(8, 34); g.globalAlpha = a * rnd(0.4, 1); g.fillStyle = c; for (const o of [0, -h]) { g.beginPath(); g.ellipse(x, y + o, t, l, rnd(-0.02, 0.02), 0, 7); g.fill(); } } g.globalAlpha = 1; };
@@ -219,6 +223,7 @@
         return;
       }
       for (let i = 0; i < 4200; i++) { g.fillStyle = i % 2 ? 'rgba(255,248,230,.055)' : 'rgba(30,25,45,.06)'; g.fillRect(rnd(0, w), rnd(0, h - 5), rnd(2, 6), rnd(2, 5)); }
+      if (kind === 'town') { for (const [x, y, a, b] of [[4, 0.2, 5, 0.12], [13, 0.62, 3.4, 0.2], [18, 0.1, 4.2, 0.09], [8, 0.8, 2.6, 0.13]]) box(x - half, x + a - half, y, y + b, 'rgba(40,35,60,.07)'); return; }       // here and there a patch
       for (const d of [-5.5, 5.5]) for (const o of [-1.1, 1.1]) box(d + o - 0.55, d + o + 0.55, 0, 1, 'rgba(30,25,45,.07)');      // tyre tracks in either lane
       if (kind === 'country') { for (const y of [0.05, 0.55]) box(-0.16, 0.16, y, y + 0.24, '#ffd042'); }
       else for (const d of [-0.32, 0.32]) box(d - 0.13, d + 0.13, 0, 1, '#ffc640');
@@ -264,13 +269,19 @@
 
   function addRoad(group, renderer) {
     const full = p => [p.half + 0.05, -p.half - 0.05], tile = (f, s) => [f, s / 24], skins = {};
-    for (const [kind, a, b] of [['street', 0, zones.town], ['highway', zones.town, DIRT[0]], ['dirt', DIRT[0], field.from], ['dirt', field.to, DIRT[1]], ['country', DIRT[1], 3214], ['street', 3214, L]]) {
+    for (const [kind, a, b] of [['town', 0, zones.town], ['highway', zones.town, DIRT[0]], ['dirt', DIRT[0], field.from], ['dirt', field.to, DIRT[1]], ['country', DIRT[1], 3214], ['street', 3214, L]]) {
       const skin = skins[kind] ||= new T.MeshLambertMaterial({ map: surface(kind, renderer) });
-      for (let s = a; s < b - 1; s += 200) group.add(stripMesh(o => strip(o, s, Math.min(b, s + 200), full, 0, 4, tile), skin));
+      for (let s = a; s < b - 1; s += 200) group.add(stripMesh(o => strip(o, s, Math.min(b, s + 200), full, 0, 4, kind === 'town' ? (f, s) => [(0.5 - f) * Track.at(s).half / 12, s / 24] : tile), skin));
     }
     const chequer = texture(canvas(1024, 192, (g, w, h) => { for (let i = 0; i < 20; i++) for (let j = 0; j < 4; j++) { g.fillStyle = (i + j) % 2 ? '#fffaf0' : '#3a2a26'; g.fillRect(i * w / 20, j * h / 4, w / 20 + 1, h / 4 + 1); } }), renderer);
     group.add(stripMesh(o => strip(o, 0, 6, full, 0.03, 6, (f, s, t) => [f, t]), new T.MeshLambertMaterial({ map: chequer, ...decal })));
-    group.add(stripMesh(o => { for (const s of [100, 172, 206, 274, 330, 402, 498, 3244]) for (let d = -10; d <= 10; d += 2) strip(o, s, s + 3.4, () => [d + 0.55, d - 0.55], 0.035, 1, (f, q, t) => [f, t]); }, new T.MeshLambertMaterial({ color: '#fff8e8', ...decal })));
+    // zebra crossings at the ends of the blocks, and the lines of the three streets
+    const bar = (o, s0, s1, d, wide) => strip(o, s0, s1, () => [d + wide / 2, d - wide / 2], 0.035, 1, (f, q, t) => [f, t]);
+    group.add(stripMesh(o => {
+      for (const [s, d, n] of [[144, 0, 5], [157, SIDE, 3], [157, -SIDE, 3], [229, 0, 5], [334, -SIDE, 3], [342, 0, 5], [426, -SIDE, 3], [508, 0, 5], [508, SIDE + 2, 2], [3244, 0, 5]]) for (let k = -n; k <= n; k++) bar(o, s, s + 3.4, d + k * 2, 1.1);
+      for (const [a, b] of town.blocks.slice(1, 4).concat([[350, 502]])) for (const d of [SIDE, -SIDE]) for (let s = a + 4; s < b - 4; s += 7) bar(o, s, s + 3.2, d, 0.26);
+    }, new T.MeshLambertMaterial({ color: '#fff8e8', ...decal })));
+    group.add(stripMesh(o => { for (const [a, b] of [[8, 62], [76, 136], [168, 222], [352, 500], [520, zones.town]]) for (const d of [-0.32, 0.32]) bar(o, a, b, d, 0.26); }, new T.MeshLambertMaterial({ color: '#ffc640', ...decal })));
     // dirt spilling over the end of the asphalt, both ways
     const spill = texture(canvas(512, 256, (g, w, h) => { for (let i = 0; i < 900; i++) { const y = h * (1 - rnd() ** 2.1); g.globalAlpha = 0.55; g.fillStyle = pick(['#b98a58', '#c4966a', '#ab7d4c']); g.beginPath(); g.ellipse(rnd(0, w), h - y, rnd(6, 24), rnd(6, 22), 0, 0, 7); g.fill(); } }), renderer);
     group.add(stripMesh(o => { strip(o, DIRT[0] - 15, DIRT[0] + 1, full, 0.03, 4, (f, s, t) => [f, t]); strip(o, DIRT[1] - 1, DIRT[1] + 15, full, 0.03, 4, (f, s, t) => [f, 1 - t]); strip(o, field.from - 14, field.from + 1, full, 0.03, 4, (f, s, t) => [f, t]); strip(o, field.to - 1, field.to + 13, full, 0.03, 4, (f, s, t) => [f, 1 - t]); }, new T.MeshLambertMaterial({ map: spill, transparent: true, depthWrite: false, ...decal })));
@@ -280,7 +291,7 @@
     group.add(meadow(renderer), backLane(renderer));
     // side roads, and the stretch of highway behind the roadblock
     const grey = new T.MeshLambertMaterial({ color: '#7d7b84' }), earth = new T.MeshLambertMaterial({ color: '#8d7350' });
-    for (const q of slips) { const list = q.list.filter(p => Math.abs(p.d) > Track.at(p.s).half - 5); group.add(stripMesh(o => ribbon(o, list, 4.6, -0.03), grey), stripMesh(o => ribbon(o, list, 8, -0.28), earth)); }
+    for (const q of slips.filter(q => !q.town)) { const list = q.list.filter(p => Math.abs(p.d) > Track.at(p.s).half - 5); group.add(stripMesh(o => ribbon(o, list, 4.6, -0.03), grey), stripMesh(o => ribbon(o, list, 8, -0.28), earth)); }
     const old = []; for (let u = 6; u <= 122; u += 4) old.push(ahead(u));
     group.add(stripMesh(o => ribbon(o, old, 12, -0.06), skins.highway), stripMesh(o => ribbon(o, old, 17, -0.3), earth));
 
@@ -302,7 +313,7 @@
     });
     group.add(stripMesh(o => Track.pads.forEach(p => {
       if (!p.aside) { strip(o, p.s - 3.5, p.s + 3.5, () => [p.d + 3.4, p.d - 3.4], 0.045, 3, (f, s, t) => [f, t]); return; }
-      const turn = p.s < field.from ? alley.turn[p.i] : Math.atan((pathNear(p, 3) - pathNear(p, -3)) / 6), base = o.pos.length / 3;      // lying along the alley or the path
+      const turn = p.s < field.from ? 0 : Math.atan((pathNear(p, 3) - pathNear(p, -3)) / 6), base = o.pos.length / 3;      // lying along the path
       for (let j = 0; j <= 3; j++) for (let i = 0; i <= 3; i++) { const u = (j / 3 - 0.5) * 7, v = (0.5 - i / 3) * 6.8, q = Track.point(p.s + u * Math.cos(turn) - v * Math.sin(turn), p.d + v * Math.cos(turn) + u * Math.sin(turn)); o.pos.push(q.x, q.y + 0.06, q.z); o.nor.push(0, 1, 0); o.uv.push(i / 3, j / 3); if (i && j) { const q = base + j * 4 + i; o.idx.push(q - 5, q - 4, q - 1, q - 1, q - 4, q); } }
     }), glow));
     return pulse;
@@ -316,16 +327,16 @@
     for (let r = 0; r <= rows; r++) {
       const s = lerp(from, to, r / rows), c = Track.at(s), cos = Math.cos(c.h), sin = Math.sin(c.h);
       for (let k = 0; k <= cols; k++) {
-        const d = lerp(c.half + 0.05, -c.half - 0.05, k / cols), y = Track.rise(s, d), ds = (Track.rise(s + 1, d) - Track.rise(s - 1, d)) / 2, dd = (Track.rise(s, d + 1) - Track.rise(s, d - 1)) / 2, l = Math.hypot(1, ds, dd);
+        const d = lerp(c.half + 0.05, -c.half - 0.05, k / cols), y = field.hill(s, d), ds = (field.hill(s + 1, d) - field.hill(s - 1, d)) / 2, dd = (field.hill(s, d + 1) - field.hill(s, d - 1)) / 2, l = Math.hypot(1, ds, dd);
         o.pos.push(c.x + cos * d, c.y + y, c.z - sin * d); o.nor.push((-sin * ds - cos * dd) / l, 1 / l, (-cos * ds + sin * dd) / l); o.uv.push((s - from) / (to - from), d / W + 0.5);
         if (r && k) { const q = r * (cols + 1) + k; o.idx.push(q - cols - 2, q - cols - 1, q - 1, q - 1, q - cols - 1, q); }
       }
     }
-    // how far every spot is from the edge of a path (red) and of mud (green), so that both have crisp edges however close one looks
+    // how far every spot is from the edge of a path (red) and of mud (green), so that both have crisp edges however close one looks; and broad waves of lighter grass (blue)
     const MW = 768, MH = 192, data = new Uint8Array(MW * MH * 4), code = v => Math.max(0, Math.min(255, Math.round((v / 16 + 0.5) * 255)));
     for (let i = 0; i < MW; i++) {
       const s = lerp(from, to, (i + 0.5) / MW), paths = field.trails.map((_, k) => [field.trail(k, s), Math.hypot(1, (field.trail(k, s + 2) - field.trail(k, s - 2)) / 4)]);
-      for (let j = 0; j < MH; j++) { const d = ((j + 0.5) / MH - 0.5) * W, q = (j * MW + i) * 4; let e = 99; for (const [m, l] of paths) e = Math.min(e, Math.abs(d - m) / l - field.broad(s)); data[q] = code(e); data[q + 1] = code(field.mudEdge(s, d)); data[q + 3] = 255; }
+      for (let j = 0; j < MH; j++) { const d = ((j + 0.5) / MH - 0.5) * W, q = (j * MW + i) * 4; let e = 99; for (const [m, l] of paths) e = Math.min(e, Math.abs(d - m) / l - field.broad(s)); data[q] = code(e); data[q + 1] = code(field.mudEdge(s, d)); data[q + 2] = Math.round(127.5 + 127 * Math.sin((s - from) * 0.11 + 1.7 * Math.sin((d + W / 2) * 0.09))); data[q + 3] = 255; }
     }
     const mask = new T.DataTexture(data, MW, MH); mask.minFilter = mask.magFilter = T.LinearFilter; mask.needsUpdate = true;
     const dab = (g, w, h, n, a, b, list, alpha) => { for (let i = 0; i < n; i++) { const x = rnd(0, w), y = rnd(0, h), rx = rnd(a, b), ry = rnd(a, b); g.globalAlpha = alpha; g.fillStyle = pick(list); for (const ox of [-w, 0, w]) for (const oy of [-h, 0, h]) if (x + ox > -b && x + ox < w + b && y + oy > -b && y + oy < h + b) { g.beginPath(); g.ellipse(x + ox, y + oy, rx, ry, 0, 0, 7); g.fill(); } } g.globalAlpha = 1; };
@@ -336,9 +347,9 @@
     skin.onBeforeCompile = sh => {
       Object.assign(sh.uniforms, { mask: { value: mask }, earth: { value: earth }, span: { value: new T.Vector2(to - from, W) } });
       sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D mask, earth; uniform vec2 span;').replace('#include <map_fragment>', `
-        vec2 at = vMapUv * span, edge = texture2D(mask, vMapUv).rg * 16. - 8.; vec3 green = texture2D(map, at / 9.).rgb, soil = texture2D(earth, at / 11.).rgb;
+        vec2 at = vMapUv * span; vec3 plan = texture2D(mask, vMapUv).rgb; vec2 edge = plan.rg * 16. - 8.; vec3 green = texture2D(map, at / 9.).rgb, soil = texture2D(earth, at / 11.).rgb;
         float n = (green.g - .45) * 2.4, path = smoothstep(.3, -.3, edge.r + n), rim = smoothstep(2.2, .2, abs(edge.r)), wet = smoothstep(.2, -.2, edge.g + n * .3), deep = smoothstep(-.2, -1.6, edge.g);
-        vec3 c = mix(green * (1. + .09 * sin(at.x * .11 + 1.7 * sin(at.y * .09))), soil * mix(1., .84, rim), path);
+        vec3 c = mix(green * (.91 + .18 * plan.b), soil * mix(1., .84, rim), path);
         if (wet > 0.) { vec3 mud = mix(vec3(.17, .095, .045), vec3(.085, .05, .03), deep) * (.7 + soil.r); mud += vec3(.20, .23, .26) * smoothstep(.62, .7, .5 + .5 * sin(at.x * 1.3 + sin(at.y * 1.7) * 1.4) * sin(at.y * .9 + at.x * .3)) * deep;
         c = mix(c * mix(1., .72, smoothstep(1.1, .1, edge.g)), mud, wet); }
         diffuseColor.rgb *= c;`);
@@ -346,15 +357,11 @@
     return stripMesh(q => Object.assign(q, o), skin);
   }
 
-  /* ---------- the alley ---------- */
-  const lane = (i, off = 0) => { const p = pts[i], d = alley.d[i], q = Track.point(p.s, d), h = p.h + alley.turn[i]; return { x: q.x + Math.cos(h) * off, y: q.y, z: q.z - Math.sin(h) * off, h, i, s: p.s }; };
-  const LANE = pts.map((_, i) => i).filter(i => alley.d[i] === alley.d[i] && alley.d[i] + alley.wide > pts[i].half);
+  /* ---------- the town: three streets, with Butter Alley between two of them ---------- */
+  const SIDE = 41.5, [WEST, EAST] = town.alley.map(k => town.blocks[k]), ALLEY = { from: WEST[0], to: WEST[1], d: (WEST[3] + EAST[2]) / 2, wide: (EAST[2] - WEST[3]) / 2 };
   function backLane(renderer) {
     const cobbles = texture(canvas(512, 512, (g, w, h) => { g.fillStyle = '#8a6f64'; g.fillRect(0, 0, w, h); for (let y = 0; y < 16; y++) for (let x = 0; x < 12; x++) { g.fillStyle = pick(['#c08a72', '#b57c66', '#cb9880', '#a9735f', '#bb9484']); g.beginPath(); g.roundRect(((x + (y % 2) * 0.5) % 12) * w / 12 + 2, y * h / 16 + 2, w / 12 - 4, h / 16 - 4, 6); g.fill(); } g.fillStyle = 'rgba(70,45,45,.22)'; g.fillRect(w * 0.46, 0, w * 0.08, h); }), renderer, true);
-    return stripMesh(o => LANE.forEach((i, n) => {
-      const a = lane(i, alley.wide), b = lane(i, -alley.wide), base = o.pos.length / 3; for (const [p, u] of [[a, 0], [b, 1]]) { o.pos.push(p.x, p.y + 0.02, p.z); o.nor.push(0, 1, 0); o.uv.push(u, n * 2 / 9); }
-      if (n) o.idx.push(base - 2, base - 1, base, base, base - 1, base + 1);
-    }), new T.MeshLambertMaterial({ map: cobbles, ...decal }));
+    return stripMesh(o => strip(o, ALLEY.from + 1, ALLEY.to - 1, () => [ALLEY.d + ALLEY.wide, ALLEY.d - ALLEY.wide], 0.02, 1, (f, s) => [f, s / 9]), new T.MeshLambertMaterial({ map: cobbles, ...decal }));
   }
 
   /* Edges of the road, as cross-sections outwards from the rail line: [out, up, face colour]; colours come in pairs that alternate along the road */
@@ -367,32 +374,41 @@
     deck: [[0, -0.1, 'cut'], [0, 0.5, 'cut'], [0.4, 0.5, 'cut'], [0.4, -0.5, 'cut'], [1.4, -0.5]],
     open: [[0, -0.02, 'path'], [6, -0.12, 'path'], [9, -1.2]],
     mouth: [[0, -0.08, 'grey'], [0.4, -0.08]],
-    lane: [[0, -0.1, 'brick'], [0, 0.6, 'top'], [0.45, 0.6, 'brick'], [0.45, 0.12, 'walk'], [2.2, 0.12, 'walk'], [2.2, -2.5]],
+    block: [[0, -0.1, 'brick'], [0, 0.7, 'top'], [0.6, 0.7, 'brick'], [0.6, 0.12, 'walk']],
   };
   const TINT = { brick: ['#c26a50', '#ce7a5c'], top: ['#fff4dc', '#fff4dc'], walk: ['#e6d3b4', '#dcc7a6'], bark: ['#8a5a3a', '#7d5034'], cut: ['#c9935c', '#d6a36a'], mossy: ['#7f9a48', '#8aa850'], needles: ['#94663f', '#8a6a42'], soil: ['#a07448', '#a87c50'], grass: ['#86c04e', '#7ab548'], white: ['#fff8ea', '#fff8ea'], path: ['#a8794a', '#b08253'], grey: ['#7d7b84', '#7d7b84'] };
   for (const k in TINT) TINT[k] = TINT[k].map(c => new T.Color(c));
-  const mouthAt = (s, side) => slips.find(q => q.e === side && Math.abs(s - q.gate.s) < (q.town ? 7 : 10));
+  const mouthAt = (s, side) => slips.find(q => q.e === side && !q.town && Math.abs(s - q.gate.s) < 10);
   function edgeKind(s, side) {
     if (mouthAt(s, side)) return 'mouth';
     if (inside([BRIDGE[0] - 1, BRIDGE[1] + 1], s)) return 'deck';
     const kind = kindAt(s);
     return kind === 'street' ? 'street' : kind === 'highway' ? 'timber' : kind === 'country' ? 'kerb' : gapAt(s) ? 'open' : s < zones.forest ? 'log' : 'verge';
   }
-  function edging(b, ends, side, form, two) {                    // the same for any line of { x, y, z, h }
-    for (let k = 0; k + 1 < form.length; k++) {
-      const [d0, y0, face] = form[k], [d1, y1] = form[k + 1], len = Math.hypot(d1 - d0, y1 - y0), nd = -(y1 - y0) / len * side, ny = (d1 - d0) / len, c = TINT[face][two], q = b.size;
-      for (const p of ends) { const cs = Math.cos(p.h), sn = Math.sin(p.h); for (const [d, y] of [[d0 * side, y0], [d1 * side, y1]]) b.vertex(p.x + cs * d, p.y + y, p.z - sn * d, cs * nd, ny, -sn * nd, c); }
-      if (side > 0) b.idx.push(q, q + 2, q + 1, q + 1, q + 2, q + 3); else b.idx.push(q, q + 1, q + 2, q + 1, q + 3, q + 2);
-    }
+  /* The blocks of the town: a kerb all round and paving inside, open where cars go in and out */
+  function addBlocks(sector) {
+    town.blocks.forEach((block, n) => {
+      const [from, to] = block, wide = (block[3] - block[2]) / 2, stops = [from, from + wide]; for (let s = from + wide + 6; s < to - wide - 3; s += 6) stops.push(s); stops.push(to - wide, to);
+      const side = (s, e) => { const o = town.edge(block, s); return o ? o.mid + e * o.half : (block[2] + block[3]) / 2; };
+      for (let i = 0; i + 1 < stops.length; i++) {
+        const a = stops[i], c = stops[i + 1], b = sector(a), form = EDGES.block, two = i % 2, gate = slips.find(q => q.town && n === 1 && q.gate.s > a - 5 && q.gate.s < c + 5);
+        const floor = b.size, inner = e => [a, c].map(s => { const d = side(s, e), m = (block[2] + block[3]) / 2; return Track.point(s, d - e * Math.min(0.6, Math.abs(d - m))); });
+        const [l0, l1] = inner(1), [r0, r1] = inner(-1); for (const p of [l0, r0, l1, r1]) b.vertex(p.x, p.y + 0.12, p.z, 0, 1, 0, TINT.walk[two]); b.idx.push(floor, floor + 1, floor + 2, floor + 1, floor + 3, floor + 2);
+        for (const e of [1, -1]) {
+          if (gate && e > 0) continue;
+          const p = [a, c].map(s => Track.point(s, side(s, e))), l = Math.hypot(p[1].x - p[0].x, p[1].z - p[0].z), ux = (p[1].x - p[0].x) / l, uz = (p[1].z - p[0].z) / l, nx = -uz * e, nz = ux * e;       // n points into the block
+          for (let k = 0; k + 1 < form.length; k++) {
+            const [d0, y0, face] = form[k], [d1, y1] = form[k + 1], len = Math.hypot(d1 - d0, y1 - y0), nd = -(y1 - y0) / len, ny = (d1 - d0) / len, c = TINT[face][two], q = b.size;
+            for (const o of p) for (const [d, y] of [[d0, y0], [d1, y1]]) b.vertex(o.x + nx * d, o.y + y, o.z + nz * d, nx * nd, ny, nz * nd, c);
+            if (e < 0) b.idx.push(q, q + 2, q + 1, q + 1, q + 2, q + 3); else b.idx.push(q, q + 1, q + 2, q + 1, q + 3, q + 2);
+          }
+        }
+      }
+    });
   }
   function addEdges(sector) {
     for (let i = 0; i < N; i++) for (const side of [1, -1]) {
       const p0 = pts[i], ends = [p0, pts[(i + 1) % N]], s = p0.s, b = sector(s), form = EDGES[edgeKind(s, side)], two = i % 4 < 2 ? 0 : 1;
-      // the alley opens off the left of the street: there the edge goes round the outside of it, and once it is on its own it has two more
-      const own = j => alley.d[j] === alley.d[j] && alley.d[j] + alley.wide > pts[j].half, j1 = (i + 1) % N, both = side > 0 && own(i) && own(j1), apart = both && alley.apart(i) && alley.apart(j1);
-      if (both) edging(b, [lane(i, alley.wide), lane(j1, alley.wide)], 1, EDGES.lane, two);
-      if (apart) edging(b, [lane(i, -alley.wide), lane(j1, -alley.wide)], -1, EDGES.lane, two);
-      if (both && !apart) continue;
       for (let k = 0; k + 1 < form.length; k++) {
         const [d0, y0, face] = form[k], [d1, y1] = form[k + 1], len = Math.hypot(d1 - d0, y1 - y0), nd = -(y1 - y0) / len * side, ny = (d1 - d0) / len, c = TINT[face][two], q = b.size;
         for (const p of ends) { const cs = Math.cos(p.h), sn = Math.sin(p.h); for (const [d, y] of [[(p.half + d0) * side, y0], [(p.half + d1) * side, y1]]) b.vertex(p.x + cs * d, p.y + y, p.z - sn * d, cs * nd, ny, -sn * nd, c); }
@@ -435,7 +451,7 @@
       for (let i = 0; i < 4; i++) { const a = i * 1.9 + v, y = tall * (0.24 + i * 0.035); b.add(unitBall(6, 4), LEAF[(i + 1) % 4], [Math.cos(a) * (r + 1.6), y, Math.sin(a) * (r + 1.6)], [0, -a, -0.3], [2.4, 0.5, 1.1]); }
       return b;
     });
-    const far = [0, 1].map(v => { const b = new Batch().cyl(BARK[v], [0, 12, 0], 1.6, 26, { top: 0.6, sides: 5, open: true }); for (let i = 0; i < 3; i++) b.cyl(LEAF[(i + v) % 4], [0, 18 + i * 11.5, 0], 6.4 - i * 1.5, 16, { top: 0.05, sides: 6, r: [0, i, 0] }); return b; });
+    const far = [0, 1].map(v => { const b = new Batch().cyl(BARK[v], [0, 12, 0], 1.6, 26, { top: 0.6, sides: 5, open: true }); for (let i = 0; i < 3; i++) b.cyl(LEAF[(i + v) % 4], [0, 18 + i * 11.5, 0], 6.4 - i * 1.5, 16, { top: 0.05, sides: 6, open: i > 0, r: [0, i, 0] }); return b; });
     const remote = [0, 1].map(v => { const b = new Batch().cyl(BARK[v], [0, 9, 0], 1.6, 20, { top: 0.7, sides: 4, open: true }); for (let i = 0; i < 2; i++) b.cyl(LEAF[(i * 2 + v) % 4], [0, 21 + i * 15, 0], 6.6 - i * 2, 23, { top: 0.04, sides: 6, open: true, r: [0, i, 0] }); return b; });
     const young = new Batch().cyl(BARK[0], [0, 1.2, 0], 0.4, 3, { sides: 6, open: true }); for (let i = 0; i < 4; i++) young.cyl(LEAF[i % 4], [0, 3 + i * 2.3, 0], 2.7 - i * 0.55, 3.6, { top: 0.05, sides: 8, r: [0, i, 0] });
     const fern = new Batch(); for (let i = 0; i < 7; i++) { const a = i * TAU / 7; fern.add(unitBall(5, 3), i % 2 ? '#5fa044' : '#74b54e', [Math.cos(a) * 0.75, 0.55, -Math.sin(a) * 0.75], [0, a, 0.42], [0.95, 0.07, 0.24]); }
@@ -489,6 +505,22 @@
     },
   };
 
+  /* A mesh cut into pieces no longer than `size` metres that share its vertices, so that only those in the picture, or in the shadow's reach, are worked on */
+  function pieces(mesh, size) {
+    const { geometry: g } = mesh, P = g.attributes.position.array, all = g.index.array, out = [];
+    const cut = (list, deep) => {                                  // list: where each triangle starts
+      const box = new T.Box3(), v = new T.Vector3(); for (const t of list) for (let k = 0; k < 3; k++) box.expandByPoint(v.fromArray(P, all[t + k] * 3));
+      const wide = box.max.x - box.min.x, long = box.max.z - box.min.z, axis = wide > long ? 0 : 2;
+      if (deep && list.length > 600 && Math.max(wide, long) > size) {
+        const mid = t => P[all[t] * 3 + axis] + P[all[t + 1] * 3 + axis] + P[all[t + 2] * 3 + axis], order = list.map(mid).sort((a, b) => a - b), half = order[order.length >> 1], a = list.filter(t => mid(t) < half), b = list.filter(t => mid(t) >= half);
+        if (a.length && b.length) { cut(a, deep - 1); cut(b, deep - 1); return; }
+      }
+      const part = new T.BufferGeometry(); for (const name in g.attributes) part.setAttribute(name, g.attributes[name]); part.setIndex(list.flatMap(t => [all[t], all[t + 1], all[t + 2]])); part.boundingBox = box; part.boundingSphere = box.getBoundingSphere(new T.Sphere());
+      const m = new T.Mesh(part, mesh.material); m.castShadow = mesh.castShadow; out.push(m);
+    };
+    cut(Array.from({ length: all.length / 3 }, (_, i) => i * 3), 1); return out;
+  }
+
   /* ---------- everything along and around the road ---------- */
   function addScenery(group, land, renderer) {
     const batches = () => Array.from({ length: SECTORS }, () => new Batch()), near = batches(), far = batches(), bright = batches(), plain = batches(), small = batches(), panels = new Panels(), print = atlas(renderer), trees = makeTrees(), plants = makePlants();
@@ -502,9 +534,8 @@
     /* A thing at a place on the map, with room kept round it */
     const build = (x, y, r, ry, make, level) => { const p = map(x, y), o = new Batch(), l = new Batch(), up = level ?? land.y(p.x, p.z), q = sectorOf(nearest(p.x, p.z).s); make(o, l); near[q].stamp(o, p.x, up, p.z, ry); bright[q].stamp(l, p.x, up, p.z, ry); claim(p.x, p.z, r); return { ...p, y: up }; };
 
-    addEdges(s => plain[sectorOf(s)]);
+    addEdges(s => plain[sectorOf(s)]); addBlocks(s => plain[sectorOf(s)]);
     for (const q of slips) { for (let i = 0; i < q.list.length; i += 4) claim(q.list[i].x, q.list[i].z, 7); }
-    for (let n = 0; n < LANE.length; n += 3) { const p = lane(LANE[n]); claim(p.x, p.z, alley.wide + 1.6); }
     for (let u = 0; u < 120; u += 8) for (const d of [-9, 0, 9]) { const p = ahead(u, d); claim(p.x, p.z, 8); }
     for (const s of HERDS) for (const e of [-1, 1]) for (const out of [4, 10]) { const p = spot(s, e, out); claim(p.x, p.z, 6); }
 
@@ -517,24 +548,24 @@
     for (const e of [-1, 1]) { const p = spot(3, e, 2); claim(p.x, p.z, 3); }
 
     /* ----- the plaza: town hall, fountain, bandstand, market ----- */
-    const PY = Track.at(200).y;
-    build(35, -300, 17, 0, (b, l) => {                             // town hall of pale stone, with a clock on every side
+    const PY = Track.at(280).y + 0.12, plaza = town.blocks[town.plaza], onPlaza = (s, d, r, turn, make) => { const p = Track.point(s, d); return build(-p.x, p.z, r, p.h + turn, make, PY); };
+    onPlaza(298, 0, 15, Math.PI, (b, l) => {                             // town hall of pale stone, with a clock on every side
       b.box('#e6d2ac', [0, 4, 0], [24, 10, 15]).box('#d6bd92', [0, 0, 0], [26, 1.6, 17]).box(CREAM, [0, 9.2, 0], [25.2, 0.7, 16.2]).add(hip(), '#c4694a', [0, 10.7, 0], [0, 0, 0], [25, 2.6, 16]).box('#e6d2ac', [0, 13, 0], [7, 7, 7]).box(CREAM, [0, 16.6, 0], [8, 0.6, 8]).add(hip(), '#c4694a', [0, 18.4, 0], [0, 0, 0], [8, 3.4, 8]).cyl(CREAM, [0, 22, 0], 0.12, 5, { sides: 5 }).box('#4f8f4a', [1.2, 23.6, 0], [2.4, 1.4, 0.1]);
       for (const f of [0, Math.PI]) for (const x of [-9, -5, 5, 9]) { const c = Math.cos(f), z = 7.55 * c; b.add(arch(), CREAM, [x, 1, z], [0, f, 0], [2.8, 4.6, 1]); l.add(arch(), LAMP, [x, 1.3, z + 0.04 * c], [0, f, 0], [2.1, 3.9, 1]).add(arch(), LAMP, [x, 6.4, z + 0.04 * c], [0, f, 0], [1.5, 2, 1]); }
       for (const f of [0, Math.PI]) { const c = Math.cos(f); b.box(CREAM, [0, 5.4, 8.6 * c], [7, 0.7, 3]).add(prism(), CREAM, [0, 5.7, 8.6 * c], [0, 0, 0], [7.4, 2.2, 3]); for (const x of [-3, -1, 1, 3]) b.cyl(CREAM, [x, 3, 9.6 * c], 0.3, 4.6, { sides: 8 }); b.add(arch(), '#7a4a30', [0, 0.8, 7.6 * c], [0, f, 0], [2.6, 3.8, 1]); }
       for (let i = 0; i < 4; i++) { const a = i * Math.PI / 2, sx = Math.sin(a), cz = Math.cos(a); l.add(shape('dial', () => new T.CircleGeometry(1, 24)), '#fffbe8', [sx * 3.56, 13.6, cz * 3.56], [0, a, 0], 2.1); b.box('#2a2430', [sx * 3.66, 14.2, cz * 3.66], [0.26, 1.6, 0.08], [0, a, 0]).box('#2a2430', [sx * 3.66 + cz * 0.5, 13.6, cz * 3.66 - sx * 0.5], [1.2, 0.26, 0.08], [0, a, 0]); }
-    }, PY);
-    build(35, -258, 11, 0, (b, l) => {                             // fountain with ducks
+    });
+    onPlaza(267, 0, 9, 0, (b, l) => {                             // fountain with ducks
       b.cyl('#d6bd92', [0, 0.4, 0], 7.5, 1.4, { sides: 22 }).cyl('#e6d2ac', [0, 1.1, 0], 7.7, 0.25, { sides: 22 }).cyl('#d6bd92', [0, 2, 0], 0.8, 3, { sides: 10 }).cyl('#e6d2ac', [0, 3.4, 0], 1.3, 0.7, { top: 2, sides: 14 }).cyl('#d6bd92', [0, 4.6, 0], 0.4, 2, { sides: 8 }).ball('#ffcf3a', [0, 5.9, 0], 0.55, 8, 6);
       l.cyl('#a8dcec', [0, 1.16, 0], 6.8, 0.2, { sides: 22 }).cyl('#c8ecf4', [0, 3.76, 0], 2.4, 0.1, { sides: 14 }); for (let i = 0; i < 8; i++) { const a = i * TAU / 8; l.cyl('#d8f2f8', [Math.cos(a) * 2.6, 2.5, Math.sin(a) * 2.6], 0.14, 2.6, { sides: 4, open: true }); }
       for (const [x, z, a] of [[3.8, 2, 1], [-4, 1.4, 2.4], [-1.6, -4.4, 0.3]]) b.stamp(new Batch().ball('#fffaf0', [0, 0.25, 0], [0.42, 0.34, 0.65], 8, 5).ball('#fffaf0', [0, 0.8, 0.45], 0.27, 7, 5).box('#ff9a2e', [0, 0.76, 0.76], [0.22, 0.1, 0.26]), x, 1.25, z, a);
-    }, PY);
-    build(2, -286, 7, 0, b => { b.cyl('#d9c2a0', [0, 0.4, 0], 5, 1.2, { sides: 8 }); for (let i = 0; i < 8; i++) { const a = (i + 0.5) * TAU / 8; b.cyl('#fffaf0', [Math.cos(a) * 4.4, 2.8, Math.sin(a) * 4.4], 0.16, 4, { sides: 6 }).box('#fffaf0', [Math.cos(a + TAU / 16) * 4.1, 1.6, Math.sin(a + TAU / 16) * 4.1], [3, 0.16, 0.12], [0, -a - TAU / 16 + Math.PI / 2, 0]); } b.cyl('#5f8f86', [0, 5.9, 0], 5.6, 2.4, { top: 0.15, sides: 8 }).ball('#ffcf3a', [0, 7.4, 0], 0.5, 8, 5); }, PY);
+    });
+    onPlaza(318, 0, 6, 0, b => { b.cyl('#d9c2a0', [0, 0.4, 0], 5, 1.2, { sides: 8 }); for (let i = 0; i < 8; i++) { const a = (i + 0.5) * TAU / 8; b.cyl('#fffaf0', [Math.cos(a) * 4.4, 2.8, Math.sin(a) * 4.4], 0.16, 4, { sides: 6 }).box('#fffaf0', [Math.cos(a + TAU / 16) * 4.1, 1.6, Math.sin(a + TAU / 16) * 4.1], [3, 0.16, 0.12], [0, -a - TAU / 16 + Math.PI / 2, 0]); } b.cyl('#5f8f86', [0, 5.9, 0], 5.6, 2.4, { top: 0.15, sides: 8 }).ball('#ffcf3a', [0, 7.4, 0], 0.5, 8, 5); });
     const FRUIT = ['#ff5f4e', '#ffb52e', '#8ac24a', '#a04f9a', '#ffd94a'];
-    for (const [x, y, t] of [[66, -250, 0.3], [74, -262, 0.3], [68, -284, -0.2], [76, -298, -0.2], [4, -250, 2.8], [-6, -262, 2.8], [60, -238, 0.1]]) build(x, y, 3.2, t + Math.PI / 2, b => {
+    for (const [s, d] of [[266, 14.5], [274, 14.5], [282, 15.5], [266, -14.5], [274, -14.5], [282, -15.5], [312, 14.5], [312, -14.5]]) onPlaza(s, d, 3.2, Math.sign(d) * Math.PI / 2, b => {
       const c = pick(['#e0563f', '#3f8f86', '#d9912b', '#4f7fb0']); for (let i = 0; i < 6; i++) b.box(i % 2 ? '#fffaf0' : c, [-2.1 + i * 0.84, 3, 0], [0.84, 0.16, 3.4], [0.22, 0, 0]); for (const e of [-1, 1]) for (const z of [-1.4, 1.4]) b.cyl('#fffaf0', [e * 2.4, 1.4, z], 0.08, 3.2, { sides: 5 });
       b.box(WOOD, [0, 0.7, 0.6], [4.4, 1.1, 1.3]); for (let i = 0; i < 5; i++) for (let k = 0; k < 3; k++) b.ball(FRUIT[i], [-1.7 + i * 0.85, 1.42, 0.2 + k * 0.4], 0.28, 6, 4);
-    }, PY);
+    });
 
     /* Streets: shoulder to shoulder round the plaza, looser towards the edge of town */
     let shopNo = 0;
@@ -542,59 +573,69 @@
       const o = new Batch(), lit = new Batch(), hang = (TOWN[kind] || BUILD[kind])(o, lit, w, d, h); near[sectorOf(s)].stamp(o, x, y, z, ry); shine(s).stamp(lit, x, y, z, ry);
       if (hang) panels.add(x + Math.sin(ry) * (d / 2 + 0.45), y + hang[0], z + Math.cos(ry) * (d / 2 + 0.45), ry + Math.PI, hang[1], hang[1] / 4, 'shop' + shopNo++ % 16);
     };
-    // the two garages that the town's traffic comes out of and goes into
+    // the garage that the town's traffic comes out of
     slips.filter(q => q.town).forEach(({ door: p }) => {
       const o = new Batch(), lit = new Batch(), ry = p.h + Math.PI;
       o.box('#c98f62', [0, 4.6, -9], [17, 12, 18]).box(CREAM, [0, 10.7, -9], [18, 0.8, 19]).box('#e6d2ac', [0, 6.8, 0.25], [17, 1, 0.8]); for (const e of [-1, 1]) o.box('#e6d2ac', [e * 5.6, 3, 0.25], [1.2, 7, 0.8]); for (let i = -3; i <= 3; i++) lit.add(plane(), LAMP, [i * 2.2, 8.9, 0.04], [0, 0, 0], [1.3, 1.4, 1]);
       const s = Track.project(p.x, p.z, Track.at(78).i).s; near[sectorOf(s)].stamp(o, p.x, p.y, p.z, ry); shine(s).stamp(lit, p.x, p.y, p.z, ry); plain[sectorOf(s)].stamp(new Batch().box('#15131a', [0, 3, 0.12], [10, 6.4, 0.1]), p.x, p.y, p.z, ry);
-      panels.add(p.x + Math.sin(ry) * 0.75, p.y + 7.9, p.z + Math.cos(ry) * 0.75, ry + Math.PI, 8.4, 1.6 * 2.17 * 0.6, 'parking'); claim(p.x - Math.sin(ry) * 9, p.z - Math.cos(ry) * 9, 12); claim(p.x, p.z, 9);
+      panels.add(p.x + Math.sin(ry) * 0.75, p.y + 7.9, p.z + Math.cos(ry) * 0.75, ry + Math.PI, 8.4, 1.6 * 2.17 * 0.6, 'parking'); for (const u of [3, 9, 15]) claim(p.x - Math.sin(ry) * u, p.z - Math.cos(ry) * u, 9.5);
     });
     const KINDS = ['shop', 'brick', 'front', 'brick', 'shop', 'front', 'casa', 'house'];
-    for (const [a, b, sides, kinds] of [[8, 566, [-1, 1], KINDS], [3170, L - 8, [-1, 1], ['house', 'casa', 'house', 'front', 'shop']]]) for (const e of sides) for (let s = a; s < b;) {
+    for (const [a, b, sides, kinds] of [[8, 582, [-1, 1], KINDS], [3170, L - 8, [-1, 1], ['house', 'casa', 'house', 'front', 'shop']]]) for (const e of sides) for (let s = a; s < b;) {
       const w = rnd(9.5, 14), d = rnd(8.5, 11), here = s + w / 2, p = spot(here, e, 6.6 + d / 2), q = nearest(p.x, p.z), k = Track.at(here).k * e;
       s += w * (1 + Math.max(0, k) * 17) + rnd(0.3, 1.1);
-      if (e > 0 && here > 100 && here < 492 || q.dist < q.half + 5.4 + d / 2 || !free(p.x, p.z, w * 0.5)) continue;       // the inside is the plaza
+      if (q.dist < q.half + 5.4 + d / 2 || !free(p.x, p.z, w * 0.5)) continue;
       claim(p.x, p.z, w * 0.52); building(p.x, p.y + 0.1, p.z, facing(p, e), w, d, rnd(7.5, 12), pick(kinds), here);
     }
-    for (let x = -30; x < 104; x += 12.5) { const p = map(x + rnd(-1, 1), -350 + rnd(-2, 2)); if (nearest(p.x, p.z).dist < 26 || !free(p.x, p.z, 5.5)) continue; claim(p.x, p.z, 6); building(p.x, PY - 0.1, p.z, 0, 11.6, 9, rnd(8, 12), pick(['brick', 'shop', 'front']), 150); }
-    for (let gx = 0; gx < 34; gx++) for (let gy = 0; gy < 13; gy++) {
-      const p = map(-165 + gx * 17 + rnd(-3, 3), -430 + gy * 17 + rnd(-3, 3)), q = nearest(p.x, p.z), back = q.dist - q.half;
-      if (back < 27 || back > 75 || townness(p.x, p.z) < 0.7 || rnd() < 0.25 || !free(p.x, p.z, 7.5) || -p.x > -36 && -p.x < 106 && p.z > -345 && p.z < -210) continue;
+    // the blocks: two rows back to back, or a single one where the block is narrow; trees and pots in the points
+    const spare = [];                                              // corners and pavements where people can stand
+    town.blocks.forEach((block, n) => {
+      const [from, to, lo, hi] = block, wide = hi - lo, thin = wide < 12; for (const e of [-1, 1]) for (let s = from + wide / 2; s < to - wide / 2; s += 5) spare.push([s, e > 0 ? hi - 1.2 : lo + 1.2]);
+      if (n === town.plaza) return;
+      const a = from + wide * 0.47, b = to - wide * 0.47, many = Math.round((b - a) / 11.6), w = (b - a) / many;
+      for (const e of thin ? [n === town.alley[0] ? -1 : 1] : [-1, 1]) for (let i = 0; i < many; i++) {
+        const s = a + (i + 0.5) * w, d = thin ? wide - 3 : wide / 2 - 2.6, c = (lo + hi) / 2 + (thin ? 0 : e * d / 2), p = Track.point(s, c); if (!free(p.x, p.z, 3)) continue;
+        claim(p.x, p.z, d * 0.45); building(p.x, p.y + 0.1, p.z, p.h + e * Math.PI / 2, w - 0.25, d, rnd(7.5, thin ? 9.5 : 12.5), pick(thin ? ['brick', 'casa', 'shop', 'brick'] : KINDS), s);
+      }
+      for (const [s, way] of [[from, 1], [to, -1]]) {
+        const m = (lo + hi) / 2, p = Track.point(s + way * wide * (thin ? 0.42 : 0.24), m); if (free(p.x, p.z, 1.2)) { claim(p.x, p.z, 1.6); sector(s).stamp(trees.cypress, p.x, p.y, p.z, s, thin ? 0.7 : 0.95); }
+      }
+    });
+    // at the point of every block an arrow either way, and over the start of each street its name
+    for (const [n, [from, , lo, hi]] of town.blocks.entries()) { if (n === town.alley[1]) continue; const p = Track.point(from + 2.2, (lo + hi) / 2), o = new Batch(); for (const x of [-1.5, 1.5]) o.cyl(WOOD, [x, 1.1, 0.2], 0.12, 2.6, { sides: 6 }); o.box(WOOD, [0, 2.2, 0.12], [4.6, 2.4, 0.16]); sector(from).stamp(o, p.x, p.y, p.z, p.h); panels.add(p.x, p.y + 2.2, p.z, p.h, 4.4, 2.2, 'either'); }
+    const across = (s, d, half, make, list = near) => { const p = Track.point(s, d), o = new Batch(), l = new Batch(); make(o, l, half + 0.9); list[sectorOf(s)].stamp(o, p.x, p.y, p.z, p.h); shine(s).stamp(l, p.x, p.y, p.z, p.h); return p; };
+    for (const [k, d, half] of [[0, SIDE, 8.5], [1, 0, 13], [2, -SIDE, 8.5]]) {
+      const p = across(83, d, half, (b, l, x) => { for (const e of [-1, 1]) b.cyl('#4f6b5a', [e * x, 3.6, 0], 0.2, 7.4, { sides: 7 }).ball('#ffcf3a', [e * x, 7.5, 0], 0.4, 7, 5); b.box('#4f6b5a', [0, 7, 0], [x * 2, 0.22, 0.22]).box('#4f6b5a', [0, 5.6, 0.12], [7.4, 3.8, 0.2]); });
+      panels.add(p.x, p.y + 5.6, p.z, p.h, 7, 3.5, 'street' + k);
+    }
+    for (let gx = 0; gx < 42; gx++) for (let gy = 0; gy < 13; gy++) {
+      const p = map(-165 + gx * 17 + rnd(-3, 3), -450 + gy * 17 + rnd(-3, 3)), q = nearest(p.x, p.z), back = q.dist - q.half;
+      if (back < 27 || back > 75 || townness(p.x, p.z) < 0.7 || rnd() < 0.25 || !free(p.x, p.z, 7.5)) continue;
       claim(p.x, p.z, 7); const o = new Batch(), lit = new Batch(), ry = facing(Track.at(q.s), Math.sign(q.d)); BUILD[pick(['house', 'casa', 'house'])](o, lit, rnd(9, 12), rnd(8, 11), rnd(6.5, 10));
       far[sectorOf(q.s)].stamp(o, p.x, land.y(p.x, p.z) + 0.3, p.z, ry); shine(q.s).stamp(lit, p.x, land.y(p.x, p.z) + 0.3, p.z, ry);
     }
-    // the alley: backs of houses on one side, a garden wall on the other, an arch to go in by and lights overhead
+    // Butter Alley: an arch to go in by, lights overhead, pots along the walls
+    for (let s = ALLEY.from + 16; s < ALLEY.to - 8; s += 14) across(s, ALLEY.d, ALLEY.wide, (o, l, x) => { for (const e of [-1, 1]) o.cyl('#4f6b5a', [e * x, 3.2, 0], 0.1, 6.6, { sides: 5 }); for (let i = 0; i < 7; i++) { const u = (i + 0.5) / 7 * 2 - 1; l.ball(['#ffe9a8', '#ffb86b', '#ff9ab0'][i % 3], [u * x, 6.4 - 0.8 * (1 - u * u), 0], 0.26, 6, 4); } o.box('#5a4a50', [0, 5.95, 0], [x * 2, 0.05, 0.05]); }, small);
+    for (let s = ALLEY.from + 9; s < ALLEY.to - 6; s += 7) for (const e of [-1, 1]) { const p = Track.point(s + e * 2, ALLEY.d + e * (ALLEY.wide + 0.85)); detail(s).cyl('#c26a50', [p.x, p.y + 0.5, p.z], 0.42, 0.8, { top: 1.2, sides: 7 }).ball('#5f9a3a', [p.x, p.y + 1.2, p.z], [0.7, 0.6, 0.7], 7, 4).ball(pick(['#ff6f9a', '#ffcf3a', '#ff8a4a']), [p.x, p.y + 1.65, p.z], 0.28, 5, 3); }
     {
-      const over = n => lane(LANE[Math.max(0, Math.min(LANE.length - 1, n))]), solo = LANE.filter(i => alley.apart(i)), i0 = LANE.indexOf(solo[0]), i1 = LANE.indexOf(solo[solo.length - 1]);
-      for (let n = i0 - 4; n < LANE.length - 4;) {
-        const w = rnd(8, 11), d = rnd(6.5, 8), p = over(n + Math.round(w / 4)), a = lane(p.i, alley.wide + 3.4 + d / 2), q = nearest(a.x, a.z); n += Math.ceil(w / 2) + 1;
-        if (q.dist < q.half + d / 2 + 2 || !free(a.x, a.z, 1) && [0].some(() => slips.some(z => z.list.some(b => Math.hypot(b.x - a.x, b.z - a.z) < 11)))) continue;
-        claim(a.x, a.z, w * 0.5); building(a.x, a.y + 0.1, a.z, a.h - Math.PI / 2, w, d, rnd(7.5, 10.5), pick(['brick', 'casa', 'brick', 'front']), a.s);
-      }
-      for (let n = i0 + 1; n < i1 - 1; n += 2) {                   // garden wall, with pots and vines
-        const a = over(n), b = over(n + 2), gap = alley.d[a.i] - alley.wide - pts[a.i].half; if (gap < 2) continue; const A = lane(a.i, -alley.wide - 1), B = lane(b.i, -alley.wide - 1);
-        beam(sector(a.s), n % 4 ? '#c27a58' : '#b96f50', [A.x, A.y + 1.7, A.z], [B.x, B.y + 1.7, B.z], 0.5, 3.4, 0.05); beam(sector(a.s), CREAM, [A.x, A.y + 3.5, A.z], [B.x, B.y + 3.5, B.z], 0.8, 0.3, 0.05);
-        if (n % 3 === 0) detail(a.s).ball('#5f9a3a', [A.x, A.y + 3.5, A.z], [1.3, 0.7, 1.3], 7, 4).ball('#ff6f9a', [A.x, A.y + 4, A.z], 0.32, 5, 3);
-      }
-      for (let n = i0 + 3; n < LANE.length - 8; n += 6) {          // lamps on a wire from side to side
-        const p = over(n), o = new Batch(), l = new Batch(); for (const e of [-1, 1]) o.cyl('#4f6b5a', [e * (alley.wide + 0.7), 3.2, 0], 0.1, 6.6, { sides: 5 });
-        for (let i = 0; i < 7; i++) { const u = (i + 0.5) / 7 * 2 - 1; l.ball(['#ffe9a8', '#ffb86b', '#ff9ab0'][i % 3], [u * (alley.wide + 0.7), 6.4 - 0.8 * (1 - u * u), 0], 0.26, 6, 4); } o.box('#5a4a50', [0, 5.95, 0], [alley.wide * 2, 0.05, 0.05]);
-        small[sectorOf(p.s)].stamp(o, p.x, p.y, p.z, p.h); shine(p.s).stamp(l, p.x, p.y, p.z, p.h);
-      }
-      const p = over(i0 - 1), o = new Batch(), l = new Batch(), x = alley.wide + 0.9; for (const e of [-1, 1]) o.box('#a4584e', [e * x, 3, 0], [1.2, 6.4, 1.2]).box(CREAM, [e * x, 6.3, 0], [1.6, 0.4, 1.6]); o.box('#a4584e', [0, 7.6, 0], [x * 2 + 1.2, 2.8, 0.9]).box(CREAM, [0, 9.1, 0], [x * 2 + 1.8, 0.35, 1.3]);
-      for (let i = 0; i < 9; i++) l.ball('#ffd23a', [(i - 4) * 1.2, 9.5, 0], 0.26, 6, 4); sector(p.s).stamp(o, p.x, p.y, p.z, p.h); shine(p.s).stamp(l, p.x, p.y, p.z, p.h); panels.add(p.x - Math.sin(p.h) * 0.5, p.y + 7.6, p.z - Math.cos(p.h) * 0.5, p.h, 4.6, 2.6, 'alley');
+      const p = across(ALLEY.from + 5.5, ALLEY.d, ALLEY.wide, (o, l, x) => {
+        for (const e of [-1, 1]) o.box('#a4584e', [e * x, 3, 0], [1.2, 6.4, 1.2]).box(CREAM, [e * x, 6.3, 0], [1.6, 0.4, 1.6]); o.box('#a4584e', [0, 7.6, 0], [x * 2 + 1.2, 2.8, 0.9]).box(CREAM, [0, 9.1, 0], [x * 2 + 1.8, 0.35, 1.3]);
+        for (let i = 0; i < 9; i++) l.ball('#ffd23a', [(i - 4) * 1.2, 9.5, 0], 0.26, 6, 4);
+      });
+      panels.add(p.x - Math.sin(p.h) * 0.5, p.y + 7.6, p.z - Math.cos(p.h) * 0.5, p.h, 4.6, 2.6, 'alley');
     }
     // bunting across the streets, lamps with flower baskets, wine barrels, people
-    for (const s of [100, 128, 180, 196, 282, 300, 318, 334, 404, 422, 500, 516, 3259, 3284]) atRoad(s, (b, l, half) => {
-      const x = half + 1.8, tall = 8.2; for (const e of [-1, 1]) b.cyl('#4f6b5a', [e * x, tall / 2, 0], 0.14, tall, { sides: 6 }).ball('#ffcf3a', [e * x, tall + 0.1, 0], 0.3, 6, 4);
+    for (const [s, d, half] of [[100, 0, 13], [128, 0, 13], [180, 0, 13], [212, 0, 13], [372, 0, 13], [400, 0, 13], [462, 0, 13], [488, 0, 13], [120, SIDE, 8.5], [200, SIDE, 8.5], [120, -SIDE, 8.5], [200, -SIDE, 8.5], [380, -SIDE, 8.5], [470, -SIDE, 8.5], [390, 43.5, 6.5], [470, 43.5, 6.5], [3259, 0, 12.5], [3284, 0, 13]]) across(s, d, half, (b, l, x) => {
+      const tall = 8.2; for (const e of [-1, 1]) b.cyl('#4f6b5a', [e * x, tall / 2, 0], 0.14, tall, { sides: 6 }).ball('#ffcf3a', [e * x, tall + 0.1, 0], 0.3, 6, 4);
       const n = 18; for (let i = 0; i < n; i++) { const u = (i + 0.5) / n * 2 - 1, y = tall - 1.6 * (1 - u * u); b.box('#5a4a50', [u * x, y + 0.02, 0], [2 * x / n + 0.05, 0.06, 0.06], [0, 0, Math.atan2(3.2 * u, x)]).add(shape('flag', () => { const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute([-0.5, 0, 0, 0.5, 0, 0, 0, -1, 0, -0.5, 0, 0, 0.5, 0, 0, 0, -1, 0], 3)); g.setAttribute('normal', new T.Float32BufferAttribute([0, 0, -1, 0, 0, -1, 0, 0, -1, 0, 0, 1, 0, 0, 1, 0, 0, 1], 3)); g.setIndex([0, 1, 2, 4, 3, 5]); return g; }), ['#ff5f4e', '#ffcf3a', '#4f9fb8', '#fffaf0', '#7ab548'][i % 5], [u * x, y, 0], [0, 0, 0], [0.9, 1.1, 1]); }
-    }, 0, small);
+    }, small);
     const lamp = new Batch().cyl('#3f5a50', [0, 2.6, 0], 0.13, 5.4, { sides: 6 }).cyl('#3f5a50', [0, 0.3, 0], 0.32, 0.8, { sides: 8 }).ball('#fff3c8', [0, 5.5, 0], [0.42, 0.5, 0.42], 8, 6).cyl('#3f5a50', [0, 5.95, 0], 0.62, 0.35, { top: 0.3, sides: 8 }); for (const e of [-1, 1]) lamp.ball('#74b54e', [e * 0.75, 3.7, 0], [0.5, 0.36, 0.5], 7, 4).ball('#ff6f9a', [e * 0.85, 3.95, 0.2], 0.22, 5, 3).ball('#ffcf3a', [e * 0.6, 3.95, -0.2], 0.2, 5, 3).ball('#ff6f9a', [e * 0.7, 3.8, -0.38], 0.2, 5, 3);
     const cask = new Batch().cyl('#a86a3c', [0, 0.65, 0], 0.55, 1.3, { sides: 10 }); for (const y of [0.2, 1.1]) cask.cyl('#5b4a40', [0, y, 0], 0.58, 0.14, { sides: 10, open: true }); cask.ball('#74b54e', [0, 1.4, 0], [0.6, 0.35, 0.6], 7, 4).ball('#ff8a4a', [0.2, 1.65, 0.1], 0.2, 5, 3).ball('#ff8a4a', [-0.25, 1.6, -0.1], 0.2, 5, 3);
     for (let s = 14; s < L; s += 14) { if (kindAt(s) !== 'street') continue; const e = Math.round(s / 14) % 2 ? 1 : -1; for (const [src, side, at] of [[lamp, e, s], [cask, -e, s + 5]]) { const p = spot(at, side, 1.7); if (mouthAt(at, side) || mouthAt(at + 5, side) || mouthAt(at - 5, side) || !free(p.x, p.z, 0.5)) continue; detail(at).stamp(src, p.x, p.y + 0.1, p.z, 0); claim(p.x, p.z, 0.8); } }
     const person = (x, y, z, s, hat) => { const b = detail(s), c = pick(['#e0563f', '#ffcf3a', '#4f9fb8', '#7d6bd6', '#ff9a3c', '#fff6e4', '#4fb06a', '#3f5f9a']); b.cyl(c, [x, y + 0.7, z], 0.42, 1.3, { top: 0.62, sides: 6, open: true }).ball(pick(['#f2c3a0', '#c98a5b', '#8a5a3c', '#ffd9b8']), [x, y + 1.7, z], 0.42, 6, 4); if (hat) b.cyl(hat, [x, y + 2, z], 0.7, 0.1, { sides: 9 }).cyl(hat, [x, y + 2.2, z], 0.36, 0.4, { top: 0.8, sides: 8 }); };
     for (let i = 0; i < 190; i++) { const s = pick([rnd(-70, 60), rnd(95, 560), rnd(95, 560)]), e = pick([1, -1]), p = spot(s, e, rnd(1.8, 4.6)); if (!mouthAt(s, e) && free(p.x, p.z, 0.4)) person(p.x, p.y + 0.12, p.z, s, i % 4 ? null : pick(['#e9d3a0', '#a5703f'])); }
-    for (let i = 0; i < 60; i++) { const p = map(rnd(-14, 84), rnd(-312, -234)); if (nearest(p.x, p.z).dist > 19 && free(p.x, p.z, 0.6)) person(p.x, land.y(p.x, p.z), p.z, 260, i % 3 ? null : '#e9d3a0'); }
+    for (let i = 0; i < 150; i++) { const [s, d] = i < 90 ? pick(spare) : [rnd(plaza[0] + 14, plaza[1] - 14), rnd(-17, 17)], p = Track.point(s + rnd(-2, 2), d + rnd(-0.5, 0.5)); if (free(p.x, p.z, 0.5)) person(p.x, p.y + 0.12, p.z, s, i % 3 ? null : '#e9d3a0'); }
+    spare.forEach(([s, d], i) => { if (i % 3 !== 1 || inside([ALLEY.from, ALLEY.to], s) && Math.abs(d - ALLEY.d) < 7) return; const p = Track.point(s, d); if (free(p.x, p.z, 0.5)) detail(s).stamp(i % 2 ? lamp : cask, p.x, p.y + 0.1, p.z, 0); });
 
     /* ----- the highway: signs, a fallen giant across the road, roadworks ----- */
     const board = (s, e, name, w = 5.8, tall = 2.9, up = 4, out = 3.6, turn = 0.25, post = WOOD) => { const p = spot(s, e, out), o = new Batch(), foot = land.y(p.x, p.z) - p.y; for (const x of [-w * 0.38, w * 0.38]) o.cyl(post, [x, (up + foot) / 2 - 0.4, 0.2], 0.2, up - foot + 1, { sides: 7 }); o.box(post, [0, up, 0.14], [w + 0.4, tall + 0.4, 0.2]); sector(s).stamp(o, p.x, p.y, p.z, p.h - e * turn); panels.add(p.x, p.y + up, p.z, p.h - e * turn, w, tall, name); claim(p.x, p.z, w * 0.55); const q = spot(s - 9, e, out); claim(q.x, q.z, 3); };
@@ -618,8 +659,8 @@
       near[q].stamp(o, p.x, p.y, p.z, ry); plain[q].stamp(new Batch().box('#121015', [0, 3.2, 0.1], [10.6, 7, 0.1]), p.x, p.y, p.z, ry); claim(p.x - Math.sin(ry) * 12, p.z - Math.cos(ry) * 12, 15);
       const m = list[Math.floor(list.length * 0.5)]; for (const f of [0.42, 0.55, 0.68]) for (const e of [-1, 1]) { const i = Math.floor(list.length * f), a = list[i], b = list[i + 1], l = Math.hypot(b.x - a.x, b.z - a.z); near[q].stamp(trees.barrel, a.x + (b.z - a.z) / l * 5.6 * e, a.y - 0.1, a.z - (b.x - a.x) / l * 5.6 * e, 0); }
     });
-    for (const q of slips) {                                       // a plate beside every gate
-      const wide = q.town ? 9 : 12, p = Track.point(q.gate.s - wide, q.e * (Track.at(q.gate.s).half + 1.7)), o = new Batch().cyl('#8a8a90', [0, 1.2, 0.15], 0.1, 3.6, { sides: 6 }).box('#5a5a60', [0, 2.7, 0.08], [2.9, 1.3, 0.08]); sector(q.gate.s).stamp(o, p.x, p.y, p.z, p.h); panels.add(p.x, p.y + 2.7, p.z, p.h, 2.8, 1.16, 'local'); claim(p.x, p.z, 1.5);
+    for (const q of slips.filter(q => !q.town)) {                  // a plate beside every gate
+      const wide = 12, p = Track.point(q.gate.s - wide, q.e * (Track.at(q.gate.s).half + 1.7)), o = new Batch().cyl('#8a8a90', [0, 1.2, 0.15], 0.1, 3.6, { sides: 6 }).box('#5a5a60', [0, 2.7, 0.08], [2.9, 1.3, 0.08]); sector(q.gate.s).stamp(o, p.x, p.y, p.z, p.h); panels.add(p.x, p.y + 2.7, p.z, p.h, 2.8, 1.16, 'local'); claim(p.x, p.z, 1.5);
     }
     // the roadblock: barricades right across, a closed sign, a big yellow tipper, a digger on its heap
     const flash = [];
@@ -694,6 +735,16 @@
       const tuft = new Batch(); for (let i = 0; i < 5; i++) { const a = i * TAU / 5; tuft.cyl(i % 2 ? '#8fca55' : '#6fae42', [Math.cos(a) * 0.22, 0.4, Math.sin(a) * 0.22], 0.11, 0.95, { top: 0.05, sides: 3, open: true, r: [Math.sin(a) * 0.4, 0, -Math.cos(a) * 0.4] }); }
       for (let i = 0; i < 800; i++) { const k = i % 3 ? null : pick(field.knolls), s = k ? k[0] + rnd(-0.8, 0.8) * k[2] : rnd(field.from + 25, field.to - 25), half = Track.at(s).half - 1.5, d = k ? k[1] + rnd(-0.8, 0.8) * k[2] : rnd(-half, half); if (Math.abs(d) > half || field.trailEdge(s, d) < 0.7 || field.mudEdge(s, d) < 0.6) continue; const p = Track.point(s, d); detail(s).stamp(i % 4 ? tuft : pick([plants.flowers[2], plants.flowers[4], plants.flowers[1]]), p.x, p.y - 0.03, p.z, rnd(0, TAU), i % 4 ? rnd(0.8, 1.5) : rnd(0.8, 1.2)); }
       board(2236, 1, 'paths', 6.4, 3.66, 4.2, 2.5);
+      // the ramps: planks on a wedge of earth, with flags, a striped lip and arrows on the way up
+      for (const { s, d, long, wide, high, pit } of field.ramps) {
+        const p = Track.point(s, d), b = new Batch(), n = 9, tilt = Math.atan(high / long), step = long / n, y = u => Track.rise(s + Math.max(0.01, u), d) - Track.rise(s, d);
+        for (let i = 0; i < n; i++) b.box(i % 2 ? '#c98f58' : '#b97c48', [0, y((i + 0.5) * step) - 0.16, (i + 0.5) * step], [wide * 2, 0.24, step + 0.06], [-tilt, 0, 0]);
+        for (const e of [-1, 1]) for (let i = 0; i < n; i++) { const z = (i + 0.5) * step; b.box(i % 2 ? '#fffaf0' : '#e23a2e', [e * (wide + 0.12), y(z) + 0.02, z], [0.36, 0.34, step + 0.06], [-tilt, 0, 0]).box('#8a5a3a', [e * (wide - 0.1), y(z) / 2 - 0.5, z], [0.3, y(z) + 0.8, step]); }
+        b.box('#7d4a2c', [0, high / 2 - 0.6, long - 0.15], [wide * 2, high + 0.8, 0.3]);
+        for (const e of [-1, 1]) b.cyl('#fffaf0', [e * (wide + 0.5), high / 2 + 1.6, long - 0.4], 0.11, high + 4.4, { sides: 6 }).box(e > 0 ? '#ffcf3a' : '#e23a2e', [e * (wide + 0.5) + 0.85, high + 3.2, long - 0.4], [1.6, 1, 0.08]);
+        sector(s).stamp(b, p.x, p.y, p.z, p.h);
+        for (let i = 0; i < 16; i++) { const e = i % 2 ? 1 : -1, q = Track.point(s + long + (i >> 1) * pit[0] / 7, d + e * (pit[1] + 0.9)); if (field.trailEdge(s + long + (i >> 1) * pit[0] / 7, d + e * (pit[1] + 0.9)) > 0.6) sector(s).ball(['#9a9284', '#878076', '#a39a88'][i % 3], [q.x, q.y + 0.1, q.z], [0.8, 0.5, 0.7], 7, 4); }
+      }
     }
     // the covered bridge
     {
@@ -732,20 +783,21 @@
     }
     // the grazing herd
     const herd = []; for (let i = 0; i < 900 && herd.length < 64; i++) { const p = i < 500 ? spot(rnd(2180, 2680), pick([-1, 1]), rnd(5, 34)) : map(rnd(-20, 470), rnd(-150, 420)), q = nearest(p.x, p.z); if (q.dist < q.half + 5 || !free(p.x, p.z, 2.4) || woods(p.x, p.z) > 0.2 || water(p.x, p.z) < 5 || townness(p.x, p.z) > 0.1) continue; claim(p.x, p.z, 2.6); herd.push({ x: p.x, y: land.y(p.x, p.z), z: p.z, h: rnd(0, TAU), size: rnd(0.9, 1.12), coat: i % 3 }); }
+    { const coats = COATS.map(grazer); for (const o of herd) near[sectorOf(nearest(o.x, o.z).s)].stamp(coats[o.coat], o.x, o.y, o.z, o.h, o.size); }
     // hay, sunflowers, oaks, poplars, flowers
     for (let i = 0; i < 70; i++) plant(trees.bale, i < 40 ? spot(rnd(2180, 2684), pick([-1, 1]), rnd(6, 40)) : map(rnd(0, 480), rnd(-140, 420)), 1.8, rnd(0.9, 1.15), { wood: false, sink: 0.05 });
     for (const [s, e] of [[2250, -1], [2600, 1], [2914, 1]]) for (let i = 0; i < 70; i++) { const p = spot(s + rnd(-16, 16), e, rnd(3.4, 14)); plant(trees.sunflower, p, 0.5, rnd(0.9, 1.35), { clear: 2.6, list: small, turn: p.h + Math.PI + rnd(-0.5, 0.5), sink: 0, tinted: false }); }
     for (let s = 2690; s < 3164; s += 13) for (const e of [-1, 1]) if (!inside([BRIDGE[0] - 12, BRIDGE[1] + 10], s)) plant(s < 2854 ? trees.poplar : trees.cypress, spot(s, e, 5.4), 1.3, rnd(0.95, 1.2), { clear: 2.6 });
     for (let i = 0; i < 150; i++) plant(trees.oak, i < 50 ? spot(rnd(2170, 3124), pick([-1, 1]), rnd(9, 45)) : map(rnd(-60, 570), rnd(-450, 545)), 4, rnd(0.8, 1.4), { clear: 4, wood: false });
-    for (let i = 0; i < 46; i++) plant(pick([plants.round, plants.lolly, trees.oak]), map(rnd(-24, 94), rnd(-316, -226)), 2.6, rnd(0.7, 0.95), { clear: 7 });
-    for (let i = 0; i < 70; i++) plant(pick([trees.oak, plants.round, trees.cypress]), map(rnd(-170, 420), rnd(-420, -190)), 2.6, rnd(0.7, 1.05), { clear: 9 });
+    for (let i = 0; i < 60; i++) { const p = Track.point(rnd(plaza[0] + 9, plaza[1] - 9), rnd(-16, 16)), b = town.edge(plaza, Track.project(p.x, p.z, Track.at(284).i).s); if (!free(p.x, p.z, 2.4) || Track.project(p.x, p.z, Track.at(284).i).d > b.half - 3 || Track.project(p.x, p.z, Track.at(284).i).d < 3 - b.half) continue; claim(p.x, p.z, 2.4); near[sectorOf(284)].stamp(pick([plants.round, plants.lolly, trees.oak]), p.x, PY, p.z, rnd(0, TAU), rnd(0.6, 0.85)); }
+    for (let i = 0; i < 70; i++) plant(pick([trees.oak, plants.round, trees.cypress]), map(rnd(-170, 540), rnd(-450, -190)), 2.6, rnd(0.7, 1.05), { clear: 9 });
     for (let i = 0; i < 260; i++) plant(pick([plants.bush, plants.bush, plants.berries]), spot(rnd(2160, 3164), pick([-1, 1]), rnd(3.4, 26)), 1.1, rnd(0.6, 1.1), { list: small, wood: false });
     for (let i = 0; i < 150; i++) { const s = pick([rnd(2180, 3164), rnd(2180, 3164), rnd(590, 640)]), e = pick([-1, 1]), out = rnd(2.4, 16), f = pick([plants.flowers[2], plants.flowers[4], plants.flowers[4], plants.flowers[1], plants.flowers[3]]); for (let k = 0; k < 6; k++) plant(f, spot(s + rnd(-5, 5), e, out + rnd(-1, 2.4)), 0.4, rnd(1, 1.6), { clear: 1.6, list: small, tinted: false, sink: 0.05 }); }
     for (let i = 0; i < 40; i++) { const a = rnd(0, TAU), p = { x: POND.x + Math.cos(a) * (POND.r + rnd(3, 7)), z: POND.z + Math.sin(a) * (POND.r + rnd(3, 7)) }; put(small, new Batch().cyl('#6f9a44', [0, 0.9, 0], 0.09, 2.2, { sides: 4, open: true }).cyl('#7a4a2c', [0, 2, 0], 0.17, 0.8, { sides: 6 }), p.x, p.z, 0, rnd(0.8, 1.3)); }
 
     /* Chevrons round the sharper bends */
-    for (let s = 90; s < L; s += 11) {
-      const { k, half } = Track.at(s); if (Math.abs(k) < 1 / 72 || inside([alley.from, alley.to + 6], s)) continue;
+    for (let s = zones.town; s < L; s += 11) {
+      const { k, half } = Track.at(s); if (Math.abs(k) < 1 / 72 || s < zones.town) continue;
       const e = -Math.sign(k), p = Track.point(s, e * (half + 2.1)), turn = Math.sign(k) * 0.35, b = new Batch(); if (gapAt(s, 5) || !free(p.x, p.z, 0.8) && s > 1674 && s < 1750) continue; claim(p.x, p.z, 1.4);
       for (const x of [-0.9, 0.9]) b.cyl(WOOD, [x, 0.8, 0.2], 0.13, 3.6, { sides: 6 }); b.box(WOOD, [0, 2.6, 0.12], [2.6, 2.6, 0.18]); sector(s).stamp(b, p.x, p.y, p.z, p.h + turn); panels.add(p.x, p.y + 2.6, p.z, p.h + turn, 2.4, 2.4, k > 0 ? 'bendLeft' : 'bendRight');
     }
@@ -754,10 +806,10 @@
 
     const glass = new T.MeshLambertMaterial({ vertexColors: true, color: '#ffffff', emissive: '#6a5a34', emissiveIntensity: 0.5 }), matt = new T.MeshLambertMaterial({ vertexColors: true }), minor = [];
     for (const [list, skin, casts, reach] of [[near, Kit.toon, true, 430], [far, Kit.toon, false, 640], [bright, glass, false, 360], [plain, matt, false, 700], [small, Kit.toon, true, 130]]) for (const b of list) if (b.size) {
-      const m = b.mesh(skin, casts); m.receiveShadow = skin === matt; group.add(m); m.geometry.computeBoundingSphere(); minor.push([m, reach, list === far ? 330 : reach * 0.75]);
+for (const m of list === near ? pieces(b.mesh(skin, casts), 70) : [b.mesh(skin, casts)]) { m.receiveShadow = skin === matt; group.add(m); if (!m.geometry.boundingSphere) m.geometry.computeBoundingSphere(); minor.push([m, reach, list === far ? 330 : reach * 0.75]); }
     }
     group.add(panels.mesh(print));
-    return { minor, herd, mill, flash };
+    return { minor, mill, flash };
   }
 
   /* ---------- things that move ---------- */
@@ -777,13 +829,8 @@
     })));
   }
 
-  function addMovers(group, { herd, mill, flash }) {
-    const m = new T.Matrix4(), q = new T.Quaternion(), e = new T.Euler(0, 0, 0, 'YXZ'), v = new T.Vector3(), one = new T.Vector3(1, 1, 1);
-    // the herd in the fields: one drawing for each coat
-    COATS.forEach((coat, c) => {
-      const list = herd.filter(o => o.coat === c), g = grazer(coat).geometry(), o = new T.InstancedMesh(g, Kit.toon, list.length); o.castShadow = true;
-      list.forEach((a, i) => o.setMatrixAt(i, m.compose(v.set(a.x, a.y, a.z), q.setFromEuler(e.set(0, a.h, 0)), one.clone().multiplyScalar(a.size)))); o.frustumCulled = false; group.add(o);
-    });
+  function addMovers(group, { mill, flash }) {
+    const m = new T.Matrix4();
     const wheel = new Batch(); for (let i = 0; i < 14; i++) { const a = i * TAU / 14; wheel.box(i % 7 ? '#f2efe8' : RED, [Math.cos(a) * 2.1, Math.sin(a) * 2.1, 0], [2.6, 0.62, 0.1], [0.4, 0, a]); } wheel.cyl('#8a8a90', [0, 0, 0], 0.4, 0.5, { sides: 8, r: [Math.PI / 2, 0, 0] });
     const vane = wheel.mesh(Kit.toon); vane.position.set(mill.x, mill.y + 16.6, mill.z + 0.95); group.add(vane);
     // warning lamps on the roadblock
@@ -806,7 +853,7 @@
   function addGates(group) {
     const gates = slips.map(q => {
       const reach = q.town ? 7 : 10, arms = [-1, 1].map(way => {
-        const p = Track.point(q.gate.s + way * reach, q.e * (Track.at(q.gate.s).half + 0.25)), b = new Batch(), n = 8, part = (reach - 0.1) / n; for (let i = 0; i < n; i++) b.box(i % 2 ? '#fffaf0' : '#e23a2e', [0, 0, (i + 0.5) * part], [0.22, 0.42, part]); b.box('#e23a2e', [0, 0.42, 1.2], [0.5, 0.36, 0.5]).box('#5a5a60', [0, 0, -0.6], [0.6, 0.8, 1]);
+        const p = Track.point(q.gate.s + way * reach, q.town ? q.gate.d + q.e * 0.2 : q.e * (Track.at(q.gate.s).half + 0.25)), b = new Batch(), n = 8, part = (reach - 0.1) / n; for (let i = 0; i < n; i++) b.box(i % 2 ? '#fffaf0' : '#e23a2e', [0, 0, (i + 0.5) * part], [0.22, 0.42, part]); b.box('#e23a2e', [0, 0.42, 1.2], [0.5, 0.36, 0.5]).box('#5a5a60', [0, 0, -0.6], [0.6, 0.8, 1]);
         const post = new Batch().box('#fffaf0', [0, 0.5, 0], [0.8, 1.7, 0.8]).box('#e23a2e', [0, 1.45, 0], [0.9, 0.25, 0.9]).mesh(Kit.toon); post.position.set(p.x, p.y, p.z); post.rotation.y = p.h;
         const arm = b.mesh(Kit.toon, true); arm.position.set(p.x, p.y + 1.15, p.z); arm.rotation.order = 'YXZ'; arm.rotation.y = p.h + (way > 0 ? Math.PI : 0); group.add(post, arm); return arm;
       });
@@ -815,31 +862,37 @@
     return (race, lag) => { for (const { q, arms } of gates) { const open = race?.traffic?.length ? Highway.gate(q, race, Math.max(0, race.time + lag / 60)) : 0; for (const a of arms) a.rotation.x = -open * 1.35; } };
   }
 
-  /* Cattle on their way across. Legs swing in pairs; a startled one leaps with all four out */
+  /* Cattle on their way across. Legs swing in pairs; a startled one leaps with all four out. Bodies and legs are drawn a whole coat at a time, with
+     an outline round those close by */
   function addCattle(group) {
-    const leg = COATS.map(([base]) => { const P = new Kit.Parts().cyl(base, [0, -0.5, 0], 0.17, 0.15, 1.1, [0, 0, 0], 8).cyl('#4a3a34', [0, -0.95, 0], 0.19, 0.2, 0.26, [0, 0, 0], 8); return P.build(); }), body = COATS.map(c => cow(c).build()), shown = [], where = {};
+    const MANY = 16, NEAR = 45, FAR = 330, HIPS = [[-0.48, 0.9], [0.48, 0.9], [-0.48, -0.95], [0.48, -0.95]], m = new T.Matrix4(), l = new T.Matrix4(), e = new T.Euler(0, 0, 0, 'YXZ'), at = new T.Vector3(), q = new T.Quaternion(), size = new T.Vector3(1.12, 1.12, 1.12), where = {};
+    const herd = (model, many) => { const [skin, ink] = model.children, [far, close, line] = [skin, skin, ink].map((o, i) => { const r = new T.InstancedMesh(o.geometry, o.material, many); r.castShadow = i === 1; r.frustumCulled = false; r.count = 0; group.add(r); return r; }); return { far, close, line }; };
+    const kinds = COATS.map(([base], i) => ({ body: herd(cow(COATS[i]).build(), MANY), legs: herd(new Kit.Parts().cyl(base, [0, -0.5, 0], 0.17, 0.15, 1.1, [0, 0, 0], 8).cyl('#4a3a34', [0, -0.95, 0], 0.19, 0.2, 0.26, [0, 0, 0], 8).build(), MANY * 4) })), all = kinds.flatMap(k => [k.body, k.legs]).flatMap(h => [h.far, h.close, h.line]);
+    const add = (h, close) => { if (close) { h.close.setMatrixAt(h.close.count++, m); h.line.setMatrixAt(h.line.count++, m); } else h.far.setMatrixAt(h.far.count++, m); };
     return (race, lag, focus) => {
-      const list = (race?.traffic || []).filter(c => c.cow);
-      list.forEach((c, i) => {
-        const o = shown[i] ||= (() => { const g = new T.Group(); g.rotation.order = 'YXZ'; g.add(body[i % 3].clone()); g.userData.legs = [[-0.48, 0.9], [0.48, 0.9], [-0.48, -0.95], [0.48, -0.95]].map(([x, z]) => { const l = leg[i % 3].clone(); l.position.set(x, 1.05, z); g.add(l); return l; }); group.add(g); return g; })();
-        const p = Traffic.put(c, Math.max(0, race.time + lag / 60), where), away = focus ? Math.hypot(p.x - focus.x, p.z - focus.z) : 0, u = c.hop > 0 ? 1 - c.hop / Highway.HOP : 0, high = 4 * u * (1 - u);
-        o.visible = away < 330; if (!o.visible) return; if (o.userData.near !== away < 45) { o.userData.near = away < 45; o.traverse(m => { if (m.userData.outline) m.visible = o.userData.near; else if (m.isMesh) m.castShadow = away < 45; }); }
-        const walk = p.speed ? Math.sin(race.time * 7 + i) : 0; o.position.set(p.x, p.y + 6.2 * high + Math.abs(walk) * 0.06, p.z); o.rotation.set(-0.5 * Math.sin(u * TAU), p.h, 0.12 * Math.sin(u * 18) * high); o.scale.setScalar(1.12);
-        o.userData.legs.forEach((l, k) => { l.rotation.x = high > 0 ? (k < 2 ? -1 : 1) * high : walk * 0.5 * (k === 0 || k === 3 ? 1 : -1); });
-      });
-      for (let i = list.length; i < shown.length; i++) shown[i].visible = false;
+      for (const o of all) o.count = 0;
+      let i = 0;
+      for (const c of race?.traffic || []) {
+        if (!c.cow) continue;
+        const kind = kinds[i % 3], n = i++, p = Traffic.put(c, Math.max(0, race.time + lag / 60), where), away = focus ? Math.hypot(p.x - focus.x, p.z - focus.z) : 0; if (away > FAR || kind.body.close.count + kind.body.far.count >= MANY) continue;
+        const u = c.hop > 0 ? 1 - c.hop / Highway.HOP : 0, high = 4 * u * (1 - u), walk = p.speed ? Math.sin(race.time * 7 + n) : 0;
+        const whole = new T.Matrix4().compose(at.set(p.x, p.y + 6.2 * high + Math.abs(walk) * 0.06, p.z), q.setFromEuler(e.set(-0.5 * Math.sin(u * TAU), p.h, 0.12 * Math.sin(u * 18) * high)), size);
+        m.copy(whole); add(kind.body, away < NEAR);
+        HIPS.forEach(([x, z], k) => { m.multiplyMatrices(whole, l.makeRotationX(high > 0 ? (k < 2 ? -1 : 1) * high : walk * 0.5 * (k === 0 || k === 3 ? 1 : -1)).setPosition(x, 1.05, z)); add(kind.legs, away < NEAR); });
+      }
+      for (const o of all) { o.visible = o.count > 0; if (o.visible) o.instanceMatrix.needsUpdate = true; }
     };
   }
 
   /* Dust behind everybody on the dirt road */
   function addDust(group) {
-    const MAX = 140, m = new T.Matrix4(), o = new T.InstancedMesh(new T.SphereGeometry(1, 8, 6), new T.MeshLambertMaterial({ color: '#d2ab7c', transparent: true, opacity: 0.42, depthWrite: false }), MAX), puffs = Array.from({ length: MAX }, () => ({ life: 0 })), none = new T.Matrix4().makeScale(0, 0, 0);
+    const MAX = 140, m = new T.Matrix4(), o = new T.InstancedMesh(new T.SphereGeometry(1, 8, 6), new T.MeshLambertMaterial({ color: '#d2ab7c', transparent: true, opacity: 0.42, depthWrite: false }), MAX), puffs = Array.from({ length: MAX }, () => ({ life: 0 }));
     o.frustumCulled = false; group.add(o); let next = 0, before = 0, due = 0;
     return (time, race, focus) => {
       const dt = Math.min(0.1, Math.max(0, time - before)); before = time; due += dt; const go = due > 0.05; if (go) due = 0;
       if (go && race?.running && focus) for (const r of race.racers) if (r.v > 14 && inside(DIRT, r.s) && !r.soil && Math.abs(r.x - focus.x) + Math.abs(r.z - focus.z) < 110) { const e = Math.random() < 0.5 ? 0.8 : -0.8, s = Math.sin(r.h), c = Math.cos(r.h); Object.assign(puffs[next], { x: r.x - s * 1.5 + c * e, y: r.y + 0.25, z: r.z - c * 1.5 - s * e, vx: s * r.v * 0.25 + (Math.random() - 0.5) * 2, vz: c * r.v * 0.25 + (Math.random() - 0.5) * 2, life: 1, size: (r.drift ? 1.25 : 0.8) * (0.8 + Math.random() * 0.4) }); next = (next + 1) % MAX; }
-      puffs.forEach((p, i) => { if (p.life <= 0) { o.setMatrixAt(i, none); return; } p.life -= dt * 1.3; p.x += p.vx * dt; p.z += p.vz * dt; p.y += dt * 1.1; const u = Math.max(0, p.life), k = p.size * (1.5 - u) * Math.min(1, u * 3); o.setMatrixAt(i, m.makeScale(k, k * 0.8, k).setPosition(p.x, p.y, p.z)); });
-      o.instanceMatrix.needsUpdate = true;
+      let n = 0; for (const p of puffs) { if (p.life <= 0) continue; p.life -= dt * 1.3; p.x += p.vx * dt; p.z += p.vz * dt; p.y += dt * 1.1; const u = Math.max(0, p.life), k = p.size * (1.5 - u) * Math.min(1, u * 3); o.setMatrixAt(n++, m.makeScale(k, k * 0.8, k).setPosition(p.x, p.y, p.z)); }
+      o.count = n; o.visible = n > 0; if (n) o.instanceMatrix.needsUpdate = true;
     };
   }
 

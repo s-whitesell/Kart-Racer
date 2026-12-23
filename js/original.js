@@ -13,9 +13,9 @@
     if (race.time > ai.next) { ai.next = race.time + 1.5 + race.rand() * 3; ai.lane = (race.rand() * 2 - 1) * 8.5; }
     const lead = 13 + r.v * 0.42, ahead = at(r.s + lead), wide = (ahead.half - 1.3) / 13.7;     // 1 on a road of the usual width
     let lane = clamp(ai.lane * 0.65 + ahead.k * 320, -10, 10) * wide;
-    const way = Ways.line(race, r, r.s + lead);                    // a path through the field, or the alley
+    const way = Ways.line(race, r, r.s + lead);                    // a path through the field, or the way through town
     if (way != null) lane = way + ai.lane * 0.2;
-    for (const p of pads) { const gap = mod(p.s - r.s, L); if (gap < 70 && Math.abs(p.d - r.d) < 5 + r.id % 3) lane = p.d; }
+    for (const p of pads) { const gap = mod(p.s - r.s, L); if (gap < 70 && Math.abs(p.d - r.d) < 5 + r.id % 3 && Ways.passes(race, r, p)) lane = p.d; }
     for (const o of race.racers) if (o !== r) {
       const gap = o.progress - r.progress;
       if (gap > 0 && gap < 11 && Math.abs(o.d - r.d) < 2.8 && o.v < r.v + 2) lane = o.d + (r.d >= o.d ? 4 : -4);
@@ -26,7 +26,7 @@
     input.drift = r.drift ? Math.abs(bend) > 0.011 && Math.abs(r.d) < 12 : Math.abs(bend) > 0.018 && Math.sign(bend) === Math.sign(err) && r.v > 25;
     input.gas = race.time > ai.start;
     input.brake = r.v > 1.35 / Math.max(0.004, Math.abs(bend)) * 1.15;
-    if (way != null && Ways.inAlley(r)) Ways.follow(race, r); else if (ai.wary) Highway.careful(r);
+    if (way != null && Ways.tight(r)) Ways.follow(race, r); else if (ai.wary) Highway.careful(r);
 
     const p = race.player, gap = p ? clamp((p.progress - r.progress) / 130, -1, 1) : 0;
     ai.pace = ai.skill * (1 + gap * (gap > 0 ? 0.08 : 0.2));

@@ -3,32 +3,48 @@
    It keeps clear of rails, karts, bananas and rockets. The other half are driven by the trained network (driver.js). */
 {
   const { wrapAngle } = Track;
-  let pts, N, L, UX, UZ, LIMS, LINE, padAt, BACK, WAYS;
-  let line, veer, firm, none, star = false;                                     // the line being followed, its turn away from the road, how firmly it is kept to
+  let pts, N, L, UX, UZ, LIMS, LINE, padAt, OPEN;
+  let line, veer, firm, star = false;                                     // the line being followed, its turn away from the road, how firmly it is kept to
 
   // H steps ahead of T ticks each, keeping the W best; the rest weigh speed, boost, drift charge, heading, rails and traffic
-  const P = { H: 12, W: 14, T: 10, wv: 0.45, wb: 16, wc: 10, wh: 10.4, margin: 0.3, edge: 5, rail: 30, kart: 40, kr: 4.5, snake: 0, switch: 1.41, wl: 0.086, w9: 0, block: 45, wide: 0.9, way: 0.5 };
+  const P = { H: 12, W: 14, T: 10, wv: 0.45, wb: 16, wc: 10, wh: 10.4, margin: 0.3, edge: 5, rail: 30, kart: 40, kr: 4.5, snake: 0, switch: 1.41, wl: 0.086, w9: 0, block: 45, wide: 0.9, way: 0.5, keep: 0.2 };
   const EDGE = 1.3, DT = 1 / 60, F = 16, MAXW = 64, MAXH = 40;
   const X = 0, Z = 1, HD = 2, VH = 3, V = 4, ST = 5, BO = 6, DR = 7, CH = 8, IX = 9, S = 10, D = 11, PR = 12, PEN = 13, J = 14, WARM = 15;
   const STEER = [-1, -0.5, 0, 0.5, 1], MODES = 3, A = STEER.length * MODES;   // modes: no drift, drift + release at the small boost, at the big one
   let cur = new Float64Array(MAXW * F), nxt = new Float64Array(MAXW * A * F);
   let cp = new Uint8Array(MAXW * MAXH), np = new Uint8Array(MAXW * A * MAXH);
-  /* Where there is a choice of ways: the walls of the alley beside every sample, and each way as a line to keep to. What is under the wheels
-     in the field is looked up in squares of a metre by two */
-  function open(N, pts, LINE) {
-    const { alley, field } = Track, none = new Float64Array(N); if (!alley && !field) return { BACK: null, WAYS: null, none };
-    const BACK = { lo: new Float64Array(N), hi: new Float64Array(N), apart: new Uint8Array(N), soil: field && pts.map(p => (field.along(p.s) < 1 ? Uint8Array.from({ length: 128 }, (_, k) => Track.ground(p.s, k - 63.5)) : null)) };
-    if (alley) pts.forEach((p, i) => { const d = alley.d[i]; if (d === d) { BACK.lo[i] = d - alley.wide + EDGE; BACK.hi[i] = d + alley.wide - EDGE; BACK.apart[i] = alley.apart(i) ? 1 : 0; } });
-    const make = (path, alleyway) => {
-      const line = Float64Array.from(LINE), veer = new Float64Array(N), firm = new Float64Array(N).fill(P.wl);
-      pts.forEach((p, i) => {
-        if (field && field.along(p.s + 25) < 1.1) { line[i] = field.trail(path, p.s); firm[i] = P.way; }
-        if (alleyway && alley && p.s > alley.from - 70 && p.s < alley.to) { line[i] = Ways.middle(p.s); firm[i] = P.way; }
-      });
-      for (let i = 0; i < N; i++) if (firm[i] === P.way) { const j = (i + 1) % N; veer[i] = firm[j] === P.way ? Math.atan((line[j] - line[i]) / pts[i].len) : 0; }
-      return { line, veer, firm };
-    };
-    return { BACK, WAYS: [0, 1, 2].map(k => [make(k, false), make(k, true)]), none };
+  /* Open ground. What is under the wheels in the field, in squares of a metre by two: as Track.ground, or 3 for a pit that can be flown over
+     from its ramp. And the streets of a town: for every sample the gaps between its blocks, as [lo, hi, how each moves per metre, turn of each] */
+  function open(N, pts) {
+    const { alley, town, field } = Track; if (!alley && !town && !field) return null;
+    const under = (s, d) => (field.ramps.some(m => s > m.s + m.long - 1 && s < m.s + m.long + m.pit[0] + 2 && Math.abs(d - m.d) < m.wide + 1) ? 3 : Track.ground(s, d));
+    const soil = field && pts.map(p => (field.along(p.s) < 1 ? Uint8Array.from({ length: 128 }, (_, k) => under(p.s, k - 63.5)) : null));
+    const gaps = town && pts.map((p, i) => {
+      if (p.s > town.to) return null;
+      const list = [], next = pts[i + 1], slope = (a, b) => (Math.abs(b - a) < 2 * p.len ? (b - a) / p.len : 0); let d = -p.half + 0.5;
+      while (d < p.half) {
+        const w = { ...Track.sides({ i, s: p.s, d, half: p.half }) }, m = (w.lo + w.hi) / 2, n = Track.sides({ i: i + 1, s: next.s, d: m, half: next.half });
+        list.push(w.lo + EDGE, w.hi - EDGE, slope(w.lo, n.lo), slope(w.hi, n.hi), w.lt, w.ht); d = w.hi; do d += 0.5; while (d < p.half && Track.sides({ i, s: p.s, d, half: p.half }).hi <= w.hi);
+      }
+      return Float64Array.from(list);
+    });
+    return { soil, gaps, ...(alley ? beside(N, pts, alley, field) : {}) };
+  }
+  /* Alleys: their walls beside every sample, and own(path, alleyway): the line by that path through the field, with or without the alleys */
+  function beside(N, pts, alley, field) {
+    const back = { lo: new Float64Array(N), hi: new Float64Array(N), apart: new Uint8Array(N) };
+    pts.forEach((p, i) => { const d = alley.d[i]; if (d === d) { back.lo[i] = d - alley.wide + EDGE; back.hi[i] = d + alley.wide - EDGE; back.apart[i] = alley.apart(i) ? 1 : 0; } });
+    const own = (path, alleyway) => Float64Array.from(pts, p => {
+      const q = alleyway && alley.span(p.s);
+      return q && p.s > q.from - 70 && p.s < q.to ? Ways.middle(p.s) : field && field.along(p.s + 25) < 1.1 ? field.trail(path, p.s) : NaN;
+    });
+    return { back, own, ready: {} };
+  }
+  /* This racer's way (ways.js) as a line to keep to, with its turn away from the road and how firmly to keep to it */
+  function prepare(own) {                                          // NaN where any line will do
+    const line = Float64Array.from(LINE), veer = new Float64Array(N), firm = new Float64Array(N).fill(P.wl);
+    for (let i = 0; i < N; i++) { const a = own[i], b = own[(i + 1) % N]; if (a === a) { line[i] = a; firm[i] = P.way; if (b === b) veer[i] = Math.atan((b - a) / pts[i].len); } }
+    return { line, veer, firm };
   }
   /* What the planner knows of a course: directions of the road, its rails and its shortest line */
   const known = {};
@@ -36,7 +52,7 @@
     const UX = new Float64Array(N), UZ = new Float64Array(N), LIMS = new Float64Array(N);
     for (let i = 0; i < N; i++) { const a = pts[i], b = pts[(i + 1) % N]; UX[i] = (b.x - a.x) / a.len; UZ[i] = (b.z - a.z) / a.len; LIMS[i] = a.half - EDGE; }
     const padAt = new Array(N).fill(null);
-    for (const p of pads) for (let i = 0; i < N; i++) if (Math.abs(pts[i].s - p.s) < 7) padAt[i] = p;
+    for (const p of pads) for (let i = 0; i < N; i++) if (Math.abs(pts[i].s - p.s) < 7) padAt[i] = { s: p.s, d: p.d, also: padAt[i] };
     // shortest line round the lap (string pulled tight between the rails), used to judge where a plan ends up
     const LINE = new Float64Array(N);
     for (const st of [16, 8, 4, 2, 1]) {
@@ -49,10 +65,10 @@
       }
       if (st > 1) for (let q = 0; q < m; q++) { const i = id[q], b = id[(q + 1) % m], w = (b - i + N) % N; for (let k = 1; k < w; k++) LINE[(i + k) % N] = LINE[i] + (LINE[b] - LINE[i]) * k / w; }
     }
-    return { UX, UZ, LIMS, LINE, padAt, ...open(N, pts, LINE) };
+    return { UX, UZ, LIMS, LINE, padAt, OPEN: open(N, pts) };
   }
-  Track.follow(t => { ({ pts, N, L } = t); ({ UX, UZ, LIMS, LINE, padAt, BACK, WAYS, none } = known[t.id] ||= study(t)); });
-  const near = [], blocks = [], { DRIFT_FULL, DRIFT_LOOSE, DRIFT_ONE, DRIFT_TWO, GRASS, MUD, MUD_DRAG } = Race.K;
+  Track.follow(t => { ({ pts, N, L } = t); ({ UX, UZ, LIMS, LINE, padAt, OPEN } = known[t.id] ||= study(t)); });
+  const NONE = new Float64Array(8192), near = [], blocks = [], { DRIFT_FULL, DRIFT_LOOSE, DRIFT_ONE, DRIFT_TWO, GRASS, MUD, MUD_DRAG } = Race.K;
   const c1 = (v, a, b) => (v < a ? a : v > b ? b : v);
   const wrap = a => (a > Math.PI ? a - 2 * Math.PI : a < -Math.PI ? a + 2 * Math.PI : a);
   const wantDrift = (mode, drift, charge) => mode > 0 && !(drift && charge > (mode === 1 ? DRIFT_ONE : DRIFT_TWO));
@@ -65,7 +81,7 @@
       const drift = wantDrift(mode, dr, ch);
       steer += c1(want - steer, -7 * dt, 7 * dt);
       let top = base, drag = 16; if (bo > 0) { bo -= dt; top *= 1.32; }
-      const soil = BACK && BACK.soil && BACK.soil[i] ? BACK.soil[i][c1(d + 64, 0, 127) | 0] : 0; if (soil === 2 && !star) { top *= MUD; drag = MUD_DRAG; } else if (soil && bo <= 0 && !star) top *= GRASS;
+      let soil = OPEN && OPEN.soil && OPEN.soil[i] ? OPEN.soil[i][c1(d + 64, 0, 127) | 0] : 0; if (soil === 3) soil = v > 47 ? 0 : 2; if (soil === 2 && !star) { top *= MUD; drag = MUD_DRAG; } else if (soil && bo <= 0 && !star) top *= GRASS;
       if (v > top) v = Math.max(top, v - drag * dt);
       else v = Math.min(top, v + (v < 0 ? 50 : bo > 0 ? 60 : pull * (1.12 - v / top)) * dt);
       if (!dr && drift && Math.abs(steer) > 0.25 && v > 20) { dr = Math.sign(steer); ch = 0; }
@@ -84,23 +100,31 @@
       while (f < 0 && g++ < 8) { const j = i ? i - 1 : N - 1, pj = pts[j], fj = (x - pj.x) * UX[j] + (z - pj.z) * UZ[j]; if (fj >= pj.len) { f = 0; break; } i = j; p = pj; f = fj; }
       const s2 = p.s + f; let ds = s2 - s; if (ds > L / 2) ds -= L; else if (ds < -L / 2) ds += L;
       pr += ds; s = s2; d = (x - p.x) * UZ[i] - (z - p.z) * UX[i];
-      let ad = Math.abs(d), LIM = LIMS[i], mid = 0;
-      if (BACK && BACK.hi[i]) {                                    // room as far as the alley's walls
-        if (BACK.apart[i]) { if (d > (LIM + BACK.lo[i]) / 2) { mid = (BACK.lo[i] + BACK.hi[i]) / 2; LIM = (BACK.hi[i] - BACK.lo[i]) / 2; } }
-        else if (BACK.hi[i] > LIM) { mid = (BACK.hi[i] - LIM) / 2; LIM = (BACK.hi[i] + LIM) / 2; }
-        ad = Math.abs(d - mid);
+      let ad = Math.abs(d), LIM = LIMS[i], mid = 0, lean = 0;
+      const gap = OPEN && OPEN.gaps && OPEN.gaps[i], back = OPEN && OPEN.back;
+      if (back && back.hi[i]) {                                    // room as far as the alley's walls
+        if (back.apart[i]) { if (d > (LIM + back.lo[i]) / 2) { mid = (back.lo[i] + back.hi[i]) / 2; LIM = (back.hi[i] - back.lo[i]) / 2; } }
+        else if (back.hi[i] > LIM) { mid = (back.hi[i] - LIM) / 2; LIM = (back.hi[i] + LIM) / 2; }
+        ad = Math.abs(d - mid); lean = veer[i];
+      }
+      if (gap) {                                                   // between the blocks of the town
+        pen += P.keep * Math.abs(d - line[i]) * dt;                // there's no putting off getting to the right street
+        let k = 0, f1 = f, lo = gap[0] + gap[2] * f1, hi = gap[1] + gap[3] * f1;
+        while (k + 6 < gap.length && d > (hi + gap[k + 6] + gap[k + 8] * f1) / 2) { k += 6; lo = gap[k] + gap[k + 2] * f1; hi = gap[k + 1] + gap[k + 3] * f1; }
+        mid = (lo + hi) / 2; LIM = (hi - lo) / 2; ad = Math.abs(d - mid); lean = d > mid ? gap[k + 5] : gap[k + 4];
       }
       if (ad > LIM - P.margin) {
         pen += P.edge * (ad - LIM + P.margin) * dt * 10;
         if (ad > LIM) {
           const side = Math.sign(d - mid), over = ad - LIM; x -= UZ[i] * side * over; z += UX[i] * side * over; d = mid + side * LIM;
-          const ph = p.h + veer[i], into = Math.sin(vh - ph) * side;
+          const ph = p.h + lean, into = Math.sin(vh - ph) * side;
           if (into > 0) { v *= 1 - Math.min(0.5, into * into * 0.75); vh = ph; h = wrap(h + wrap(ph - h) * 0.12); if (dr && into > 0.3) { dr = 0; ch = 0; } }
           if (v > 24) v -= 20 * dt;
           pen += P.rail * dt * 10 * (0.2 + Math.max(0, into));
+          if (gap && over > 1.2) { pen += P.rail; v *= 0.4; }     // not along the wall of a block but into the front of it
         }
       }
-      const q1 = padAt[i]; if (q1 && Math.abs(d - q1.d) < 3.2 && Math.abs(s - q1.s) < 3.5) bo = Math.max(bo, 1);
+      for (let q1 = padAt[i]; q1; q1 = q1.also) if (Math.abs(d - q1.d) < 3.2 && Math.abs(s - q1.s) < 3.5) bo = Math.max(bo, 1);
       if (near.length) { const t = t0 + n * dt; for (let k = 0; k < near.length; k++) { const e = near[k], gs = e.g + e.vs * t - (pr - q0), gd = e.d + e.vd * Math.min(t, 0.5) - d; const r2 = gs * gs + gd * gd; if (r2 < P.kr * P.kr) pen += P.kart * dt * 10 * (1 - Math.sqrt(r2) / P.kr) * (gs > -1 ? 1 : 0.5) / (1 + t); } }
       for (let k = 0; k < blocks.length; k++) {                    // cars and lorries: keep right out of a box round each
         const e = blocks[k], t = t0 + n * dt, gs = Math.abs(e.g + e.vs * t - (pr - q0)) - e.hl, gd = Math.abs(e.d + e.vd * t - d) - e.hw;
@@ -136,8 +160,11 @@
       near.push({ g, d: it.d, vs: v * Math.cos(e), vd: v * Math.sin(e) });
     }
     q0 = r.progress; star = r.star > 0;
-    line = LINE; veer = none; firm = null;
-    if (WAYS && Ways.line(race, r, r.s) !== undefined) ({ line, veer, firm } = WAYS[r.ai.way][r.ai.alley ? 1 : 0]);
+    line = LINE; veer = NONE; firm = null;
+    if (OPEN && Ways.line(race, r, r.s) !== undefined) {
+      if (!OPEN.own) ({ line, veer, firm } = r.ai.planned ||= prepare(r.ai.line));
+      else if (r.ai.alley || Track.field) { const path = Track.field ? r.ai.way : 0; ({ line, veer, firm } = OPEN.ready[path * 2 + (r.ai.alley ? 1 : 0)] ||= prepare(OPEN.own(path, r.ai.alley))); }
+    }
     cur.set([r.x, r.z, r.h, r.vh, r.v, r.steer, r.boost, r.drift, r.charge, r.idx, r.s, r.d, r.progress, 0, 0, 1]);
     let cn = 1, t = 0;
     for (let k = 0; k < H; k++) {

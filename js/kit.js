@@ -10,8 +10,11 @@
     side: T.BackSide,
     uniforms: { width: { value: 0.028 } },
     vertexShader: `attribute vec3 smoothNormal; uniform float width;
-      void main(){ vec4 p = modelViewMatrix * vec4(position, 1.);
-        vec3 n = normalize(normalMatrix * smoothNormal);
+      void main(){ vec4 p = vec4(position, 1.); vec3 n = smoothNormal;
+        #ifdef USE_INSTANCING
+        p = instanceMatrix * p; n = mat3(instanceMatrix) * n;
+        #endif
+        p = modelViewMatrix * p; n = normalize(normalMatrix * n);
         p.xyz += n * width * clamp(-p.z / 9., .7, 2.2); gl_Position = projectionMatrix * p; }`,
     fragmentShader: `void main(){ gl_FragColor = vec4(.07, .06, .16, 1.); }`,
   });

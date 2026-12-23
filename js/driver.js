@@ -92,7 +92,7 @@
     if (ai.mind === 'cruiser') { Cruiser.think(race, r); return; }
     if (ai.mind === 'planner') { Planner.think(race, r); return; }
     input.gas = true;
-    if (Track.alley && Ways.line(race, r, r.s) != null && Ways.inAlley(r)) { Ways.follow(race, r); return; }
+    if (Ways.line(race, r, r.s) != null && (Ways.tight(r) || Ways.nearRamp(r))) { Ways.follow(race, r); return; }   // tighter than anything it has met
     if (race.traffic.length && swerve(race, r)) return;
     if (ai.tick++ % EVERY) return;                                 // 20 decisions a second
     const y = infer(ai.mind || globalThis.Brain, observe(race, r));

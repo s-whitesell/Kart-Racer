@@ -12,8 +12,9 @@
   const smooth = t => t * t * (3 - 2 * t), slope = t => 6 * t * (1 - t);
 
   /* Two-way traffic and cattle are the business of highway.js */
-  const other = () => (plan && plan.ends) || Track.cows;
+  const other = () => (plan && plan.ends) || Track.cows || Track.hazards || Track.movers;      // movers: a course's own hazards, each with its own put()
   function create(rand) {
+    if (Track.movers) { const list = Track.movers(rand); move(list, 0); return list; }
     if (other()) { const list = Highway.create(rand); move(list, 0); return list; }
     if (!plan) return [];
     const { from, to, lanes, count } = plan, span = to - from;
@@ -26,6 +27,7 @@
   }
 
   function put(car, time, out = car) {
+    if (car.put) return car.put(car, time, out);
     if (car.way || car.cow) return Highway.put(car, time, out);
     const { from, to, merge } = plan, u = mod(car.start + car.speed * time, to - from), left = to - from - u, s = from + u, c = at(s);
     const wall = Math.sign(car.lane) * (c.half + 7), t = Math.min(1, Math.min(u, left) / merge), way = u < left ? 1 : -1;     // 0 inside the side tunnel, 1 in lane
@@ -51,7 +53,7 @@
   /* Vehicles with any part inside a circle */
   function within(race, o, radius) {
     return race.traffic.filter(car => {
-      if (car.toss > 0 || car.hop > 0) return false;
+      if (car.toss > 0 || car.hop > 0 || Math.abs((o.y ?? car.y) - car.y) > 5) return false;
       const dx = o.x - car.x, dz = o.z - car.z, cos = Math.cos(car.h), sin = Math.sin(car.h);
       return Math.hypot(Math.max(0, Math.abs(dx * sin + dz * cos) - car.long / 2), Math.max(0, Math.abs(dx * cos - dz * sin) - car.wide / 2)) < radius;
     });
@@ -62,7 +64,7 @@
   function touching(race, o, radius) {
     for (const car of race.traffic) {
       const dx = o.x - car.x, dz = o.z - car.z;
-      if (Math.abs(dx) > 10 || Math.abs(dz) > 10 || car.toss > 0 || car.hop > 0) continue;
+      if (Math.abs(dx) > 10 || Math.abs(dz) > 10 || Math.abs((o.y ?? car.y) - car.y) > 5 || car.toss > 0 || car.hop > 0) continue;
       const cos = Math.cos(car.h), sin = Math.sin(car.h), a = dx * sin + dz * cos, b = dx * cos - dz * sin;       // ahead of, and left of, its middle
       const hl = car.long / 2, hw = car.wide / 2, ca = Math.max(-hl, Math.min(hl, a)), cb = Math.max(-hw, Math.min(hw, b));
       let na = a - ca, nb = b - cb, dist = Math.hypot(na, nb), deep = radius - dist;

@@ -13,7 +13,7 @@
     RAIL_GRACE: 0.2, RAIL_TOP: 34, RAIL_STEEP: 0.5,
     SPIN: 1.2, SPIN_SPEED: 8, SAFE: 2,
     ROWS: [], LANES: [-10, -5, 0, 5, 10], BOX_R: 1.9, BOX_WAIT: 2.5, ROLL: 0.9,
-    GRASS: 0.9, MUD: 0.5, GRASS_DRAG: 16, MUD_DRAG: 55,             // top speed off the paths and in mud, and how fast it falls to that. Boosts and stars shrug off grass, only stars mud
+    GRASS: 0.9, MUD: 0.5, GRASS_DRAG: 16, MUD_DRAG: 55, FALLING: 45, AIR_STEER: 0.25,             // top speed off the paths and in mud, and how fast it falls to that. Boosts and stars shrug off grass, only stars mud
     WRECK: 4, FIRE: 0.3,                                           // a vehicle that was blown up is gone for this long; how long a red rocket's blast can still catch somebody
     TOSS: 2,                                                       // how long a vehicle hit by a star rider is off the road
     LOB: 0.7, LOB_AHEAD: 24, LOB_HIGH: 3, DROP: 0.3, DROP_BACK: 4, BANANA_R: 2.1, BANANA_BIKE: 1.7, FALL: 2, FALL_R: 1.5, FALL_BIKE: 1, BANANA_D: 13, BANANA_CAP: 24, LOW: 0.8, OWN_GRACE: 0.5, LOB_GRACE: 1.6,
@@ -58,7 +58,7 @@
       const pr = project(p.x, p.z);
       const r = {
         ...e, stats: { ...e.stats, speed: e.stats.speed * speed, accel: e.stats.accel * speed }, id: i, x: p.x, z: p.z, y: pr.y, h: p.h, vh: p.h, v: 0, idx: pr.i, s: pr.s, d: pr.d,
-        progress: pr.s - L,        // signed distance raced; negative until the start line is crossed
+        vy: 0, high: 0, leap: false, progress: pr.s - L,        // signed distance raced; negative until the start line is crossed
         laps: 0, finishTime: null, steer: 0, boost: 0, drift: 0, charge: 0, hop: 0, bump: 0, wrong: 0, help: false,
         draft: 0, draftFrom: -1, draftHold: 0, kx: 0, kz: 0, stun: 0, steady: 0, yaw: 0, rail: 0,
         spin: 0, spinDir: 1, safe: 0, held: null, roll: 0, star: 0, shield: 0, shots: 0, cannon: 0, reload: 0, pressed: false, braking: false, aiming: false,
@@ -106,7 +106,7 @@
     const k = Math.hypot(r.kx, r.kz);
     if (k > K.KNOCK_MAX) { r.kx *= K.KNOCK_MAX / k; r.kz *= K.KNOCK_MAX / k; }
   }
-  const open = r => r.spin <= 0 && r.safe <= 0 && r.star <= 0;     // can be spun out right now
+  const open = r => !r.fly && r.spin <= 0 && r.safe <= 0 && r.star <= 0;     // can be spun out right now
   function spinOut(race, r) {
     if (!open(r)) return;
     r.spin = K.SPIN; r.spinDir = race.rand() < 0.5 ? -1 : 1;
@@ -153,9 +153,10 @@
     if (r.boost > 0) { r.boost -= DT; top *= 1.32; } else if (r.star > 0) top *= K.STAR_TOP;       // a boost is faster still; the two do not add up
     top *= 1 + K.DRAFT_TOP * r.draft;
     let drag = 16;
-    r.soil = field ? Track.ground(r.s, r.d) : 0;
+    r.soil = field && !r.leap ? Track.ground(r.s, r.d) : 0;
     if (r.soil && r.star <= 0) { if (r.soil === 2) { top *= K.MUD; drag = K.MUD_DRAG; if (r.isPlayer && !r.muddy && r.v > 18) race.events.push('mud'); } else if (r.boost <= 0) { top *= K.GRASS; drag = K.GRASS_DRAG; } }
     r.muddy = r.soil === 2;
+    if (r.wet && r.star <= 0 && r.boost <= 0) { top *= 0.74; drag = 36; }                      // axle-deep in a wave (elements.js)
     const pull = 25 * stats.accel * (1 + K.DRAFT_PULL * r.draft) * (r.star > 0 ? K.STAR_PULL : 1);
     if (brake && r.boost <= 0) r.v += (r.v > 0 ? -46 : r.v > -13 ? -16 : 0) * DT;
     else if (r.v > top) r.v = Math.max(top, r.v - drag * DT);
@@ -165,7 +166,7 @@
     // Drift: hold while turning, release for a boost
     if (!r.drift && input.drift && r.stun <= 0 && Math.abs(r.steer) > 0.25 && r.v > 20) { r.drift = Math.sign(r.steer); r.charge = 0; r.hop = 0.28; if (r.isPlayer) race.events.push('hop'); }
     if (r.drift) {
-      r.charge += DT * (r.steer * r.drift >= 0.49 ? K.DRIFT_FULL : K.DRIFT_LOOSE);
+      r.charge += DT * (r.steer * r.drift >= 0.49 ? K.DRIFT_FULL : K.DRIFT_LOOSE) * (r.slick ? 2 : 1);      // ice charges a drift twice as fast
       if (!input.drift || r.v < 16) {
         if (input.drift === false && r.charge > K.DRIFT_ONE) { r.boost = Math.max(r.boost, r.charge > K.DRIFT_TWO ? 1.25 : 0.65); if (r.isPlayer) race.events.push('boost'); }
         r.drift = 0; r.charge = 0;
@@ -175,8 +176,8 @@
 
     const grip = clamp(Math.abs(r.v) / 12, 0, 1) * Math.sign(r.v), ease = 1 - 0.22 * clamp(r.v / 60, 0, 1);
     const turn = r.drift ? r.drift * (0.95 + 0.62 * r.steer * r.drift) : r.steer * 1.36;
-    r.h = wrapAngle(r.h + (turn * stats.handling * ease * (r.stun > 0 ? K.STUN_STEER : 1) + (r.stun > 0 ? r.yaw : 0)) * grip * DT);
-    r.vh = wrapAngle(r.vh + wrapAngle(r.h - r.vh) * (r.drift ? 5 : 11) * DT);
+    r.h = wrapAngle(r.h + (turn * stats.handling * ease * (r.stun > 0 ? K.STUN_STEER : 1) * (r.leap ? K.AIR_STEER : 1) + (r.stun > 0 ? r.yaw : 0)) * grip * DT);
+    r.vh = wrapAngle(r.vh + wrapAngle(r.h - r.vh) * (r.drift ? 5 : 11) * (r.slick ? 0.3 : 1) * DT);
     move(r);
   }
 
@@ -184,7 +185,7 @@
     const rs = race.racers;
     for (let i = 0; i < rs.length; i++) for (let j = i + 1; j < rs.length; j++) {
       const a = rs[i], b = rs[j], dx = b.x - a.x, dz = b.z - a.z, dist = Math.hypot(dx, dz) || 0.01, over = 2 * RADIUS - dist;
-      if (over <= 0) continue;
+      if (over <= 0 || Math.abs(a.y - b.y) > 3) continue;       // one road may pass over another
       const nx = dx / dist, nz = dz / dist, bowled = (a.star > 0) !== (b.star > 0), wa = bowled ? (a.star > 0 ? 0 : 1) : b.stats.weight / (a.stats.weight + b.stats.weight);
       a.x -= nx * over * wa; a.z -= nz * over * wa; b.x += nx * over * (1 - wa); b.z += nz * over * (1 - wa);
       if (bowled) {                                                // a star rider is not even slowed down
@@ -220,7 +221,7 @@
   }
 
   function settle(race, r) {
-    let p = project(r.x, r.z, r.idx);
+    let p = project(r.x, r.z, r.idx); p.up = !!r.up;
     const wall = sides(p), hi = wall.hi - EDGE, lo = wall.lo + EDGE;
     if (p.d > hi || p.d < lo) {                                  // guardrail
       const side = p.d > hi ? 1 : -1, w = point(p.s, side > 0 ? hi : lo); w.h += side > 0 ? wall.ht : wall.lt;
@@ -249,6 +250,7 @@
       if (r.rail > K.RAIL_GRACE) { r.boost = 0; if (r.v > K.RAIL_TOP) r.v = Math.max(K.RAIL_TOP, r.v - 90 * DT); }
       if (r.drift && (into > 0.3 || r.rail > K.RAIL_GRACE)) { r.drift = 0; r.charge = 0; }
       p = project(r.x, r.z, p.i);
+      if (Track.shelf && !r.up && p.y - r.y > 3) p.y -= Track.shelf.high;
     } else r.rail = Math.max(0, r.rail - DT * 0.5);
     /* Lap counting: progress is the signed distance actually covered along the course. Reversing over
        the line takes distance away, so it has to be driven again before a lap can count. */
@@ -256,8 +258,16 @@
     const step = raw > L / 2 ? raw - L : raw < -L / 2 ? raw + L : raw;
     r.progress = before + step;
     r.idx = p.i; r.s = p.s; r.d = p.d;
-    // Taken fast, a knoll throws the kart up. Only for show: it can be steered all the same
-    if (field && field.along(p.s) < 1) { r.vy = Math.max((p.y - r.y) / DT, (r.vy || 0) - 45 * DT); r.y = Math.max(p.y, r.y + r.vy * DT); if (r.y - p.y > 2) r.vy = Math.min(r.vy, 0); } else { r.y = p.y; r.vy = 0; }
+    /* Taken fast, a knoll throws the kart up a little, which is only for show. Off the end of a ramp it really flies: r.high is how far its wheels
+       are off the ground, and until it is down again it can hardly be steered and nothing down there touches it */
+    if (field && field.along(p.s) < 1) {
+      for (const m of field.ramps) { const lip = m.s + m.long; if (step > 0 && step < 3 && p.s > lip && p.s - step <= lip && Math.abs(p.d - m.d) < m.wide && r.v > 8) { r.vy = r.v * Math.cos(r.vh - at(p.s).h) * m.high / m.long; r.y = p.y + m.high; r.leap = true; if (r.isPlayer) race.events.push('hop'); } }
+      if (!r.leap) r.vy = (p.y - r.y) / DT > r.vy - K.FALLING * DT ? Math.min(12, (p.y - r.y) / DT) : r.vy - K.FALLING * DT; else r.vy -= K.FALLING * DT;
+      r.y = Math.max(p.y, r.y + r.vy * DT); if (!r.leap && r.y - p.y > 2) { r.y = p.y + 2; r.vy = Math.min(r.vy, 0); }
+      if (r.leap && r.y <= p.y) { r.leap = false; fx(race, 'thud', r, r.id, 1); }
+      r.high = r.y - p.y;
+    } else { r.high = 0; r.leap = false; if (!Elements.air(r, p)) { r.y = p.y; r.vy = 0; } }
+    if (Track.rules) Track.rules.settle(race, r, p);
     const laps = clamp(Math.floor(r.progress / L), 0, LAPS);
     if (laps > r.laps) {
       r.laps = laps;
@@ -339,7 +349,7 @@
     const { ball, reach } = it;
     for (const r of race.racers) {
       const dx = r.x - it.x, dz = r.z - it.z, dist = Math.hypot(dx, dz) || 0.01, own = r.id === it.owner;
-      if (dist > reach + RADIUS || (own ? ball : r.shield > 0)) continue;
+      if (Math.abs(r.y - it.y) > 6 || dist > reach + RADIUS || (own ? ball : r.shield > 0)) continue;
       if (open(r)) knock(r, dx / dist * 6, dz / dist * 6);
       spinOut(race, r);
     }
@@ -359,9 +369,9 @@
   }
   /* Nothing ever harms a cow. It jumps, high enough for anything to pass underneath, and walks on */
   function startle(race, cow) {
-    cow.hop = Highway.HOP;
+    cow.hop = Highway.HOP; if (cow.kind !== 'cow') return;
     const p = race.player;
-    if (p && Math.abs(p.x - cow.x) + Math.abs(p.z - cow.z) < 90) race.events.push('moo');
+    if (p && Math.abs(p.x - cow.x) + Math.abs(p.z - cow.z) < 90) race.events.push(cow.voice || 'moo');
   }
   /* Something that explodes where it comes down: anybody with a shield inside the blast sends it back instead */
   function land(race, it) {
@@ -398,7 +408,7 @@
     let g = hunted ? chase : gap(it.from.s);
     g = clamp(g, -K.ARC_FAR, K.ARC_FAR);
     if ((g - own) * side < K.RETURN_ROOM) g = own + side * K.RETURN_ROOM;
-    const room = K.ARC_D + at(r.s + g).half - HALF, d = clamp(hunted ? thrower.d : it.from.d, -room, room), q = point(r.s + g, d), s = mod(r.s + g, L), { x, y, z } = it, far = Math.hypot(q.x - x, q.z - z);
+    const c = at(r.s + g), want = hunted ? thrower.d : it.from.d, w = sides({ i: c.i, s: mod(r.s + g, L), d: want, half: c.half }), in_ = HALF - K.ARC_D, d = clamp(want, w.lo + in_, w.hi - in_), q = point(r.s + g, d), s = mod(r.s + g, L), { x, y, z } = it, far = Math.hypot(q.x - x, q.z - z);
     Object.assign(it, {
       from: { x, y, z, s: it.s, d: it.d }, to: { x: q.x, y: q.y, z: q.z, s, d, idx: q.i }, s, d, idx: q.i, fly, high: Math.max(6, far * Math.tan(K.ARC)),
       h: Math.atan2(q.x - x, q.z - z), vx: (q.x - x) / fly, vz: (q.z - z) / fly, air: 0.6,
@@ -495,7 +505,9 @@
   function crash(race, r) {
     const t = Traffic.touching(race, r, RADIUS); if (!t) return;
     if (t.car.cow) {                                               // the kart spins on underneath
+      if (r.high > 1.2) return;                                    // clean over it
       startle(race, t.car);
+      if (t.car.soft) { r.v *= r.star > 0 || r.boost > 0 ? 0.95 : 0.75; fx(race, 'bump', r, r.id, 0.5); if (r.isPlayer) race.events.push('bump'); return; }
       if (!open(r)) return;
       fx(race, 'bump', { x: r.x - t.nx * RADIUS, y: r.y, z: r.z - t.nz * RADIUS }, r.id, 1);
       if (r.isPlayer) race.events.push('bump');
@@ -539,8 +551,8 @@
   function touched(race, it, R, mine, bike) {
     let hit = null, best = 1;
     for (const r of race.racers) {
-      if (mine && r.id === it.owner) continue;
-      if (Math.abs(r.x - it.x) > 6 || Math.abs(r.z - it.z) > 6) continue;
+      if (mine && r.id === it.owner || r.leap && r.high > 1.2 && it.kind === 'banana') continue;
+      if (Math.abs(r.x - it.x) > 6 || Math.abs(r.z - it.z) > 6 || Math.abs(r.y - it.y) > 5) continue;
       const guard = it.kind !== 'banana' && r.shield > 0, wide = guard ? K.SHIELD_R : r.bike && bike || R;
       let near = passed(it, r.px, r.pz, r.x, r.z);
       if (bike && !guard) for (const end of [K.LONG, -K.LONG]) {
@@ -616,17 +628,23 @@
     if (racers.length > 1) for (const r of racers) draft(race, r);
     for (const r of racers) {
       if (driven(r)) {
-        Driver.think(race, r);
+        Elements.think(race, r); if (Track.rules) Track.rules.guide(race, r);
+        if (Track.hazard) Track.hazard.think(race, r);
         if (r.v < 12) r.input.brake = false;                       // rivals never need reverse: after a crash they just get going again
         if (tactics) tactics.useItem(race, r);
       }
+      Elements.feel(race, r);
       timers(r);
       useItem(race, r);
       drive(race, r);
     }
     collide(race);
     if (race.traffic.length) { Traffic.move(race.traffic, race.time + DT, racers); for (const r of racers) crash(race, r); Traffic.horns(race); }
+    Track.extra?.(race);                                         // a course's own rules
+    if (Track.hazard) Track.hazard.step(race, { knock, spinOut, open, fx, stun });       // whatever else a course has on the road
     for (const r of racers) settle(race, r);
+    if (Track.rules) Track.rules.step(race);
+    Elements.run(race, spinOut);
     if (race.items.length) { runItems(race); runLobs(race); runBalls(race); }
     if (race.fires.length) runFires(race);
     if (boxes.length) {
@@ -652,5 +670,5 @@
     p.ai.mind = mind; race.over = false; race.running = true;
   }
 
-  globalThis.Race = { create, goOn, step, standings, aim, backward, odds, LAPS, DT, K };
+  globalThis.Race = { create, goOn, step, standings, aim, backward, odds, spinOut, knock, fx, LAPS, DT, K };
 }

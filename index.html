@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Sunway Racers</title>
-<meta name="claude:search" content="A bright, cartoony 3D kart racing game played in the browser. Pick one of twelve original characters and one of six vehicles, then race eight computer drivers for two laps on each of three tracks, a redwood highway and farm valley, a coastal city at sunset and a sunny island highway, in four speed classes with drifting, boost strips, a minimap, live race position and a final scoreboard. Arcade kart racer, driving game.">
+<meta name="claude:search" content="A bright, cartoony 3D kart racing game played in the browser. Pick one of twelve original characters and one of six vehicles, then choose a cup and race eight computer drivers for two laps on each of its tracks, such as a redwood highway and farm valley, a coastal city at sunset and a sunny island highway, in four speed classes with drifting, boost strips, a minimap, live race position and a final scoreboard. Arcade kart racer, driving game.">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Overpass:wght@600;800;900&display=swap">
 <link rel="stylesheet" href="css/style.css">
 </head>
@@ -21,6 +21,11 @@
 <section id="mode" class="pick">
   <header><button class="back" id="modeback">Back</button><h2>Choose your class</h2></header>
   <div id="modes" role="group" aria-label="Game modes"></div>
+</section>
+
+<section id="cup" class="pick">
+  <header><button class="back" id="cupback">Back</button><h2>Choose your cup</h2></header>
+  <div id="cups" role="group" aria-label="Cups"></div>
 </section>
 
 <section id="character" class="pick">
@@ -54,10 +59,15 @@
 <section id="paused"><div class="card"><h2>Paused</h2><button class="go" id="resume">Keep racing</button><button class="plain" id="quit">Quit to menu</button></div></section>
 
 <section id="result"><div class="card"><h2 id="resulthead" tabindex="-1"></h2><p id="resultnote"></p><ol id="board"></ol>
-  <div class="row"><button class="plain" id="watch">Watch race</button><button class="go" id="next">Next race</button><button class="go" id="again">Race again</button><button class="plain" id="tomenu">Main menu</button></div></div></section>
+  <div class="row"><button class="plain" id="watch">Watch race</button><button class="go" id="next">Next race</button><button class="plain" id="again">Replay</button><button class="plain" id="tomenu">Main menu</button></div></div></section>
 
 <script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js" onerror="document.getElementById('loadnote').textContent='The 3D engine could not load. Check your connection and reload the page.'"></script>
 <script src="js/track.js"></script>
+<script src="js/tokyo-plan.js"></script>
+<script src="js/iceland-track.js"></script>
+<script src="js/bayou-track.js"></script>
+<script src="js/canyon-track.js"></script>
+<script src="js/elements.js"></script>
 <script src="js/ways.js"></script>
 <script src="js/highway.js"></script>
 <script src="js/traffic.js"></script>
@@ -77,6 +87,10 @@
 <script src="js/world.js"></script>
 <script src="js/coast.js"></script>
 <script src="js/redwood.js"></script>
+<script src="js/tokyo.js"></script>
+<script src="js/iceland.js"></script>
+<script src="js/bayou.js"></script>
+<script src="js/canyon.js"></script>
 <script src="js/alert.js"></script>
 <script src="js/pins.js"></script>
 <script src="js/cinema.js"></script>

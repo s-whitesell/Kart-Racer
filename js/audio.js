@@ -250,6 +250,7 @@
   }
   function horn({ car, hit }, me, behind) {
     if (!ctx) return;
+    if (car.kind === 'tram') { const t = ctx.currentTime, v = 0.16 / (1 + Math.hypot(car.x - me.x, car.z - me.z) / 28); for (const w of [0, 0.22]) { tone(1320, t + w, 0.4, 'sine', v, 0.99); tone(2637, t + w, 0.25, 'triangle', v * 0.5, 0.99); } return; }      // a streetcar rings its bell
     const h = HORNS[car.kind] || HORNS[car.long > 10 ? 'truck' : car.long > 7.2 ? 'camper' : 'wagon'], dx = car.x - me.x, dz = car.z - me.z, dist = Math.hypot(dx, dz) || 1, right = behind ? 1 : -1;
     const meet = Math.max(-60, Math.min(60, ((Math.sin(me.vh) * me.v - car.vx) * dx + (Math.cos(me.vh) * me.v - car.vz) * dz) / dist));
     const tune = (1 + ((car.id * 7) % 5 - 2) * 0.022) * (1 + meet / 340), vol = 0.085 * (hit ? 1.15 : 1) / (1 + dist / 28);
@@ -280,6 +281,8 @@
     },
     horn,
     init,
+    /* A course's own music: make(section) returns the same as an entry of SONGS */
+    addSong(id, make) { SONGS[id] = make(section); },
     get muted() { return muted; },
     toggle() {
       init(); muted = !muted;
@@ -352,7 +355,12 @@
         n.connect(f); f.connect(g); g.connect(master); n.start(t); n.stop(t + 0.65); tone(110, t, 0.35, 'square', 0.16, 0.35);
       }
       else if (name === 'mud') { tone(150, t, 0.16, 'sine', 0.3, 0.4); tone(95, t + 0.07, 0.22, 'triangle', 0.22, 0.5); }
+      else if (name === 'moo' && Track.id === 'iceland') for (let k = 0; k < 6; k++) tone(k % 2 ? 415 : 470, t + k * 0.07, 0.09, 'sawtooth', 0.09, 0.94);      // sheep
       else if (name === 'moo') for (const [type, vol, part] of [['sawtooth', 0.1, 1], ['triangle', 0.16, 1.01]]) { tone(196 * part, t, 0.22, type, vol, 0.78); tone(152 * part, t + 0.16, 0.75, type, vol, 0.82); }
+      else if (name === 'bell') tone(1318, t, 0.3, 'triangle', 0.05);
+      else if (name === 'train') for (const f of [311, 370, 440, 523]) { tone(f, t, 0.3, 'sawtooth', 0.035); tone(f, t + 0.42, 1.1, 'sawtooth', 0.04, 0.97); }
+      else if (name === 'boo') { tone(330, t, 0.75, 'sine', 0.22, 1.7); tone(335, t + 0.05, 0.75, 'triangle', 0.1, 1.72); }        // a ghost
+      else if (name === 'snap') { tone(120, t, 0.16, 'sawtooth', 0.14, 0.6); tone(900, t + 0.12, 0.05, 'square', 0.16, 0.4); tone(620, t + 0.2, 0.05, 'square', 0.1, 0.4); }      // jaws
       else if (name === 'finish') [65, 69, 72, 77, 72, 77, 81].forEach((n, i) => tone(midi(n), t + i * 0.13, 0.32, 'square', 0.11));
     },
   };

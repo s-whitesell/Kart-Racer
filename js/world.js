@@ -639,17 +639,29 @@
     return { group: scene, sun, sky: HORIZON, fog: [170, 950], update };
   }
 
-  /* Every course is built up front, so going from one race to the next does not stall */
+  /* Give the graphics card's memory back. What other things share with a course (Kit's materials) stays */
+  function discard({ group }) {
+    const shared = new Set(Object.values(Kit)), gone = new Set();
+    const drop = o => { if (o && !shared.has(o) && !gone.has(o)) { gone.add(o); o.dispose(); } };
+    group.traverse(o => {
+      if (o.geometry) drop(o.geometry);
+      if (o.isInstancedMesh || o.isLight) o.dispose();
+      for (const m of [o.material, o.customDepthMaterial].flat()) if (m && !shared.has(m)) {
+        for (const v of [...Object.values(m), ...Object.values(m.uniforms || {}).map(u => u.value)]) if (v?.isTexture) drop(v);
+        drop(m);
+      }
+    });
+  }
+
+  /* Only the course in use exists: it is built when Track switches to it, and the one before it is thrown away */
   function create(renderer) {
-    const scene = new T.Scene(), built = {};
+    const scene = new T.Scene();
     scene.background = new T.Color(); scene.fog = new T.Fog(0, 1, 2);
-    for (const { id } of globalThis.Track.list) { built[id] = World.sets[id](renderer); scene.add(built[id].group); }
     let now = null;
     globalThis.Track.follow(t => {
-      const next = built[t.id];
-      if (now) next.sun.castShadow = now.sun.castShadow;            // stays off if it was turned off to keep up
-      now = next;
-      for (const id in built) built[id].group.visible = built[id] === now;
+      const next = World.sets[t.id](renderer);
+      if (now) { next.sun.castShadow = now.sun.castShadow; scene.remove(now.group); discard(now); }            // shadows stay off if they were turned off to keep up
+      now = next; scene.add(now.group);
       scene.background.set(now.sky); scene.fog.color.set(now.sky); [scene.fog.near, scene.fog.far] = now.fog;
     });
     return { scene, get place() { return now.group; }, get sun() { return now.sun; }, update: (...args) => now.update(...args) };
