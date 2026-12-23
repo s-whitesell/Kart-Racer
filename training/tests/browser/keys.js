@@ -1,0 +1,10 @@
+(async()=>{const {p,errors,close}=await require('./lib')({viewport:{width:640,height:400}});p.setDefaultTimeout(60000);await p.waitForFunction(()=>globalThis.Sunway?.screen==='menu').catch(e=>{console.log(errors);throw e});await p.click('#start');await p.click('#modes button:nth-child(3)');await p.click('#charok');await p.click('#vehok');await p.waitForFunction(()=>Sunway.race.running);const K=p.keyboard;
+await p.evaluate(()=>{const r=Sunway.race;const st=Race.step;Race.step=q=>{const P=q.player;if(P.progress>420||P.spin>0){const c=Track.point(60,0),j=Track.project(c.x,c.z);Object.assign(P,{x:c.x,z:c.z,h:c.h,vh:c.h,idx:j.i,s:j.s,d:j.d,progress:60,spin:0,safe:0,stun:0,kx:0,kz:0})}q.racers.forEach((x,i)=>{if(x!==P){x.finishTime=x.finishTime;const c=Track.point(900+i*30,0),j=Track.project(c.x,c.z);Object.assign(x,{x:c.x,z:c.z,idx:j.i,s:j.s,d:j.d,progress:900+i*30,v:0,held:null})}});return st(q)}});
+await K.down('w');await p.waitForTimeout(2500);
+for(const kind of ['banana','rocket','lob','cannon'])for(const [nm,seq] of [['W+Q',['q']],['W+S then Q',['s','q']],['W+Q+S together',['s','q']],['W+S held 0.5s then Q',['s',500,'q']],['W+E+Q',['e',300,'q']],['S only',['s','q']]]){
+ await p.evaluate(k=>{const P=Sunway.race.player;Sunway.race.items.length=0;P.held=k;P.cannon=0;P.shots=0;P.star=0;if(k==='cannon'){P.cannon=10;P.shots=5}globalThis.LOG=null;const n=Sunway.race.nextItem;globalThis.GOT=()=>{const it=Sunway.race.items.find(i=>i.id>=n);if(it&&!LOG){const c=Math.cos(it.h-P.h);LOG={dir:c>0?'fwd':'BACK',v:P.v.toFixed(0)}}return !!LOG}},kind);
+ const v0=await p.evaluate(()=>Sunway.race.player.v);
+ for(const k of seq){if(typeof k==='number')await p.waitForTimeout(k);else await K.down(k)}
+ await p.waitForFunction(()=>GOT(),null,{timeout:4000}).catch(()=>{});await p.waitForTimeout(100);
+ for(const k of seq)if(typeof k!=='number')await K.up(k);console.log(kind,nm,JSON.stringify(await p.evaluate(()=>LOG)),'v before',v0.toFixed(0));await p.waitForTimeout(600)}
+await close()})().catch(e=>{console.log(e.message);process.exit(1)})

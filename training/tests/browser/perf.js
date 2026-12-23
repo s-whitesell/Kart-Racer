@@ -1,0 +1,3 @@
+(async()=>{const {p,errors,close}=await require('./lib')({viewport:{width:640,height:400}});p.setDefaultTimeout(60000);await p.waitForFunction(()=>globalThis.Sunway?.screen==='menu').catch(e=>{console.log(errors);throw e});await p.click('#start');await p.click('#modes button:nth-child(3)');await p.click('#charok');await p.click('#vehok');await p.waitForFunction(()=>Sunway.race.running);
+console.log(await p.evaluate(()=>{const r=Sunway.race;r.player.auto=true;r.player.ai.mind='planner';const t=[];for(let i=0;i<1500;i++){const a=performance.now();Race.step(r);t.push(performance.now()-a)}t.sort((a,b)=>a-b);return {W:Planner.P.W,mean:t.reduce((a,b)=>a+b)/1500,p50:t[750],p95:t[1425],p99:t[1485]}}));
+await close()})().catch(e=>{console.log(e.message);process.exit(1)})

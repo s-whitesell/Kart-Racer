@@ -1,0 +1,141 @@
+/* The planning driver, half of the rivals. Six times a second it imagines about two seconds of driving, trying
+   combinations of the same buttons a player has on a copy of the kart physics, and starts on the best one found.
+   It keeps clear of rails, karts, bananas and rockets. The other half are driven by the trained network (driver.js). */
+{
+  const { pts, N, L, pads, wrapAngle } = Track;
+  // H steps ahead of T ticks each, keeping the W best; the rest weigh speed, boost, drift charge, heading, rails and traffic
+  const P = { H: 12, W: 14, T: 10, wv: 0.45, wb: 16, wc: 10, wh: 10.4, margin: 0.3, edge: 5, rail: 30, kart: 40, kr: 4.5, snake: 0, switch: 1.41, wl: 0.086, w9: 0 };
+  const LIM = 13.7, DT = 1 / 60, F = 16, MAXW = 64, MAXH = 40;
+  const X = 0, Z = 1, HD = 2, VH = 3, V = 4, ST = 5, BO = 6, DR = 7, CH = 8, IX = 9, S = 10, D = 11, PR = 12, PEN = 13, J = 14, WARM = 15;
+  const STEER = [-1, -0.5, 0, 0.5, 1], MODES = 3, A = STEER.length * MODES;   // modes: no drift, drift + release at 0.9, drift + release at 2
+  const SC = new Float64Array(N), CC = new Float64Array(N), UX = new Float64Array(N), UZ = new Float64Array(N);
+  for (let i = 0; i < N; i++) { const a = pts[i], b = pts[(i + 1) % N]; UX[i] = (b.x - a.x) / a.len; UZ[i] = (b.z - a.z) / a.len; SC[i] = Math.sin(a.h); CC[i] = Math.cos(a.h); }
+  const padAt = new Array(N).fill(null);
+  for (const p of pads) for (let i = 0; i < N; i++) if (Math.abs(pts[i].s - p.s) < 7) padAt[i] = p;
+  let cur = new Float64Array(MAXW * F), nxt = new Float64Array(MAXW * A * F);
+  let cp = new Uint8Array(MAXW * MAXH), np = new Uint8Array(MAXW * A * MAXH);
+  // shortest line round the lap (string pulled tight between the rails), used to judge where a plan ends up
+  const LINE = new Float64Array(N);
+  for (const st of [16, 8, 4, 2, 1]) {
+    const id = []; for (let i = 0; i < N; i += st) id.push(i);
+    const D = 13, m = id.length;
+    for (let it = 0; it < 400; it++) for (let q = 0; q < m; q++) {
+      const a = id[(q + m - 1) % m], b = id[(q + 1) % m], p = pts[id[q]], pa = pts[a], pb = pts[b], nx = Math.cos(p.h), nz = -Math.sin(p.h);
+      const ax = pa.x + Math.cos(pa.h) * LINE[a], az = pa.z - Math.sin(pa.h) * LINE[a], ux = pb.x + Math.cos(pb.h) * LINE[b] - ax, uz = pb.z - Math.sin(pb.h) * LINE[b] - az;
+      LINE[id[q]] = Math.max(-D, Math.min(D, ((ax - p.x) * uz - (az - p.z) * ux) / (nx * uz - nz * ux)));
+    }
+    if (st > 1) for (let q = 0; q < m; q++) { const i = id[q], b = id[(q + 1) % m], w = (b - i + N) % N; for (let k = 1; k < w; k++) LINE[(i + k) % N] = LINE[i] + (LINE[b] - LINE[i]) * k / w; }
+  }
+  const near = [];
+  const c1 = (v, a, b) => (v < a ? a : v > b ? b : v);
+  const wrap = a => (a > Math.PI ? a - 2 * Math.PI : a < -Math.PI ? a + 2 * Math.PI : a);
+  const wantDrift = (mode, drift, charge) => mode > 0 && !(drift && charge > (mode === 1 ? 0.9 : 2));
+
+  /* advance node o of array q by `ticks` steps of dt with action a, starting t0 seconds from now */
+  function roll(q, o, a, ticks, dt, t0, st) {
+    const want = STEER[(a / MODES) | 0], mode = a % MODES, base = 45 * st.speed, pull = 25 * st.accel;
+    let x = q[o], z = q[o + 1], h = q[o + 2], vh = q[o + 3], v = q[o + 4], steer = q[o + 5], bo = q[o + 6], dr = q[o + 7], ch = q[o + 8], i = q[o + 9], s = q[o + 10], d = q[o + 11], pr = q[o + 12], pen = q[o + 13];
+    for (let n = 0; n < ticks; n++) {
+      const drift = wantDrift(mode, dr, ch);
+      steer += c1(want - steer, -7 * dt, 7 * dt);
+      let top = base; if (bo > 0) { bo -= dt; top *= 1.32; }
+      if (v > top) v = Math.max(top, v - 16 * dt);
+      else v = Math.min(top, v + (v < 0 ? 50 : bo > 0 ? 60 : pull * (1.12 - v / top)) * dt);
+      if (!dr && drift && Math.abs(steer) > 0.25 && v > 20) { dr = Math.sign(steer); ch = 0; }
+      if (dr) {
+        ch += dt * (0.75 + 0.5 * Math.max(0, steer * dr));
+        if (!drift || v < 16) { if (!drift && ch > 0.9) bo = Math.max(bo, ch > 2 ? 1.25 : 0.65); dr = 0; ch = 0; }
+      }
+      const grip = Math.min(1, Math.abs(v) / 12) * Math.sign(v), ease = 1 - 0.22 * c1(v / 60, 0, 1);
+      const turn = dr ? dr * (0.95 + 0.62 * steer * dr) : steer * 1.36;
+      h = wrap(h + turn * st.handling * ease * grip * dt);
+      vh = wrap(vh + wrap(h - vh) * (dr ? 5 : 11) * dt);
+      x += Math.sin(vh) * v * dt; z += Math.cos(vh) * v * dt;
+      // project on the centre line, moving along from the last sample
+      let p = pts[i], f = (x - p.x) * UX[i] + (z - p.z) * UZ[i], g = 0;
+      while (f > p.len && g++ < 4) { i = i + 1 < N ? i + 1 : 0; p = pts[i]; f = (x - p.x) * UX[i] + (z - p.z) * UZ[i]; }
+      while (f < 0 && g++ < 8) { const j = i ? i - 1 : N - 1, pj = pts[j], fj = (x - pj.x) * UX[j] + (z - pj.z) * UZ[j]; if (fj >= pj.len) { f = 0; break; } i = j; p = pj; f = fj; }
+      const s2 = p.s + f; let ds = s2 - s; if (ds > L / 2) ds -= L; else if (ds < -L / 2) ds += L;
+      pr += ds; s = s2; d = (x - p.x) * UZ[i] - (z - p.z) * UX[i];
+      const ad = Math.abs(d);
+      if (ad > LIM - P.margin) {
+        pen += P.edge * (ad - LIM + P.margin) * dt * 10;
+        if (ad > LIM) {
+          const side = Math.sign(d), over = ad - LIM; x -= UZ[i] * side * over; z += UX[i] * side * over; d = side * LIM;
+          const into = Math.sin(vh - p.h) * side;
+          if (into > 0) { v *= 1 - Math.min(0.5, into * into * 0.75); vh = p.h; h = wrap(h + wrap(p.h - h) * 0.12); if (dr && into > 0.3) { dr = 0; ch = 0; } }
+          if (v > 24) v -= 20 * dt;
+          pen += P.rail * dt * 10 * (0.2 + Math.max(0, into));
+        }
+      }
+      const q1 = padAt[i]; if (q1 && Math.abs(d - q1.d) < 3.2 && Math.abs(s - q1.s) < 3.5) bo = Math.max(bo, 1);
+      if (near.length) { const t = t0 + n * dt; for (let k = 0; k < near.length; k++) { const e = near[k], gs = e.g + e.vs * t - (pr - q0), gd = e.d + e.vd * Math.min(t, 0.5) - d; const r2 = gs * gs + gd * gd; if (r2 < P.kr * P.kr) pen += P.kart * dt * 10 * (1 - Math.sqrt(r2) / P.kr) * (gs > -1 ? 1 : 0.5) / (1 + t); } }
+      if (P.snake && dr && Math.abs(p.k) < 0.006) pen += P.snake * dt;
+    }
+    q[o] = x; q[o + 1] = z; q[o + 2] = h; q[o + 3] = vh; q[o + 4] = v; q[o + 5] = steer; q[o + 6] = bo; q[o + 7] = dr; q[o + 8] = ch; q[o + 9] = i; q[o + 10] = s; q[o + 11] = d; q[o + 12] = pr; q[o + 13] = pen;
+    const e = wrap(vh - pts[(i + 6) % N].h);                    // pointing where the road goes shortly
+    q[o + 14] = pr - pen + P.wv * v + P.wb * Math.max(0, bo) + P.wc * ch - P.wh * e * e * 4 - P.wl * Math.abs(d - LINE[i]) + (ch > 0.9 ? P.w9 : 0);
+  }
+  let q0 = 0;
+
+  function plan(race, r, prev) {
+    const st = r.stats, H = P.H, W = P.W;
+    near.length = 0;
+    for (const o of race.racers) if (o !== r) {
+      let g = o.s - r.s; if (g > L / 2) g -= L; else if (g < -L / 2) g += L;
+      if (g > -6 && g < 45) { const e = o.vh - pts[o.idx].h; near.push({ g, d: o.d, vs: o.v * Math.cos(e), vd: o.v * Math.sin(e) }); }
+    }
+    // bananas ahead stand still, rockets keep their speed; own fresh ones are harmless
+    if (race.items && r.safe < 1) for (const it of race.items) {
+      let g = it.s - r.s; if (g > L / 2) g -= L; else if (g < -L / 2) g += L;
+      if ((it.owner === r.id && it.age < 2) || g < (it.kind === 'rocket' ? -45 : -2) || g > 75) continue;
+      const e = it.h - pts[it.idx].h, v = it.kind === 'rocket' ? 82 : 0;
+      near.push({ g, d: it.d, vs: v * Math.cos(e), vd: v * Math.sin(e) });
+    }
+    q0 = r.progress;
+    cur.set([r.x, r.z, r.h, r.vh, r.v, r.steer, r.boost, r.drift, r.charge, r.idx, r.s, r.d, r.progress, 0, 0, 1]);
+    let cn = 1, t = 0;
+    for (let k = 0; k < H; k++) {
+      const fine = k < 2, dt = fine ? DT : 2 * DT, ticks = fine ? P.T : P.T / 2;
+      let m = 0;
+      for (let c = 0; c < cn; c++) for (let a = 0; a < A; a++) {
+        const mode = a % MODES, co = c * F, dr = cur[co + DR];
+        if (k && !dr && mode && ((a / MODES) | 0) === 2 && Math.abs(cur[co + ST]) < 0.25) continue;     // cannot start a drift: same as no drift
+        const o = m * F; for (let j = 0; j < F; j++) nxt[o + j] = cur[co + j];
+        roll(nxt, o, a, ticks, dt, t, st);
+        nxt[o + WARM] = cur[co + WARM] && prev && k < H - 1 && prev[k + 1] === a ? 1 : 0;
+        if (nxt[o + WARM]) nxt[o + J] += P.switch;
+        for (let j = 0; j < k; j++) np[m * MAXH + j] = cp[c * MAXH + j];
+        np[m * MAXH + k] = a; m++;
+      }
+      t += ticks * dt;
+      // keep the best, no near-duplicates
+      const ord = []; for (let i = 0; i < m; i++) ord.push(i);
+      ord.sort((i, j) => nxt[j * F + J] - nxt[i * F + J]);
+      const seen = new Set(); cn = 0;
+      for (const i of ord) {
+        const o = i * F;
+        if (cn >= W && !nxt[o + WARM]) continue;
+        const key = (nxt[o + DR] + 1) + 3 * (Math.round(nxt[o + D] / 1.2) + 20) + 200 * (Math.round(nxt[o + HD] / 0.12) + 40) + 20000 * Math.round(nxt[o + BO] * 4 + 1) + 400000 * Math.round(nxt[o + CH] * 4);
+        if (seen.has(key) && !nxt[o + WARM]) continue; seen.add(key);
+        if (cn >= MAXW) break;
+        for (let j = 0; j < F; j++) cur[cn * F + j] = nxt[o + j];
+        for (let j = 0; j <= k; j++) cp[cn * MAXH + j] = np[i * MAXH + j];
+        cn++;
+      }
+    }
+    let b = 0; for (let i = 1; i < cn; i++) if (cur[i * F + J] > cur[b * F + J]) b = i;
+    return Array.from(cp.subarray(b * MAXH, b * MAXH + H));
+  }
+
+  function think(race, r) {
+    const ai = r.ai, input = r.input;
+    const n = ai.hn || 0; ai.hn = n + 1;
+    if (n === 0 || (n + r.id) % P.T === 0) ai.plan = plan(race, r, n ? ai.plan : null);
+    const a = ai.plan[0];
+    input.gas = true; input.brake = false;
+    input.steer = STEER[(a / MODES) | 0];
+    input.drift = wantDrift(a % MODES, r.drift, r.charge);
+  }
+  globalThis.Planner = { think, P };
+}

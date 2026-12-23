@@ -1,0 +1,4 @@
+const fs=require('fs'),vm=require('vm');vm.runInThisContext(fs.readFileSync(__dirname+'/game-snapshots/frozen/track.js','utf8'));vm.runInThisContext(fs.readFileSync(__dirname+'/race_v1.js','utf8').replace('const { L,','const { L,'));
+const S=[[1,1,1,1],[.985,1.1,1.02,.9],[.99,.95,.95,1.4],[1.04,.88,.97,1],[1.01,1.05,1.1,.75],[1.03,.92,.92,.9]].map(a=>({speed:a[0],accel:a[1],handling:a[2],weight:a[3]}));
+let all=[];for(let k=0;k<6;k++){const r=Race.create(Array.from({length:9},(_,i)=>({character:i,vehicle:(i+k)%6,stats:S[(i+k)%6]})));r.running=true;while(r.racers.some(x=>x.finishTime==null)&&r.time<250)Race.step(r);const t=r.racers.map(x=>x.finishTime).sort((a,b)=>a-b);all.push(t)}
+console.log('v1 AI winner',(all.reduce((a,t)=>a+t[0],0)/6).toFixed(1),'median',(all.reduce((a,t)=>a+t[4],0)/6).toFixed(1),'last',(all.reduce((a,t)=>a+t[8],0)/6).toFixed(1))

@@ -1,0 +1,1 @@
+const C=require('./common.js'),fs=require('fs');const w=JSON.parse(fs.readFileSync(process.argv[2])),I=Driver.INPUTS;for(let h=0;h<Driver.HIDDEN;h++)for(let i=Driver.BASE;i<I;i++)w[h*(I+1)+1+i]=0;fs.writeFileSync(process.argv[3],JSON.stringify(w))

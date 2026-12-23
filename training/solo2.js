@@ -1,0 +1,1 @@
+const C=require('./common.js');const w=JSON.parse(require('fs').readFileSync(__dirname+'/runs/rA.best.json'));for(const [n,m] of [['net',w],['planner','planner']]){const t=[0,1,2,3,4,5].map(v=>C.trial(m,v).t);console.log(n,t.map(x=>x.toFixed(1)).join(' '),'mean',(t.reduce((a,b)=>a+b)/6).toFixed(2))}
