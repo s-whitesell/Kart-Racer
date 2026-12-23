@@ -1,0 +1,5 @@
+// what do the other karts cost: bumping, or reacting to them?  node blind.js net map n
+const G=require('./game.js'),{grid}=require('./race.js'),fs=require('fs');const [,,f,map,n=4]=process.argv;const mind=Neural.load(JSON.parse(fs.readFileSync(f)));Track.use(map);
+for(const [name,touch,sees] of [['pack',1,1],['pack, cannot see karts',1,0],['no contact, sees karts',0,1],['no contact, no sight',0,0]]){const seen=new Float32Array(Neural.INPUTS);
+Neural.think=(race,r)=>{if(r.ai.tick++%3)return;seen.fill(0);const fake=Object.create(race,{racers:{value:sees?race.racers.map(o=>o===r?r:Object.create(o,{y:{value:r.y}})):[r]}});Neural.observe(fake,r,seen);const y=Neural.infer(mind,seen);Neural.press(r,y[0],y[1]>0,y[2]>0)};
+let t=0;for(let q=0;q<n;q++){const rd=G.rng(300+q),race=Race.create(grid(Array(9).fill(mind),rd),rd,{laps:G.LAPS[map],items:false});race.running=true;while(race.time<240&&race.racers.some(r=>r.finishTime==null)){if(!touch)race.racers.forEach((r,i)=>{r.y+=i*10});Race.step(race);race.fx.length=race.events.length=0}t+=race.racers.reduce((s,r)=>s+(r.finishTime??240),0)/9}console.log(f.split('/').pop(),map,name,(t/n).toFixed(2))}

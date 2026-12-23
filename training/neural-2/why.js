@@ -1,0 +1,10 @@
+// node why.js mind map n : what came before each crash into traffic
+const G=require('./game.js'),{grid}=require('./race.js'),fs=require('fs');const [,,f,map,n]=process.argv;const mind=f==='planner'?f:Neural.load(JSON.parse(fs.readFileSync(f)));Track.use(map);
+const S={hits:0,contact1:0,stun:0,drift:0,oncoming:0,side:0,graze:0,deep:0,wall:0,star:0,boost:0,after:0,box:0,item:0,near:0},kinds={},pass={};let km=0,encounters=0;
+for(let q=0;q<n;q++){const rd=G.rng(5000+q),race=Race.create(grid(Array(9).fill(mind),rd),rd,{laps:G.LAPS[map]});race.running=true;const last=race.racers.map(()=>({c:-9,s:-9,w:-9,h:-9})),was=Array(9).fill(false);
+while(race.time<240&&race.racers.some(r=>r.finishTime==null)){const pre=race.racers.map(r=>({x:r.x,z:r.z,kx:r.kx,kz:r.kz,d:r.d,drift:r.drift,v:r.v,h:r.vh,held:r.held}));
+ race.racers.forEach((r,i)=>{for(const u of race.racers)if(u!==r&&Math.abs(u.y-r.y)<2&&Math.hypot(u.x-r.x,u.z-r.z)<2.75)last[i].c=race.time;if(r.stun>0)last[i].s=race.time;});
+ Race.step(race);race.fx.length=race.events.length=0;race.racers.forEach((r,i)=>{if(r.finishTime!=null)return;km+=(r.v/60)/1000;const sp=r.spin>0;if(sp&&!was[i]){const p=pre[i];let best=null,bd=1e9;for(const c of race.traffic){const dx=p.x-c.x,dz=p.z-c.z,cs=Math.cos(c.h),sn=Math.sin(c.h),a=dx*sn+dz*cs,b=dx*cs-dz*sn,e=Math.max(Math.abs(a)-c.long/2,Math.abs(b)-c.wide/2);if(e<bd){bd=e;best={c,a,b}}}
+  if(best&&bd<3.2){const {c,a,b}=best;S.hits++;kinds[c.kind]=(kinds[c.kind]||0)+1;if(race.time-last[i].c<1)S.contact1++;if(race.time-last[i].s<0.8)S.stun++;if(p.drift)S.drift++;if(c.flow<0)S.oncoming++;if(Math.abs(a)<c.long/2+0.3)S.side++;else{const over=c.wide/2+1.35-Math.abs(b);if(over<0.8)S.graze++;else S.deep++}if(r.boost>0)S.boost++;if(race.time-last[i].h<6)S.after++;if(!p.held)S.box++;let k=0;for(const u of race.racers)if(u!==r&&Math.hypot(u.x-r.x,u.z-r.z)<9)k++;S.near+=k>0}
+  else S.item++;last[i].h=race.time}was[i]=sp})}}
+console.log(map,f.split('/').slice(-3).join('/'),'hits per racer',(S.hits/n/9).toFixed(2),Object.entries(S).slice(1).map(([k,v])=>k+' '+(k==='item'?(v/n/9).toFixed(2)+'/racer':(v/S.hits*100).toFixed(0)+'%')).join(', '),JSON.stringify(kinds))

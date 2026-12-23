@@ -1,8 +1,10 @@
-# How the Sunway Racers neural network was trained
+# How the Sunway Racers neural networks were trained
 
-The n150cc rivals use a small network (64 inputs, 48 hidden units, 3 outputs, 3,267 numbers). This folder has the code, saved weights and logs behind it, and the game's tests. Plain Node.js, no packages needed except for the browser tests.
+The n150cc rivals now use a second generation of networks, which has its own folder: [`neural-2`](neural-2/README.md).
 
-## Which file is in the game
+The rest of this folder is about the first one, a small network (64 inputs, 48 hidden units, 3 outputs, 3,267 numbers) that they used before. It has the code, saved weights and logs behind it, and the game's tests. Plain Node.js, no packages needed except for the browser tests.
+
+## Which file is which
 - `js/brain.js` is `runs/rA.best.json`, rounded to 3 decimals. The saved runs keep 4 decimals, which is the most precise copy there is.
 - `js/brain-early.js` is `runs/z.json`: `runs/eA.best.json` with the senses it was never trained on switched off by `zero.js`. The game no longer loads it.
 

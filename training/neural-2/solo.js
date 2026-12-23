@@ -1,0 +1,4 @@
+/* node solo.js mind,mind [bare]: alone on every map with each vehicle, traffic and all (bare: without traffic); mean time over the race */
+const G=require('./game.js'),fs=require('fs');const [,,ms,bare]=process.argv;
+if(bare)Traffic.create=()=>[];
+for(const n of ms.split(',')){const mind=n==='old'?Brain:n==='planner'?n:Neural.load(JSON.parse(fs.readFileSync(n)));const row=[];for(const m of G.MAPS){Track.use(m);let t=0,sp=0,bo=0;for(let k=0;k<6;k++){const rd=G.rng(k+70),race=Race.create([{character:0,mind,vehicle:k,bike:G.RIDES[k].bike,stats:G.RIDES[k].stats}],rd,{laps:G.LAPS[m],items:false});race.running=true;const r=race.racers[0];let w=0;while(r.finishTime==null&&race.time<250){Race.step(race);race.fx.length=race.events.length=0;if(r.boost>0)bo++;if(r.spin>0&&!w)sp++;w=r.spin>0}t+=r.finishTime??250}row.push(m.slice(0,4)+' '+(t/6).toFixed(1)+' ('+(sp/6).toFixed(1)+' sp, '+(bo/60/t*100).toFixed(0)+'%b)')}console.log(n.split('/').pop().padEnd(14),row.join('  '))}

@@ -1,6 +1,6 @@
 # Sunway Racers
 
-A bright, cartoony 3D kart racer that runs in the browser. Pick one of twelve characters and one of six vehicles, choose a cup, and race eight computer drivers for two laps on each of its tracks. There are two cups and seven tracks.
+A bright, cartoony 3D kart racer that runs in the browser. Pick one of twelve characters and one of six vehicles, choose a cup, and race eight computer drivers on each of its tracks. There are two cups and seven tracks.
 
 It is plain HTML, CSS and JavaScript, drawn with [three.js](https://threejs.org/). There is nothing to build or install.
 
@@ -43,13 +43,15 @@ A longer drift gives a bigger boost. Driving close behind another kart builds up
 | 50cc | 80% | Follow simple rules, and ease off when you fall behind |
 | 100cc | 90% | Follow a smooth line, drift, and dodge bananas |
 | 150cc | 100% | Plan about two seconds ahead, several times a second |
-| n150cc | 100% | Driven by a trained neural network |
+| n150cc | 100% | Driven by neural networks, one trained for each track |
+
+**Spectate** is in the same menu. Pick any track and watch nine neural network drivers race at n150cc. Press <kbd>←</kbd> <kbd>→</kbd> or <kbd>A</kbd> <kbd>D</kbd> to switch which racer the cameras follow, or click a name in the race order.
 
 ## Cups and tracks
 
 A cup is one race on each of its tracks, in the order shown.
 
-### Classic Cup
+### Classic Cup (two laps each)
 
 | Track | Lap | What to expect |
 | --- | --- | --- |
@@ -57,7 +59,7 @@ A cup is one race on each of its tracks, in the order shown.
 | Pelican Coast | 3.0 km | A seaside town at sunset, a cliff highway with slow traffic, tunnels, a bridge and a pier |
 | Sunway Loop | 1.7 km | A sunny island circuit with no traffic |
 
-### Prototype Cup
+### Prototype Cup (one lap each)
 
 | Track | Lap | What to expect |
 | --- | --- | --- |
@@ -103,7 +105,8 @@ Drive through an item box to get one.
 | `ways.js` | Which route each rival takes where there is a choice |
 | `traffic.js`, `highway.js` | Slow traffic, two-way traffic and cows |
 | `original.js`, `cruiser.js`, `planner.js` | The 50cc, 100cc and 150cc rivals |
-| `driver.js`, `brain.js` | The neural network rivals: the code that runs the network, and its trained weights |
+| `neural.js`, `brain-2.js` | The n150cc rivals: the code that runs their networks, and the trained weights |
+| `driver.js`, `brain.js` | Hands each rival to its driver. Also holds the first neural network, which n150cc used before |
 | `brain-early.js` | Weights from an earlier network, kept for reference. The game does not load them |
 | `tactics.js` | When rivals use their power-ups |
 | `world.js`, `coast.js`, `redwood.js` | Scenery for Sunway Loop, Pelican Coast and Redwood Ramble |
@@ -114,6 +117,6 @@ Drive through an item box to get one.
 | `cinema.js` | The cameras that film the race after you finish |
 | `audio.js` | Sound effects and music, all generated in code |
 
-The network has 64 inputs, one hidden layer of 48 and 3 outputs (steer, drift, brake), which makes 3,267 weights. It uses the same controls as a player. Hand-written code takes over around traffic and in the tightest places.
+Each n150cc network has 282 inputs, hidden layers of 128 and 96, and 3 outputs (steer, drift, brake). It does all the driving with the same controls as a player, with no extra speed and no catch-up. `ways.js` picks its route and `tactics.js` uses its power-ups.
 
-[`training/`](training/README.md) has the code that trained the network, the saved weights and logs, and the game's tests.
+[`training/`](training/README.md) has the code that trained the networks, the final weights, and the game's tests.

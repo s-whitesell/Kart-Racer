@@ -1,0 +1,4 @@
+// node line.js mind map: one kart alone, second lap: speed, boost and heading off the road every 60 m
+const G=require('./game.js'),fs=require('fs');Traffic.create=()=>[];const [,,f,map]=process.argv;const mind=f==='planner'?f:Neural.load(JSON.parse(fs.readFileSync(f)));Track.use(map);const race=Race.create([{character:0,mind,vehicle:0,stats:G.RIDES[0].stats}],G.rng(3),{laps:9,items:false});race.running=true;const r=race.racers[0],b={};
+while(r.progress<3*Track.L&&race.time<300){const p=r.progress;Race.step(race);if(p<Track.L)continue;const o=b[Math.floor(r.s/60)*60]||={n:0,v:0,b:0,d:0,k:0,a:0};o.n++;o.v+=(r.progress-p)*60;o.b+=r.boost>0;o.d+=!!r.drift;o.k+=Math.abs(Track.pts[r.idx].k)*1000;o.a+=Math.abs(Track.wrapAngle(r.vh-Track.pts[r.idx].h))}
+console.log(f);console.log(Object.entries(b).map(([s,o])=>`${s}:${(o.v/o.n).toFixed(0)}/${(o.b/o.n*100).toFixed(0)}%b/${(o.d/o.n*100).toFixed(0)}%d/k${(o.k/o.n).toFixed(0)}`).join('  '))

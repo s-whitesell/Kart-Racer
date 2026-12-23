@@ -1,0 +1,5 @@
+// node stoch.js net map n std temp : is the network better when it samples its presses as in training?
+const G=require('./game.js'),fs=require('fs');const {run}=require('./race.js');const [,,f,map,n,std,temp]=process.argv;const mind=Neural.load(JSON.parse(fs.readFileSync(f)));const seen=new Float32Array(Neural.INPUTS);const rd=G.rng(9);const g=()=>Math.sqrt(-2*Math.log(rd()+1e-12))*Math.cos(6.2831853*rd());
+const pick=v=>+temp?rd()<1/(1+Math.exp(-v/temp)):v>0;
+if(process.argv[7]!=='game')Neural.think=(race,r)=>{if((process.argv[7]==='sync'?r.ai.t2=(r.ai.t2??-1)+1:r.ai.tick++)%3)return;seen.fill(0);Neural.observe(race,r,seen);const y=Neural.infer(mind,seen);Neural.press(r,y[0]+std*g(),pick(y[1]),pick(y[2]))};
+const rows=[];for(let q=0;q<+n;q++)rows.push(...run(map,Array(9).fill(mind),5000+q));const m=k=>(rows.reduce((s,r)=>s+r[k],0)/rows.length).toFixed(2);console.log(map,'std',std,'temp',temp,process.argv[7]||'','time',m('time'),'hazard',m('hazard'),'item',m('item'),'knocks',m('knocks'),'rail',m('rail'),'boost',m('boost'))

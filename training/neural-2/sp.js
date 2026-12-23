@@ -1,0 +1,2 @@
+// node sp.js '{"W":32}' map n : full races of the planner with other settings
+const G=require('./game.js'),{run}=require('./race.js');const [,,j,map,n]=process.argv;Object.assign(Planner.P,JSON.parse(j));const rows=[];let ms=0;for(let q=0;q<n;q++){const o=run(map,Array(9).fill('planner'),5000+q);ms+=o.ms/n;rows.push(...o)}const m=k=>(rows.reduce((s,r)=>s+r[k],0)/rows.length).toFixed(2);console.log(map,j,'time',m('time'),'hazard',m('hazard'),'item',m('item'),'knocks',m('knocks'),'rail',m('rail'),'boost',m('boost'),'ms',ms.toFixed(1))
