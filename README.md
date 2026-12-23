@@ -30,6 +30,8 @@ You need an internet connection, because three.js (version 0.160.0) and the font
 | Pause | <kbd>P</kbd> or <kbd>Esc</kbd> |
 | Mute | <kbd>M</kbd> |
 
+When you finish, the computer takes over your kart and roaming cameras follow the rest of the race. Choose **Watch race** to put the scoreboard away.
+
 Touchscreens get on-screen buttons, and the kart accelerates by itself.
 
 A longer drift gives a bigger boost. Driving close behind another kart builds up a windstream that raises your top speed.
@@ -84,6 +86,9 @@ Drive through an item box to get one.
 | `kit.js`, `characters.js`, `vehicles.js` | The modelling kit, and the characters and vehicles built with it |
 | `items.js`, `powerups.js` | Power-up models and visual effects |
 | `alert.js`, `pins.js` | Warnings about shots from behind, and faces on the minimap |
+| `cinema.js` | The cameras that film the race after you finish |
 | `audio.js` | Sound effects and music, all generated in code |
 
 The network has 64 inputs, one hidden layer of 48 and 3 outputs (steer, drift, brake), which makes 3,267 weights. It uses the same controls as a player. A hand-written reflex steers it around traffic.
+
+[`training/`](training/README.md) has the code that trained the network, the saved weights and logs, and the game's tests.

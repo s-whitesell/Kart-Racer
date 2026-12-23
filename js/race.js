@@ -626,7 +626,7 @@
       for (const r of racers) pickup(race, r);
     }
     race.time += DT;
-    if (race.player && race.player.finishTime != null) {
+    if (race.player && race.player.finishTime != null && !race.result) {
       race.over = true; race.running = false;
       race.result = standings(race).map((r, i) => ({
         place: i + 1, id: r.id, character: r.character, vehicle: r.vehicle, isPlayer: !!r.isPlayer, type: r.type,
@@ -637,5 +637,12 @@
     return false;
   }
 
-  globalThis.Race = { create, step, standings, aim, backward, odds, LAPS, DT, K };
+  /* After the player's race is run: the computer takes their wheel and everybody drives on. race.result stays as it was */
+  function goOn(race, mind, skill) {
+    const p = race.player;
+    Object.assign(p, { auto: true, skill, aiming: false, input: { steer: 0, gas: true, brake: false, drift: false, item: false, back: false } });
+    p.ai.mind = mind; race.over = false; race.running = true;
+  }
+
+  globalThis.Race = { create, goOn, step, standings, aim, backward, odds, LAPS, DT, K };
 }

@@ -86,6 +86,14 @@ kbd{font:800 14px Overpass,sans-serif;background:#fff;color:var(--ink);text-shad
 #board img{width:38px;height:38px;object-fit:contain}
 #board strong{font-weight:800;display:block}#board small{font-size:13px;font-weight:600}
 #board span:last-child{font-variant-numeric:tabular-nums;font-weight:800;text-align:right;font-size:15px}
+#result .row{gap:9px;align-items:center}#result .row button{padding-inline:12px;font-size:16px}#result .row .go{font-size:20px}
+/* Scoreboard put away: a bar at the bottom, and the live order at the side */
+[data-screen=result][data-watch] #hud{display:block;pointer-events:none}
+[data-watch] :is(#lapsign,#item,#place,#speed,#keys,#touch,#banner,#pause){display:none!important}
+[data-watch] #ranks{top:16px;width:206px;display:block}
+[data-watch] #result{align-items:end!important;justify-items:center!important;pointer-events:none}
+[data-watch] #result .card{width:auto;padding:10px 16px;animation:none;pointer-events:auto}
+[data-watch] :is(#board,#resultnote,#resulthead){display:none}[data-watch] .row{margin:0}
 .row{display:flex;gap:14px;justify-content:center;flex-wrap:wrap;margin-top:6px}.row .plain{color:var(--ink)}
 
 /* Touch driving */
@@ -104,6 +112,7 @@ kbd{font:800 14px Overpass,sans-serif;background:#fff;color:var(--ink);text-shad
   .side{gap:12px}.tiles{gap:8px}.tiles button{max-height:14vh}.plate b{font-size:26px}.plate{padding:6px 18px 4px;font-size:14px}
 }
 @media (max-width:760px){
+  [data-watch] #ranks{width:124px}
   #banner{inset:27% 0 auto;font-size:clamp(44px,12vmin,90px)}
   #keys{inset:58px 190px auto 160px;font-size:13px;line-height:1.9}#speed{display:none}
   #ranks{width:116px}#order li{grid-template-columns:20px 26px minmax(0,1fr);height:26px}#order li span{display:none}

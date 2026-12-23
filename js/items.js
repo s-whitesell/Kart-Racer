@@ -511,7 +511,7 @@
       solid(pointers, x, y + 1.4 + hop * big, z, headed(Math.atan2(camera.position.x - x, camera.position.z - z)), big * (k < 0 ? 0.75 : 1));
     }
     function drawAim(r, dt, t) {
-      if (!r || r.held !== 'lob' || r.roll > 0 || r.spin > 0) { mark.on = false; return; }
+      if (!r || r.auto || r.held !== 'lob' || r.roll > 0 || r.spin > 0) { mark.on = false; return; }
       const to = Race.aim(r, Race.backward(r)), k = mark.on && Math.hypot(to.x - mark.x, to.z - mark.z) < 30 ? 1 - Math.exp(-16 * dt) : 1;
       mark.on = true; mark.x += (to.x - mark.x) * k; mark.y += (to.y - mark.y) * k; mark.z += (to.z - mark.z) * k;
       target(mark.x, mark.y, mark.z, t, -1, 0.55);

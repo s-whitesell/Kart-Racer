@@ -25,7 +25,7 @@
     drawMap();
   }
 
-  const effects = Effects.create(world.scene, camera), alert = Alert.create(world.scene);
+  const effects = Effects.create(world.scene, camera), alert = Alert.create(world.scene), cinema = Cinema.create(camera, () => world.place, calm);
 
   /* ---------- pick-screen turntable and portraits ---------- */
   const stage = new THREE.Scene(), stageCam = new THREE.PerspectiveCamera(28, 1, 0.1, 60), turntable = new THREE.Group();
@@ -63,7 +63,7 @@
   let faces = [], mugs = [];
 
   /* ---------- game state ---------- */
-  let screen = 'loading', race = null, views = [], chosen = 0, ride = 0, clock = 0, spare = 0, count = 0, camHead = 0, shown = {}, orbit = 0, shake = 0, boardAt = 0, hintTimer;
+  let screen = 'loading', race = null, views = [], chosen = 0, ride = 0, clock = 0, spare = 0, count = 0, camHead = 0, shown = {}, encore = 0, shake = 0, boardAt = 0, hintTimer;
   const show = name => { screen = name; document.body.dataset.screen = name; };
 
   function placeRacers(grid) {
@@ -110,6 +110,7 @@
   }
 
   function toMenu() {
+    encore = 0; watching(false);
     Track.use?.(TRACKS[0]);
     Sound.engine(null); Sound.music(false);
     placeRacers(lineUp());
@@ -117,6 +118,7 @@
   }
 
   function startRace(at = 0) {
+    encore = 0; watching(false);
     leg = at; Track.use?.(TRACKS[leg]);
     placeRacers(lineUp(chosen, ride));
     const p = race.player;
@@ -139,10 +141,28 @@
     $('board').innerHTML = rows.map(r => `<li class="${r.isPlayer ? 'me' : ''}"><b>${r.place}${ORD(r.place)}</b><img src="${faces[r.character]}" alt="">
       <span><strong>${cast[r.character].name}${r.isPlayer ? ' (you)' : ''}</strong><small>${rides[r.vehicle].name}</small></span>
       <span>${r.time != null ? clockText(r.time) : `Lap ${r.lap}, ${Math.ceil(r.toGo)} m left`}</span></li>`).join('');
-    orbit = 0; confetti = 90;
+    confetti = 90; banner(''); Race.goOn(race, mode.mind, mode.skill?.[1]); cinema.start(); encore = 2;
     hud(true); show('result');
     boardAt = performance.now();
     $('resulthead').focus({ preventScroll: true });       // not the button: a held drift key would press it
+  }
+
+  /* The race goes on behind the scoreboard. The board keeps the places the player finished with; put away, it makes room for the live order */
+  function watching(on) {
+    document.body.toggleAttribute('data-watch', on); $('watch').textContent = on ? 'Scoreboard' : 'Watch race'; $('watch').setAttribute('aria-pressed', on);
+    if (on) hud(true);
+  }
+  function drift(dt) {
+    if (encore > 0 && (encore -= dt) <= 0) Sound.music(true);     // after the fanfare
+    spare += dt;
+    while (spare >= Race.DT) { spare -= Race.DT; Race.step(race); }
+    race.events.length = race.honks.length = 0;                  // nobody is driving: no horns or bumps in the player's ear
+    return spare / Race.DT;
+  }
+  /* Slide the picture into the part of the screen the scoreboard leaves free */
+  function frameUp(on) {
+    const box = on && !document.body.hasAttribute('data-watch') ? document.querySelector('#result .card').getBoundingClientRect() : null, free = box ? box.left : 0;
+    if (free > 200) camera.setViewOffset(innerWidth, innerHeight, (innerWidth - free) / 2, 0, innerWidth, innerHeight); else if (camera.view?.enabled) camera.clearViewOffset();
   }
 
   /* ---------- drawing racers ---------- */
@@ -246,13 +266,6 @@
     const want = (tall ? 74 : 62) + (calm ? 0 : (r.boost > 0 ? 12 : 0) + r.draft * 5);
     camera.fov += (want - camera.fov) * (1 - Math.exp(-7 * dt)); camera.updateProjectionMatrix();
   }
-  function circle(target, dist, up, angle, side) {      // side shifts the subject clear of the panel
-    const wide = innerWidth > 760 ? side : 0;
-    camera.position.set(target.x + Math.sin(angle) * dist, target.y + up, target.z + Math.cos(angle) * dist);
-    camera.lookAt(target.x + Math.cos(angle) * wide, target.y + 1.4, target.z - Math.sin(angle) * wide);
-    if (Math.abs(camera.fov - 50) > 0.01) { camera.fov = 50; camera.updateProjectionMatrix(); }
-  }
-
   /* ---------- heads-up display ---------- */
   const mapCv = $('map');
   let mapFit = null, mapAt = 0;
@@ -312,11 +325,11 @@
     hudAt = now;
     $('lap').textContent = `Lap ${Math.min(Race.LAPS, p.laps + 1)}/${Race.LAPS}`;
     [...$('order').children].forEach((li, i) => {
-      const r = order[i], c = cast[r.character], key = `${r.id},${r.laps}`;
+      const r = order[i], c = cast[r.character], key = `${r.id},${r.laps},${r.finishTime != null}`;
       if (li.dataset.key === key) return;
       li.dataset.key = key; li.className = r.isPlayer ? 'me' : '';
       const [n, img, name, lap] = li.children;
-      n.textContent = i + 1; img.src = faces[r.character]; name.textContent = c.name; lap.textContent = r.finishTime != null ? 'Done' : `Lap ${Math.min(Race.LAPS, r.laps + 1)}`;
+      n.textContent = i + 1; img.src = faces[r.character]; name.textContent = c.name; lap.textContent = r.finishTime != null ? clockText(r.finishTime, 1) : `Lap ${Math.min(Race.LAPS, r.laps + 1)}`;
     });
   }
 
@@ -344,7 +357,7 @@
   });
   addEventListener('keyup', e => { if (MAP[e.code]) keys.delete(MAP[e.code]); });
   addEventListener('blur', () => { keys.clear(); pause(); });
-  document.addEventListener('visibilitychange', () => { if (document.hidden && screen === 'race') pause(); });
+  document.addEventListener('visibilitychange', () => { if (document.hidden && screen === 'race') pause(); else if (screen === 'result') Sound.music(!document.hidden && encore <= 0); });
   addEventListener('contextmenu', e => { if (screen === 'race') e.preventDefault(); });
   document.querySelectorAll('#touch button').forEach(b => {
     const off = () => (/left|right/.test(b.dataset.k) ? [...b.parentElement.children] : [b]).forEach(o => { keys.delete(o.dataset.k); o.classList.remove('on'); });
@@ -415,6 +428,7 @@
   $('vehok').onclick = () => startRace(0);
   $('next').onclick = () => { if (performance.now() - boardAt > 700) startRace(leg + 1); };
   $('again').onclick = () => { if (performance.now() - boardAt > 700) startRace(leg + 1 < TRACKS.length ? leg : 0); };
+  $('watch').onclick = () => { if (performance.now() - boardAt > 700) watching(!document.body.hasAttribute('data-watch')); };
   $('tomenu').onclick = toMenu;
   $('quit').onclick = toMenu;
   $('resume').onclick = resume;
@@ -445,7 +459,7 @@
 
   function frame(dt, t) {
     let a = 1;
-    if (screen === 'race') a = advance(dt);
+    if (screen === 'race') a = advance(dt); else if (screen === 'result') a = drift(dt);
     if (screen === 'character' || screen === 'vehicle') {
       const box = $(screen === 'character' ? 'charstage' : 'vehstage').getBoundingClientRect(), v = stage.userData.view;
       if (!calm) turntable.rotation.y += dt * 0.55;
@@ -458,7 +472,8 @@
       return;
     }
     renderer.setScissorTest(false); renderer.setViewport(0, 0, innerWidth, innerHeight);
-    const live = screen === 'race' ? dt : 0;
+    const live = screen === 'race' || screen === 'result' ? dt : 0;
+    frameUp(screen === 'result');
     let focus = race.player;
     if (screen === 'menu') {
       focus = Track.point(-14, 0);
@@ -466,7 +481,7 @@
       camera.position.set(focus.x + Math.sin(focus.h + sway) * back, focus.y + 4.2, focus.z + Math.cos(focus.h + sway) * back);
       camera.lookAt(focus.x, focus.y + (innerWidth > innerHeight ? 2.6 : 3), focus.z);
       if (camera.fov !== 50) { camera.fov = 50; camera.updateProjectionMatrix(); }
-    } else if (screen === 'result') { orbit += calm ? 0 : dt * 0.25; circle({ x: focus.x, y: focus.y, z: focus.z }, 9.5, 3.2, focus.h + 0.6 + orbit, 2.6); }
+    } else if (screen === 'result') focus = cinema.update(race, a, dt);
     else if (screen === 'race') chase(a, dt);
     views.forEach((v, i) => pose(v, race.racers[i], a, live));
     if (screen !== 'paused') { particles(dt); exhaust(dt); }
@@ -475,6 +490,7 @@
     else if (screen !== 'paused') alert.hide();
     if (screen !== 'paused') { effects.update(race, views, screen === 'race' || screen === 'result' ? dt : 0, t); race.fx.length = 0; }
     renderer.render(world.scene, camera);
+    if (screen === 'result' && document.body.hasAttribute('data-watch')) hud();
     if (screen === 'race') { hud(); ItemHud.update(race.player); Sound.engine(race.player, race, keys.has('behind') && count <= 0); }
   }
 
@@ -482,7 +498,7 @@
   if (touchy.matches) Planner.P.W = 8;
   let slow = 0, seen = 0;
   function tune(ms) {
-    if (screen !== 'race' || ms > 400) return;
+    if (screen !== 'race' && screen !== 'result' || ms > 400) return;
     slow += ms; if (++seen < 50) return;
     const avg = slow / seen; slow = seen = 0;
     if (avg < 23) return;

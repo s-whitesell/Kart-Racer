@@ -652,7 +652,7 @@
       for (const id in built) built[id].group.visible = built[id] === now;
       scene.background.set(now.sky); scene.fog.color.set(now.sky); [scene.fog.near, scene.fog.far] = now.fog;
     });
-    return { scene, get sun() { return now.sun; }, update: (...args) => now.update(...args) };
+    return { scene, get place() { return now.group; }, get sun() { return now.sun; }, update: (...args) => now.update(...args) };
   }
 
   globalThis.World = { create, sets: { sunway }, tools: { Batch, shape, unitBall, saucer, canvas, texture, fitText, makePlants, makeSun, smooth, lerp, clamp01, decal } };
