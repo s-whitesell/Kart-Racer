@@ -1,6 +1,6 @@
 # Sunway Racers
 
-A bright, cartoony 3D kart racer that runs in the browser. Pick one of twelve characters and one of six vehicles, then race eight computer drivers over two laps on each of three tracks.
+A bright, cartoony 3D kart racer that runs in the browser. Pick one of twelve characters and one of six vehicles, choose a cup, and race eight computer drivers for two laps on each of its tracks. There are two cups and seven tracks.
 
 It is plain HTML, CSS and JavaScript, drawn with [three.js](https://threejs.org/). There is nothing to build or install.
 
@@ -45,20 +45,36 @@ A longer drift gives a bigger boost. Driving close behind another kart builds up
 | 150cc | 100% | Plan about two seconds ahead, several times a second |
 | n150cc | 100% | Driven by a trained neural network |
 
-## Tracks
+## Cups and tracks
 
-The tracks are raced in this order.
+A cup is one race on each of its tracks, in the order shown.
+
+### Classic Cup
 
 | Track | Lap | What to expect |
 | --- | --- | --- |
-| Redwood Ramble | 3.3 km | A plaza town, a two-way highway through redwoods, roadworks, and a farm valley with crossing cows |
+| Redwood Ramble | 3.3 km | A town with blocks of houses to weave between, a two-way highway through redwoods, roadworks, and an open farm field with crossing cows |
 | Pelican Coast | 3.0 km | A seaside town at sunset, a cliff highway with slow traffic, tunnels, a bridge and a pier |
 | Sunway Loop | 1.7 km | A sunny island circuit with no traffic |
 
-Redwood Ramble has two places where you choose your way:
+### Prototype Cup
 
-- **The alley** runs behind the houses on the way out of town. It is narrow, but has no traffic and a row of five boost strips.
-- **The open field** in the farm valley has several dirt paths, with boost strips and item boxes along them. Grass slows you a little and mud slows you a lot. A boost carries you over grass, and a star over both. Hit a knoll fast and you take off.
+| Track | Lap | What to expect |
+| --- | --- | --- |
+| Tokyo Afterglow | 2.9 km | Neon streets after rain, an arcade that is one big pinball table, a level crossing with trains, and an expressway through two skyscrapers |
+| Frostfire Fjord | 3.0 km | A volcanic island on a winter night, with geysers, a slippery glacier cave, falling lava bombs and waves on a black beach |
+| Gaslight Bayou | 2.6 km | An old quarter at dusk, a haunted cemetery, a paddle steamer to drive through, an alligator swamp and a carnival parade |
+| Copperhead Canyon | 3.1 km | A desert town, freight trains, a mine with runaway carts, a slot canyon, tumbleweeds and a dust devil |
+
+### Choosing your way
+
+Some tracks let you pick a route, and the rivals choose for themselves each lap:
+
+- **Redwood Ramble:** any street through the town, including a narrow alley with boost strips, and several dirt paths across the field. Grass slows you a little and mud slows you a lot. Ramps in the field launch you over muddy pits.
+- **Tokyo Afterglow:** a lantern lane beside the avenue.
+- **Frostfire Fjord:** a geyser can throw you onto a high road along the cliff.
+- **Gaslight Bayou:** the back row between the tombs, then two boardwalks through the swamp or the mud between them.
+- **Copperhead Canyon:** a wash under the railway, a crystal shaft beside the mine, and a jump across the canyon. Use a boost on the jump, or you may fall short.
 
 ## Power-ups
 
@@ -81,20 +97,23 @@ Drive through an item box to get one.
 | --- | --- |
 | `main.js` | Screens, input, cameras, on-screen display and the main loop |
 | `race.js` | Race rules, driving physics, collisions and power-up behaviour, in fixed 60 Hz steps with no drawing |
-| `track.js` | The shape of each track, its boost strips and item boxes, and Redwood Ramble's alley and field |
-| `ways.js` | Which way each rival takes through the alley and the field |
+| `track.js` | The cups, the Classic Cup's track shapes, and the maths every track shares |
+| `tokyo-plan.js`, `iceland-track.js`, `bayou-track.js`, `canyon-track.js` | The shape and moving hazards of each Prototype Cup track |
+| `elements.js` | Geysers, ice, waves and lava bombs |
+| `ways.js` | Which route each rival takes where there is a choice |
 | `traffic.js`, `highway.js` | Slow traffic, two-way traffic and cows |
 | `original.js`, `cruiser.js`, `planner.js` | The 50cc, 100cc and 150cc rivals |
 | `driver.js`, `brain.js` | The neural network rivals: the code that runs the network, and its trained weights |
 | `brain-early.js` | Weights from an earlier network, kept for reference. The game does not load them |
 | `tactics.js` | When rivals use their power-ups |
 | `world.js`, `coast.js`, `redwood.js` | Scenery for Sunway Loop, Pelican Coast and Redwood Ramble |
+| `tokyo.js`, `iceland.js`, `bayou.js`, `canyon.js` | Scenery for the Prototype Cup tracks |
 | `kit.js`, `characters.js`, `vehicles.js` | The modelling kit, and the characters and vehicles built with it |
 | `items.js`, `powerups.js` | Power-up models and visual effects |
 | `alert.js`, `pins.js` | Warnings about shots from behind, and faces on the minimap |
 | `cinema.js` | The cameras that film the race after you finish |
 | `audio.js` | Sound effects and music, all generated in code |
 
-The network has 64 inputs, one hidden layer of 48 and 3 outputs (steer, drift, brake), which makes 3,267 weights. It uses the same controls as a player. Hand-written code steers it around traffic and through the alley.
+The network has 64 inputs, one hidden layer of 48 and 3 outputs (steer, drift, brake), which makes 3,267 weights. It uses the same controls as a player. Hand-written code takes over around traffic and in the tightest places.
 
 [`training/`](training/README.md) has the code that trained the network, the saved weights and logs, and the game's tests.

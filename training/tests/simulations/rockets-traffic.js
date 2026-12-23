@@ -1,4 +1,4 @@
-const fs=require('fs'),vm=require('vm'),A=require('assert');const S=(__dirname+'/../../../js/');for(const f of ['track','ways','highway','traffic','race','driver','brain','original','planner','cruiser','tactics'])vm.runInThisContext(fs.readFileSync(S+f+'.js','utf8'),{filename:f});
+const fs=require('fs'),vm=require('vm'),A=require('assert');const S=(__dirname+'/../../../js/');for(const f of ['track','tokyo-plan','iceland-track','bayou-track','canyon-track','elements','ways','highway','traffic','race','driver','brain','original','planner','cruiser','tactics'])vm.runInThisContext(fs.readFileSync(S+f+'.js','utf8'),{filename:f});
 const K=Race.K,st={speed:1,accel:1,handling:1,weight:1};Track.use('coast');const mk=n=>{const r=Race.create(Array.from({length:n},(_,i)=>({character:i,vehicle:0,stats:st,isPlayer:i===0,mind:'original'})),()=>.4,{items:false});r.running=true;r.racers.forEach(x=>{if(x.id)x.auto=true});return r};
 Driver.think=()=>{};Tactics.useItem=()=>{};
 const put=(r,s,d,v=0)=>{const p=Track.point(s,d),j=Track.project(p.x,p.z);Object.assign(r,{x:p.x,z:p.z,px:p.x,pz:p.z,y:j.y,h:p.h,vh:p.h,v,idx:j.i,s:j.s,d:j.d,progress:s})};
