@@ -1,6 +1,6 @@
 # Sunway Racers
 
-A bright, cartoony 3D kart racer that runs in the browser. Pick one of thirteen characters and one of six vehicles, choose a cup, and race eight computer drivers on each of its tracks. There are three cups and nine tracks.
+A bright, cartoony 3D kart racer that runs in the browser. Pick one of fifteen characters and one of six vehicles, choose a cup, and race eight computer drivers on each of its tracks. There are three cups and nine tracks.
 
 It is plain HTML, CSS and JavaScript, drawn with [three.js](https://threejs.org/). There is nothing to build or install.
 

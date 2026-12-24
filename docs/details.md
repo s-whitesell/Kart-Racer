@@ -10,17 +10,19 @@ Characters differ only in looks. Speed, acceleration, handling and weight come f
 | --- | --- |
 | Puddles | Duck in a propeller beanie |
 | Sprocket | Boxy little repair robot |
-| Needles | Cactus with a prize-winning bloom |
+| Fitch | Loan shark, very reasonable rates |
 | Mochi | Rabbit, owns the hat now |
 | Bruno | Bull, china shop owner |
-| Inka | Octopus, eight hands on the wheel |
-| Orbit | Astronaut on shore leave |
+| Cassi | Gorgon, keeps her shades on for you |
+| Byte | T. rex, arms sold separately |
 | Fizzwick | Wizard, licence pending |
 | Ember | Fox with a getaway tail |
 | Historia | Queen bee, expects you to move |
 | Scuttle | Ghost pirate, went down with the ship |
 | Hemlock | Witch, out of potion volunteers |
 | Riff | Skeleton rockstar on an afterlife tour |
+| Gertrud | Viking grandma, knits her own chain mail |
+| Flurry | Yeti, moved south for the weather |
 
 ## Speed classes
 
