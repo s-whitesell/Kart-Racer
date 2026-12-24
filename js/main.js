@@ -107,10 +107,16 @@
   }
   const keep = ({ skill, seen }) => store.set(levelKey(), kept[mode.name] = `${skill.toFixed(3)},${seen}`);
   const outOf100 = v => Math.round(Math.max(0, Math.min(1, v)) * 100);
-  /* The L key: everybody by place, with their level and how far ahead of the player they are. The player only has one in Rivals mode */
+  /* The L key: everybody from the highest level down, with their place in the race and how far ahead of the player they are. The player
+     only has a level in Rivals mode, and is last without one. A number moves once the level is most of a point away from it, and equal
+     ones keep their order, so that two close drivers do not keep changing places */
+  let ranked = [];
   function levels(order) {
     const on = meter && screen === 'race'; $('levels').hidden = !on; if (!on) return;
-    $('levels').innerHTML = order.map(r => { const mine = r === race.player, v = mine ? race.coach?.skill : r.ai.level, far = Math.round(r.progress - race.player.progress); return `<li class="${mine ? 'me' : ''}"><img src="${faces[r.character]}" alt=""><i><u style="width:${v == null ? 0 : outOf100(v)}%"></u></i><b>${v == null ? '' : outOf100(v)}</b><span>${mine ? 'you' : `${far > 0 ? '+' : ''}${far} m`}</span></li>`; }).join('');
+    if (ranked[0]?.race !== race) ranked = order.map(r => ({ race, r, points: null }));
+    for (const row of ranked) { const v = row.r === race.player ? race.coach?.skill : row.r.ai.level; if (v != null && !(Math.abs(v * 100 - row.points) < 0.8 && row.points != null)) row.points = outOf100(v); }
+    ranked.sort((a, b) => (b.points ?? -1) - (a.points ?? -1));
+    $('levels').innerHTML = ranked.map(({ r, points }) => { const mine = r === race.player, place = order.indexOf(r) + 1, far = Math.round(r.progress - race.player.progress); return `<li class="${mine ? 'me' : ''}"><em>${place}${ORD(place)}</em><img src="${faces[r.character]}" alt=""><i><u style="width:${points ?? 0}%"></u></i><b>${points ?? ''}</b><span>${mine ? 'you' : `${far > 0 ? '+' : ''}${far} m`}</span></li>`; }).join('');
   }
   /* A cup is one race on each of its tracks, in order. Tracks still without scenery wait outside */
   const CUPS = Track.cups().map(c => ({ ...c, tracks: c.tracks.filter(t => World.sets[t.id]) })).filter(c => c.tracks.length);

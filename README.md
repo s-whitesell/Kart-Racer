@@ -51,7 +51,7 @@ Characters differ only in looks. Speed, acceleration, handling and weight come f
 | Orbit | Astronaut on shore leave |
 | Fizzwick | Wizard, licence pending |
 | Ember | Fox with a getaway tail |
-| Honoria | Queen bee, expects you to move |
+| Historia | Queen bee, expects you to move |
 | Scuttle | Ghost pirate, went down with the ship |
 | Hemlock | Witch, out of potion volunteers |
 | Riff | Skeleton rockstar on an afterlife tour |
@@ -67,7 +67,7 @@ Characters differ only in looks. Speed, acceleration, handling and weight come f
 
 In 50cc, 100cc and 150cc the rivals are the same driver, which plans about two seconds ahead several times a second. A level from 0 to 100 says how well it drives. No rival ever has a slower or faster kart than you could.
 
-**Rivals mode** is a checkbox under the classes. With it on, the game judges your driving as you race, and the rivals' levels move to match, within 0 to 60 in 50cc, 25 to 85 in 100cc and 50 to 100 in 150cc and n150cc. They also drive a little better when they are behind their place in the race, and worse when they are too far ahead, until the last fifth. Press <kbd>L</kbd> in a race to see everybody's level.
+**Rivals mode** is a checkbox under the classes. With it on, the game judges your driving as you race, and the rivals' levels move to match, within 0 to 60 in 50cc, 25 to 85 in 100cc and 50 to 100 in 150cc and n150cc. They also drive a little better when they are behind their place in the race, and worse when they are too far ahead, until the last fifth. Press <kbd>L</kbd> in a race to see everybody's level, highest first, with their place in the race.
 
 ### Spectate
 

@@ -245,7 +245,7 @@
       },
     },
     {
-      id: 'honoria', face: [2.2, 1.45], name: 'Honoria', tag: 'Queen bee, expects you to move', colors: ['#ffb300', '#3a1d14', '#c2185b'], paint: '#a85f08', trim: '#ffd54a',
+      id: 'historia', face: [2.2, 1.45], name: 'Historia', tag: 'Queen bee, expects you to move', colors: ['#ffb300', '#3a1d14', '#c2185b'], paint: '#a85f08', trim: '#ffd54a',
       build(pose) {
         const P = new Parts(), H = '#ffb300', K = '#3a1d14', R = '#c2185b', W = '#fff6e0', G = '#ffd54a', A = '#cdefff';
         legs(P, pose, { r: 0.1, color: K, shoe: R, foot: [0.16, 0.13, 0.28] });
