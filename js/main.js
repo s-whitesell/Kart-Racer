@@ -122,7 +122,7 @@
   }
   /* A cup is one race on each of its tracks, in order. Tracks still without scenery wait outside */
   const CUPS = Track.cups().map(c => ({ ...c, tracks: c.tracks.filter(t => World.sets[t.id]) })).filter(c => c.tracks.length);
-  let cup = CUPS[0], leg = 0;
+  let cup = CUPS[0], leg = 0, single = false;                  // single: one race on one track of the cup, without points
 
   /* Nine different characters: the player's pick plus eight rivals drawn from the rest of the cast (nine for the menu).
      The field stays at nine however large the cast: item odds depend on places */
@@ -157,7 +157,7 @@
   }
   function lights() {
     placeRacers(spectating ? lineUp() : regroup());
-    race.log = Racelog.create(race, { class: mode.name, classSpeed: mode.speed, classLevels: mode.levels, classRange: mode.range, rivalsMode: !!race.coach, cup: cup.id, leg: leg + 1, replay: sheets.length > leg, vehicle: rides[ride].name, character: cast[chosen].id },
+    race.log = Racelog.create(race, { class: mode.name, classSpeed: mode.speed, classLevels: mode.levels, classRange: mode.range, rivalsMode: !!race.coach, cup: cup.id, leg: leg + 1, single, replay: sheets.length > (single ? 0 : leg), vehicle: rides[ride].name, character: cast[chosen].id },
       () => ({ width: innerWidth, height: innerHeight, screenRatio: devicePixelRatio, pixelRatio: +quality.toFixed(2), shadows: world.shaded, planner: Planner.P.W, touch: touchy.matches, gpu }));
     if (spectating) { race.eye = race.racers[0]; cinema.start(); orbit.start(); }
     const p = eye();
@@ -177,14 +177,14 @@
     if (!spectating) sheets = [...sheets.slice(0, leg), rows.map(r => r.character)];      // a replay counts instead of the first try
     raceBoard = () => {
       $('resulthead').textContent = spectating ? `${cast[rows[0].character].name} wins!` : me.place === 1 ? 'You won the race!' : `You finished ${me.place}${ORD(me.place)}`;
-      $('resultnote').textContent = spectating ? `${mode.name}: ${Track.name}` : `${mode.name}, ${cup.name}, race ${leg + 1} of ${cup.tracks.length}: ${Track.name}. Positions as you crossed the line`;
-      $('next').textContent = !spectating ? 'Cup standings' : leg + 1 < cup.tracks.length ? 'Next race' : 'Choose a track';
-      $('board').innerHTML = rows.map(r => `<li class="${r === me ? 'me ' : ''}${spectating ? '' : 'scored'}"><b>${r.place}${ORD(r.place)}</b><img src="${faces[r.character]}" alt="">
+      $('resultnote').textContent = spectating ? `${mode.name}: ${Track.name}` : `${mode.name}, ${single ? 'single race' : `${cup.name}, race ${leg + 1} of ${cup.tracks.length}`}: ${Track.name}. Positions as you crossed the line`;
+      $('next').textContent = scored() ? 'Cup standings' : !single && leg + 1 < cup.tracks.length ? 'Next race' : 'Choose a track';
+      $('board').innerHTML = rows.map(r => `<li class="${r === me ? 'me ' : ''}${scored() ? 'scored' : ''}"><b>${r.place}${ORD(r.place)}</b><img src="${faces[r.character]}" alt="">
         <span><strong>${cast[r.character].name}${r.isPlayer ? ' (you)' : ''}</strong><small>${rides[r.vehicle].name}</small></span>
-        <span>${r.time != null ? clockText(r.time) : `${race.laps > 1 ? `Lap ${r.lap}, ` : ''}${Math.ceil(r.toGo)} m left`}</span>${spectating ? '' : `<b class="gain">+${Points.worth(r.place)}</b>`}</li>`).join('');
+        <span>${r.time != null ? clockText(r.time) : `${race.laps > 1 ? `Lap ${r.lap}, ` : ''}${Math.ceil(r.toGo)} m left`}</span>${scored() ? `<b class="gain">+${Points.worth(r.place)}</b>` : ''}</li>`).join('');
     };
     $('levelnote').textContent = race.coach ? `Rivals mode: your level went from ${outOf100(atStart)} to ${outOf100(race.coach.skill)}` : ''; if (race.coach) keep(race.coach);
-    $('watch').hidden = $('tabs').hidden = spectating; board('race'); if (!spectating) tally = setTimeout(() => board('cup'), 4000);
+    $('watch').hidden = spectating; $('tabs').hidden = !scored(); $('again').textContent = single ? 'Race again' : 'Replay'; board('race'); if (scored()) tally = setTimeout(() => board('cup'), 4000);
     confetti = 90; banner(''); if (race.player) { Race.goOn(race, mode.mind, race.coach ? Math.max(0, Math.min(1, race.coach.skill)) : mode.levels[1]); cinema.start(); } encore = 2;
     hud(true); show('result');
     boardAt = performance.now();
@@ -193,6 +193,7 @@
 
   /* The scoreboard has two sides: this race, then the cup, where the points just won are counted into the totals */
   let raceBoard, tally = 0, side = 'race';
+  const scored = () => !spectating && !single;                 // a race that counts for a cup
   function board(which) {
     clearTimeout(tally); side = which; boardAt = performance.now();
     $('tabrace').setAttribute('aria-pressed', which === 'race'); $('tabcup').setAttribute('aria-pressed', which === 'cup');
@@ -532,7 +533,7 @@
   }
   /* What is being raced, for the pause menu */
   function where() {
-    const lines = [`${spectating ? 'Watching ' : ''}${mode.name}${race.coach ? ', Rivals mode' : ''}`, cup.name, `${spectating ? 'Track' : 'Race'} ${leg + 1} of ${cup.tracks.length}: ${Track.name}`];
+    const lines = [`${spectating ? 'Watching ' : ''}${mode.name}${race.coach ? ', Rivals mode' : ''}`, ...(single ? ['Single race', Track.name] : [cup.name, `${spectating ? 'Track' : 'Race'} ${leg + 1} of ${cup.tracks.length}: ${Track.name}`])];
     $('where').replaceChildren(...lines.map((text, i) => Object.assign(document.createElement(i < 2 ? 'b' : 'span'), { textContent: text })));
   }
   function pause() { if (screen !== 'race' && screen !== 'watch') return; before = screen; race.log?.paused(); document.querySelectorAll('#touch .on').forEach(b => { b.classList.remove('on'); keys.delete(b.dataset.k); }); Sound.engine(null); Sound.music(false); where(); show('paused'); $('resume').focus(); }
@@ -576,17 +577,19 @@
     return `<svg viewBox="0 0 100 100" aria-hidden="true"><path d="M${d}Z"/><path d="M${d}Z"/></svg>`;
   }
   const TROPHY = '<svg class="trophy" viewBox="0 0 48 48" aria-hidden="true"><path d="M13 9H5c0 9 4 14 11 15M35 9h8c0 9-4 14-11 15" fill="none"/><path d="M12 5h24v12c0 8-5 13-12 13S12 25 12 17zM21 29h6v7h-6zM14 36h20v7H14z"/></svg>';
-  /* A driver picks a whole cup, a spectator any one track */
-  const signs = tag => CUPS.map(c => `<${spectating ? 'div' : 'button'} class="sign" style="--c:${c.color}"><b>${TROPHY}${c.name}</b><span class="stops">${c.tracks.map(t => `<${tag}>${outlines[t.id] ||= outline(t.id)}${t.name}</${tag}>`).join('')}</span></${spectating ? 'div' : 'button'}>`).join(''), outlines = {};
+  /* A driver picks a whole cup or any one track of it, a spectator one track */
+  const outlines = {};
   function toCups() {
-    $('cuphead').textContent = spectating ? `Watch ${mode.name}: choose a track` : 'Choose your cup';
-    $('cups').innerHTML = signs(spectating ? 'button' : 'span');
+    $('cuphead').textContent = spectating ? `Watch ${mode.name}: choose a track` : 'Choose a cup or one track';
+    $('cups').innerHTML = CUPS.map(c => `<div class="sign" style="--c:${c.color}">${spectating ? `<b>${TROPHY}${c.name}</b>` : `<button class="whole"><b>${TROPHY}${c.name}</b><span>Race all ${c.tracks.length}</span></button>`}
+      <span class="stops">${c.tracks.map(t => `<button>${outlines[t.id] ||= outline(t.id)}${t.name}</button>`).join('')}</span></div>`).join('');
     [...$('cups').children].forEach((sign, i) => {
-      if (!spectating) sign.onclick = () => { cup = CUPS[i]; Sound.play('click'); toCharacters(); };
-      else sign.querySelectorAll('button').forEach((b, k) => { b.onclick = () => { cup = CUPS[i]; Sound.play('click'); startRace(k); }; });
+      const pick = (alone, then) => () => { cup = CUPS[i]; single = alone; Sound.play('click'); then(); };
+      if (!spectating) sign.querySelector('.whole').onclick = pick(false, toCharacters);
+      sign.querySelectorAll('.stops button').forEach((b, k) => { b.onclick = spectating ? pick(false, () => startRace(k)) : pick(true, () => { leg = k; toCharacters(); }); });
     });
     show('cup');
-    const sign = $('cups').children[CUPS.indexOf(cup)]; (spectating ? sign.querySelectorAll('button')[Math.min(leg, cup.tracks.length - 1)] : sign).focus();
+    const sign = $('cups').children[CUPS.indexOf(cup)]; (spectating || single ? sign.querySelectorAll('.stops button')[Math.min(leg, cup.tracks.length - 1)] : sign.querySelector('.whole')).focus();
   }
   function toCharacters() { show('character'); pickCharacter(chosen); }
   function toVehicles() {
@@ -602,8 +605,8 @@
   $('charback').onclick = toCups;
   $('charok').onclick = () => { Sound.play('click'); toVehicles(); };
   $('vehback').onclick = toCharacters;
-  $('vehok').onclick = () => { team = lineUp(chosen, ride); sheets = []; startRace(0); };
-  $('next').onclick = () => { if (performance.now() - boardAt < 700) return; if (!spectating && side === 'race') { watching(false); board('cup'); } else if (leg + 1 < cup.tracks.length) startRace(leg + 1); else { const on = spectating; toMenu(); spectate(on); toCups(); } };
+  $('vehok').onclick = () => { team = lineUp(chosen, ride); sheets = []; startRace(single ? leg : 0); };
+  $('next').onclick = () => { if (performance.now() - boardAt < 700) return; if (scored() && side === 'race') { watching(false); board('cup'); } else if (!single && leg + 1 < cup.tracks.length) startRace(leg + 1); else { const on = spectating; toMenu(); spectate(on); toCups(); } };
   $('again').onclick = () => { if (performance.now() - boardAt > 700) startRace(leg); };
   $('watch').onclick = () => { if (performance.now() - boardAt > 700) watching(!document.body.hasAttribute('data-watch')); };
   $('tabrace').onclick = () => board('race'); $('tabcup').onclick = () => board('cup');

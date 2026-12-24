@@ -75,6 +75,8 @@ Every class has a **Spectate** button. Pick any track and watch nine of that cla
 
 A cup is one race on each of its tracks, in the order shown, against the same eight rivals throughout. From first to last, each race pays 15, 12, 10, 8, 6, 4, 3, 2 and 1 points. The most points after the last race wins the cup, and a tie goes to whoever did better in that race. If you replay a race, the new result counts.
 
+You can also race any one track by itself, without points.
+
 ### Classic Cup (two laps each)
 
 | Track | Lap | What to expect |
