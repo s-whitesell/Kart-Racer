@@ -1,0 +1,7 @@
+const { open } = require('./lib');
+/* what the picture costs all round the lap from the chase camera: node cost.js <course> */
+(async()=>{const id=process.argv[2];const {browser,page,errors}=await open(require('path').join(__dirname,'../../..'),{w:640,h:360});
+const r=await page.evaluate(id=>{const c=G.CUPS.find(c=>c.tracks.some(t=>t.id===id));G.setCup(c);G.setMode(G.MODES[2]);reseed(5);G.setTeam();const a=realNow();Track.use(id);G.startRace(c.tracks.findIndex(t=>t.id===id));const built=realNow()-a;G.race.running=true;for(let k=0;k<900;k++){G.race.player.auto=true;Race.step(G.race);G.race.fx.length=G.race.events.length=G.race.honks.length=0}
+const cs=[],ts=[],top=[];const cam=G.camera;G.renderer.setPixelRatio(1);G.renderer.setSize(64,36,false);for(let s=5;s<Track.L;s+=50){const c=Track.point(s,0),e=Track.point(s-8,0);G.world.update(G.race.time,{x:c.x,y:c.y,z:c.z,s},G.race,0);cam.fov=62;cam.aspect=16/9;cam.near=.3;cam.far=1800;cam.updateProjectionMatrix();cam.position.set(e.x,e.y+4,e.z);cam.lookAt(c.x+Math.sin(c.h)*14,c.y+1.5,c.z+Math.cos(c.h)*14);cam.updateMatrixWorld();G.renderer.render(G.world.scene,cam);const i=G.renderer.info.render;cs.push(i.calls);ts.push(i.triangles);top.push([i.triangles/1000|0,s])}
+const m=a=>a.reduce((x,y)=>x+y)/a.length;top.sort((a,b)=>b[0]-a[0]);return {calls:m(cs)|0,maxCalls:Math.max(...cs),ktris:m(ts)/1000|0,maxk:Math.max(...ts)/1000|0,built:built|0,top:top.slice(0,3).join(' ')}},id);
+console.log(id,JSON.stringify(r),errors);await browser.close()})();

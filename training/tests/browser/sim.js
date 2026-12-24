@@ -1,4 +1,4 @@
-const fs=require('fs'),vm=require('vm');for(const f of['track','redwood-track','race'])vm.runInThisContext(fs.readFileSync((__dirname+'/../../../js/')+f+'.js','utf8'));
+const fs=require('fs'),vm=require('vm');for(const f of['track','coast-track','redwood-track','race'])vm.runInThisContext(fs.readFileSync((__dirname+'/../../../js/')+f+'.js','utf8'));
 const T=Track;console.log('L',T.L.toFixed(0),'minR',Math.min(...T.pts.map(p=>1/Math.abs(p.k))).toFixed(0),'maxslope',Math.max(...T.pts.map((p,i)=>Math.abs(T.pts[(i+1)%T.N].y-p.y)/p.len)).toFixed(3),'y',Math.min(...T.pts.map(p=>p.y)).toFixed(1));
 console.log('curv',Array.from({length:Math.ceil(T.L/40)},(_,i)=>{const k=T.at(i*40).k;return (i*40)+':'+(k*1000).toFixed(0)}).join(' '));
 let worst=0;for(let s=0;s<T.L;s+=7)for(const d of[-13,-5,8,13]){const p=T.point(s,d),q=T.project(p.x,p.z,p.i);worst=Math.max(worst,Math.abs(q.d-d),Math.abs(T.wrapAngle((q.s-s)/T.L*2*Math.PI))*T.L/6.283)}console.log('project err',worst.toFixed(2));

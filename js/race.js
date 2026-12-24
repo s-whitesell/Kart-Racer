@@ -598,10 +598,22 @@
     if (r.isPlayer) race.events.push('throw');
   }
 
+  /* A boulder does not jump aside or stop for anybody but a rainbow rider: whoever it meets is pushed out of its way, and spins */
+  function boulder(race, r, { car, nx, nz, deep }) {
+    if (r.star > 0) { startle(race, car); fx(race, 'bump', r, r.id, 1); if (r.isPlayer) race.events.push('bump'); return; }
+    r.x += nx * deep; r.z += nz * deep;
+    if (!open(r) || guard(race, r, car, K.GUARD)) return;
+    knock(r, nx * 5 + car.vx * 0.6, nz * 5 + car.vz * 0.6);
+    fx(race, 'bump', { x: r.x - nx * RADIUS, y: r.y, z: r.z - nz * RADIUS }, r.id, 1);
+    if (r.isPlayer) race.events.push('bump');
+    spinOut(race, r, -1, 0, 'boulder'); r.v = Math.min(r.v, 22);
+  }
+
   /* Driving into a car or lorry on the highway: a spin, and a shove off to the side so nobody ends up stuck behind it.
      The spinning and the just recovered are only nudged along its side */
   function crash(race, r) {
-    const t = Traffic.touching(race, r, RADIUS); if (!t) return;
+    const t = Traffic.touching(race, r, RADIUS, r.bike ? K.BODY_BIKE : K.BODY_KART); if (!t) return;
+    if (t.car.round) { boulder(race, r, t); return; }
     if (t.car.cow) {                                               // the kart spins on underneath
       if (r.high > 1.2) return;                                    // clean over it
       startle(race, t.car);

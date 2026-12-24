@@ -1,0 +1,10 @@
+const { open } = require('./lib'), fs = require('fs');
+/* node shot.js <course> <out> name:s:d[:back:up:side] ... : views at places along the lap with the race run to t seconds */
+(async()=>{const [id,out,t0,...views]=process.argv.slice(2);const {browser,page,errors}=await open(require('path').join(__dirname,'../../..'),{w:1280,h:720});fs.mkdirSync(out,{recursive:true});
+await page.addStyleTag({content:'*{animation:none!important;transition:none!important}'});
+const info=await page.evaluate(([id,t0])=>{const c=G.CUPS.find(c=>c.tracks.some(t=>t.id===id));G.setCup(c);G.setMode(G.MODES[1]);reseed(5);G.setTeam();const a=realNow();Track.use(id);const b=realNow();G.startRace(c.tracks.findIndex(t=>t.id===id));G.race.running=true;for(let k=0;k<t0*60;k++){G.race.player.auto=true;Race.step(G.race);G.race.fx.length=G.race.events.length=G.race.honks.length=0}return [Track.L|0,(b-a)|0]},[id,+t0]);
+for(const v of views){const [name,s,d,back=9,up=4,side=0]=v.split(':');const url=await page.evaluate(([s,d,back,up,side])=>{const r=G.race,S=s==='x'?0:s.includes(',')?Track.ideas.S(...s.split(',').map(Number)):+s,c=Track.point(S,+d),cam=G.camera;const e=Track.point(S-back,+d+ +side);
+ for(const o of [0]){G.world.update(r.time,{x:c.x,y:c.y,z:c.z,s:S},r,0)}
+ cam.fov=62;cam.aspect=16/9;cam.near=.3;cam.far=1800;cam.updateProjectionMatrix();cam.position.set(e.x,Math.max(e.y,c.y)+ +up,e.z);cam.lookAt(c.x+Math.sin(c.h)*14,c.y+1.5,c.z+Math.cos(c.h)*14);cam.updateMatrixWorld();G.renderer.setPixelRatio(1);G.renderer.setSize(1280,720,false);G.renderer.render(G.world.scene,cam);const i=G.renderer.info.render;return [document.querySelector('#view').toDataURL('image/jpeg',.88),i.calls,i.triangles]},[s,d,+back,+up,+side]);
+fs.writeFileSync(out+'/'+name+'.jpg',Buffer.from(url[0].split(',')[1],'base64'));console.log(name,url[1],'calls',url[2],'tris')}
+console.log(info,errors);await browser.close()})();

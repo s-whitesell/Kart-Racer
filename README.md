@@ -46,8 +46,8 @@ A longer drift gives a bigger boost. Driving close behind another kart builds up
 | --- | --- |
 | `main.js` | Screens, input, cameras, on-screen display and the main loop |
 | `race.js` | Race rules, driving physics, collisions and power-up behaviour, in fixed 60 Hz steps with no drawing |
-| `track.js` | The cups, the shapes of Pelican Coast and Sunway Loop, and the maths every track shares |
-| `redwood-track.js` | The shape, routes and moving hazards of Redwood Ramble. It loads right after `track.js` |
+| `track.js` | The cups, the shape of Sunway Loop, and the maths every track shares |
+| `coast-track.js`, `redwood-track.js` | The shape, routes and moving hazards of Pelican Coast and Redwood Ramble. They load right after `track.js` |
 | `tokyo-plan.js`, `iceland-track.js`, `bayou-track.js`, `canyon-track.js`, `keys-track.js`, `columbia-track.js` | The shape and moving hazards of each Prototype Cup and Star Cup track |
 | `elements.js` | Geysers, ice, waves and lava bombs |
 | `ways.js` | Which route each rival takes where there is a choice |
@@ -59,7 +59,8 @@ A longer drift gives a bigger boost. Driving close behind another kart builds up
 | `neural.js`, `brain-2.js` | The n150cc rivals: the code that runs their networks, and the trained weights |
 | `driver.js` | What a rival does each step, in order: drive, skill, the course's dangers, items |
 | `tactics.js` | When rivals use their power-ups |
-| `world.js`, `coast.js` | Scenery for Sunway Loop and Pelican Coast |
+| `world.js` | Scenery for Sunway Loop |
+| `coast-cliffs.js`, `coast.js` | Scenery for Pelican Coast |
 | `redwood-city.js`, `redwood-farms.js`, `redwood.js` | Scenery for Redwood Ramble. The first two load between `coast.js` and `redwood.js` |
 | `tokyo.js`, `iceland.js`, `bayou.js`, `canyon.js`, `keys.js`, `columbia.js` | Scenery for the Prototype Cup and Star Cup tracks |
 | `kit.js`, `characters.js`, `vehicles.js` | The modelling kit, and the characters and vehicles built with it |

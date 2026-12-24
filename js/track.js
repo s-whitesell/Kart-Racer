@@ -228,20 +228,6 @@
 
   /* ---------- the courses, in race order ---------- */
   const PLANS = {
-    /* A lap of a seaside town and the cliffs beyond it. `zones` names what the road runs through, `highway` is where the traffic lives. */
-    coast: () => build({
-      id: 'coast', name: 'Pelican Coast',
-      dense: streets([
-        [-400, 10], [-400, -135, 42], [-296, -128, 36], [-272, -212, 44], [-120, -206, 160], [-10, -172, 120], [110, -250, 120], [240, -205, 125], [352, -262, 88], [456, -150, 88],
-        [398, -10, 125], [470, 135, 105], [388, 252, 84], [240, 222, 130], [110, 268, 130], [0, 252, 42], [-14, 104, 36], [-142, 96, 36], [-150, 232, 38], [-290, 246, 60], [-400, 300, 70], [-528, 236, 52], [-512, 118, 42], [-400, 100, 40],
-      ]),
-      height: keyed([[0, 5], [150, 5.5], [330, 14], [430, 22], [560, 30], [760, 36], [950, 31], [1180, 38], [1400, 31], [1600, 33], [1720, 30], [1850, 22], [2000, 11], [2130, 9], [2235, 16], [2330, 12], [2440, 6.5], [2480, 6], [2830, 6]]),
-      half: keyed([[0, 13], [105, 13], [135, 11.5], [328, 11.5], [364, 20], [1750, 20], [1814, 11.5], [2440, 11.5], [2465, 11], [2830, 11], [2880, 13]]),
-      pads: [[78, -5], [306, 3], [480, 9.75], [735, -9.75], [1215, 9.75], [1470, -9.75], [1690, 3.25], [1955, 5], [2195, -4], [2325, 5], [2590, -4], [2815, 4]],
-      rows: [255, 610, 1000, 1390, 1920, 2350, 2700],
-      zones: { tunnels: [[345, 430], [1726, 1796]], highway: [330, 1800], bridge: [1572, 1694], pier: [2442, 2828] },
-      traffic: { from: 366, to: 1786, merge: 58, lanes: [-16.25, -9.75, -3.25, 3.25, 9.75, 16.25], count: 18 },
-    }),
     sunway: () => build({
       id: 'sunway', name: 'Sunway Loop',
       dense: spline([
@@ -285,6 +271,6 @@
     follow(f) { followers.push(f); f(Track); },
   };
   const always = new Set(Object.keys(Track));
-  [['coast', 'Pelican Coast', 1], ['sunway', 'Sunway Loop', 2]].forEach(([id, name, order]) => Track.add({ id, name, cup: 'classic', order, plan: PLANS[id] }));
+  Track.add({ id: 'sunway', name: 'Sunway Loop', cup: 'classic', order: 2, plan: PLANS.sunway });
   Track.use(list[0].id);
 }

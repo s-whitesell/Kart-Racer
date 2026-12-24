@@ -15,6 +15,8 @@
   const map = (x, y) => ({ x: -x, z: y });
   const inside = ([a, b], s) => s >= a && s <= b;
   const tunnelAt = s => zones.tunnels.some(t => inside(t, s));
+  const { alley, trestle, boulders, lanes: LANES } = Track, HW = Track.at(900).half;      // half the highway's width
+  const mouth = i => alley.d[i] === alley.d[i] && !alley.apart(i) && alley.d[i] + alley.wide > pts[i].half;      // where the trestle leaves the road there is no wall
   const kindAt = s => inside(PIER, s) ? 'pier' : inside(zones.highway, s) ? 'highway' : 'street';
 
   /* ---------- the lie of the land ---------- */
@@ -55,6 +57,8 @@
         const off = p.s < a ? a - p.s : p.s > b ? p.s - b : 0, along = 1 - smooth(0, 46, off);
         if (along > 0) y += 19 * along * (1 - smooth(34, 84, D)) * (off ? smooth(room + 3, room + 9, D) : 1);
       }
+      // well below the trestle
+      const m = alley.d[p.i]; if (m === m && p.d > p.half && p.d < m + alley.wide + 5) { const { COVE, deck } = trestle, road = Track.at(p.s).y, lane = road + Track.rise(p.s, m); y = Math.min(y, inside([COVE.from, COVE.to], p.s) ? deck(p.s) - 4 : (p.d > m - alley.wide - 4 ? lane - 0.4 : Math.min(road, lane)) - 2.2); }
       const sea = -7 + w, on = beach > 0.5 ? smooth(-24, 24, shore) : smooth(-3, 7, shore + w * 2);
       y = lerp(sea, Math.max(y, sea), on);
       seen[q] = y; dist[q] = D - room; rock[q] = (1 - beach) * (1 - smooth(6, 15, shore + w * 3)) * (over ? 0.8 : 1);
@@ -100,7 +104,8 @@
       const p = pts[i], out = [], n = wave(p.x * 2.2, p.z * 2.2), n2 = Math.sin(p.s * 0.11) * 0.6 + Math.sin(p.s * 0.29 + 1) * 0.4;
       for (let k = 0; k <= ROWS; k++) {
         const f = Math.max(0, k - 1) / (ROWS - 1), jag = k > 1 ? Math.sin(p.s * 0.37 + k * 2.1) * 0.9 + n2 * 1.8 : 0;
-        const d = p.half + (k === 0 ? 1.2 : 4.6 + n * 1.6 + f * 11 + jag + (k % 2 ? 0.9 : 0)), y = k === 0 ? p.y - 0.5 : lerp(p.y - 0.5, -8, f ** 0.9);
+        const d = p.half + (k === 0 ? 1.2 : 4.6 + n * 1.6 + f * 11 + jag + (k % 2 ? 0.9 : 0)), m = alley.d[i],
+          under = m === m && Math.abs(d - m) < alley.wide + 1.6 ? p.y + Track.rise(p.s, m) - 0.9 : 99, y = Math.min(under, k === 0 ? p.y - 0.5 : lerp(p.y - 0.5, -8, f ** 0.9));      // it dips under the trestle
         out.push([p.x + Math.cos(p.h) * d, y, p.z - Math.sin(p.h) * d]);
       }
       return out;
@@ -244,7 +249,7 @@
 
   /* ---------- the road ---------- */
   function surface(kind, renderer) {
-    const wide = { street: 23, highway: 40, pier: 22 }[kind];      // metres shown across one tile, which is 24 m long
+    const wide = { street: 23, highway: HW * 2, pier: 22 }[kind];      // metres shown across one tile, which is 24 m long
     return texture(canvas(1024, 1024, (g, w, h) => {
       const m = w / wide, half = wide / 2, box = (d0, d1, y0, y1, c) => { g.fillStyle = c; g.fillRect((d0 + half) * m, y0 * h, (d1 - d0) * m, (y1 - y0) * h); };
       if (kind === 'pier') {
@@ -268,10 +273,10 @@
           for (let i = 0; i < 24; i++) for (let k = 0; k < 4; k++) { const d = e * (8.2 + k * 0.85) - (e < 0 ? 0.8 : 0); box(d, d + 0.78, (i + (k % 2) * 0.5) / 24, (i + (k % 2) * 0.5 + 0.9) / 24, ['#c9a59a', '#d8b5a4', '#bb958f'][(i * 5 + k * 3) % 3]); }
         }
       } else {
-        for (const d of [-16.25, -9.75, -3.25, 3.25, 9.75, 16.25]) box(d - 1.6, d + 1.6, 0, 1, 'rgba(255,240,230,.05)');
-        for (const d of [-13, -6.5, 6.5, 13]) for (const y of [0.05, 0.55]) box(d - 0.2, d + 0.2, y, y + 0.22, '#fff6e4');
+        for (const d of LANES) box(d - 1.6, d + 1.6, 0, 1, 'rgba(255,240,230,.05)');
+        for (const d of [-7.55, 7.55]) for (const y of [0.05, 0.55]) box(d - 0.2, d + 0.2, y, y + 0.22, '#fff6e4');
         for (const d of [-0.4, 0.4]) box(d - 0.16, d + 0.16, 0, 1, '#ffc640');
-        for (const e of [-1, 1]) box(e * 19.2 - 0.18, e * 19.2 + 0.18, 0, 1, '#ffc640');
+        for (const e of [-1, 1]) box(e * (HW - 0.8) - 0.18, e * (HW - 0.8) + 0.18, 0, 1, '#ffc640');
       }
     }), renderer, true);
   }
@@ -285,7 +290,7 @@
       const c = Track.at(s), [d1, d0] = across(c), cos = Math.cos(c.h), sin = Math.sin(c.h);
       for (let k = 0; k <= cols; k++) {
         const f = k / cols, d = lerp(d1, d0, f);
-        o.pos.push(c.x + cos * d, c.y + lift, c.z - sin * d); o.nor.push(0, 1, 0); o.uv.push(...uvAt(f, s, (s - s0) / (s1 - s0)));
+        o.pos.push(c.x + cos * d, c.y + lift + Track.rise(s, d), c.z - sin * d); o.nor.push(0, 1, 0); o.uv.push(...uvAt(f, s, (s - s0) / (s1 - s0)));
         if (r && k) { const q = base + r * row + k; o.idx.push(q - row - 1, q - row, q - 1, q - 1, q - row, q); }
       }
     });
@@ -341,6 +346,7 @@
   for (const k in TINT) TINT[k] = TINT[k].map(c => new T.Color(c));
   function addEdges(sector) {
     for (let i = 0; i < N; i++) for (const side of [1, -1]) {
+      if (side > 0 && mouth(i)) continue;
       const p0 = pts[i], ends = [p0, pts[(i + 1) % N]], s = p0.s, kind = tunnelAt(s) ? 'lining' : inside(PIER, s) ? 'pier' : inside(BRIDGE, s) ? 'parapet' : kindAt(s) === 'highway' ? (side > 0 ? 'parapet' : 'rockside') : 'street';
       const b = sector(s), shape = EDGES[kind], two = i % 4 < 2 ? 0 : 1;
       for (let k = 0; k + 1 < shape.length; k++) {
@@ -415,6 +421,7 @@
     const spot = (s, e, out) => Track.point(s, e * (Track.at(s).half + out));       // so far outside the rail on side e
     const facing = (p, e) => p.h - e * Math.PI / 2;                                 // turned towards the road from side e
 
+    for (const a of alley.spans) for (let s = a.from; s < a.to; s += 5) { const q = Track.point(s, trestle.middle(s)); claim(q.x, q.z, 8); }
     addEdges(s => plain[sectorOf(s)]); addCliffs(s => plain[sectorOf(s)]);
 
     /* Start gate between two giant surfboards */
@@ -583,7 +590,7 @@
     for (let s = 14; s < L; s += 15) { const e = Math.round(s / 15) % 2 ? 1 : -1; if (kindAt(s) !== 'street') continue; const p = spot(s, e, 1.5); if (free(p.x, p.z, 0.5)) { detail(s).stamp(lamp, p.x, p.y + 0.1, p.z, 0); twinkle(s).stamp(bulb, p.x, p.y + 0.1, p.z, 0); claim(p.x, p.z, 0.8); } }
 
     /* Highway signs, tall lights, chevrons round the sharper bends, billboards */
-    [[452, 1, 6], [905, 5, 6], [1140, 5, 2], [1545, 2, 3]].forEach(([s, a, c]) => {
+    [[545, 1, 6], [905, 5, 6], [1140, 5, 2], [1545, 2, 3]].forEach(([s, a, c]) => {
       atRoad(s, (b, l, half) => { for (const e of [-1, 1]) b.cyl('#e9d9d2', [e * (half + 1.6), 5, 0], 0.45, 15, { sides: 8 }); for (const y of [10.2, 12]) b.box('#e9d9d2', [0, y, 0.25], [half * 2 + 3.2, 0.4, 0.4]); for (const x of [-9.75, 9.75]) b.box('#fff6e4', [x, 11.4, -0.1], [11.4, 5.7, 0.3]); });
       for (const [d, n] of [[9.75, a], [-9.75, c]]) { const p = Track.point(s - 0.3, d); panels.add(p.x, p.y + 11.4, p.z, p.h, 11, 5.4, 'road' + n); }
     });
@@ -722,9 +729,9 @@
     const { sun, follow } = makeSun(group, light, '#ffc48c', 2.7, '#ffc9c4', '#9a7f9c', 1.35), land = makeLand();
     addSky(group); addLand(group, land);
     const time = addRoad(group, renderer); addSea(group, renderer, land, time);
-    const place = addScenery(group, land, renderer), rides = addRides(group, place), traffic = addTraffic(group), clouds = addClouds(group);
+    const place = addScenery(group, land, renderer), rides = addRides(group, place), traffic = addTraffic(group), cliffs = CoastCliffs.draw({ group, land, renderer, Track }), clouds = addClouds(group);
     const update = (t, focus, race, lag = 0) => {
-      time.value = t; rides(t); clouds(t); traffic(race, lag, focus); if (!focus) return;
+      time.value = t; rides(t); clouds(t); traffic(race, lag, focus); cliffs(race, lag, focus); if (!focus) return;
       follow(focus);
       for (const [m, reach] of place.minor) { const { center: c, radius } = m.geometry.boundingSphere; m.visible = Math.hypot(c.x - focus.x, c.z - focus.z) < radius + reach; }
     };

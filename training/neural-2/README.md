@@ -32,6 +32,6 @@ Seeds 5000 to 5011 were used to choose between networks, and 9000 and up only fo
 
 The logs, earlier snapshots and saved training states (`state.pkl`) are left out because they come to about 145 MB. The final networks can be raced and studied, but picking up a training run exactly where it stopped needs its `state.pkl`.
 
-## Redwood Ramble has changed
+## Redwood Ramble and Pelican Coast have changed
 
-The Redwood network and `routes.js` belong to the track's old layout, last in the repository at commit `8a9b889`. The new layout has no trained network, so n150cc uses the 150cc driver there.
+The networks for these two tracks, and `routes.js`, belong to their old layouts. Redwood's was last in the repository at commit `8a9b889`, and Pelican Coast's at `1984bd9`. The new layouts have no trained networks, so n150cc uses the 150cc driver there.

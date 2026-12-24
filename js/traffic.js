@@ -49,19 +49,33 @@
       car.toss = Math.max(0, left); if (!car.toss) car.wreck = false;
     }
   }
+  /* Round things that roll (car.round: their radius; car.y: their underside) are met where they are, high or low. o is a circle, or with body = [r, half] a kart:
+     a line along its nose, as far as `half` either way, with r around it. How far apart they are, negative when they overlap, and which way is out */
+  const TALL = 1.5, OUT = { gap: 0, nx: 0, nz: 0 };                // how high a kart reaches
+  function apart(car, o, radius, body) {
+    const up = car.y - (o.y ?? car.y); if (up > TALL || up < -2 * car.round) return null;
+    let dx = o.x - car.x, dz = o.z - car.z; if (Math.abs(dx) > 12 || Math.abs(dz) > 12) return null;
+    if (body) { const sin = Math.sin(o.h), cos = Math.cos(o.h), t = Math.max(-body[1], Math.min(body[1], -dx * sin - dz * cos)); dx += sin * t; dz += cos * t; radius = body[0]; }
+    const far = Math.hypot(dx, dz) || 1e-6; OUT.gap = far - radius - car.round; OUT.nx = dx / far; OUT.nz = dz / far; return OUT;
+  }
   /* Vehicles with any part inside a circle */
   function within(race, o, radius) {
     return race.traffic.filter(car => {
       if (car.toss > 0 || car.hop > 0 || Math.abs((o.y ?? car.y) - car.y) > 5) return false;
       const dx = o.x - car.x, dz = o.z - car.z, cos = Math.cos(car.h), sin = Math.sin(car.h);
+      if (car.round) return Math.hypot(dx, dz) - car.round < radius;
       return Math.hypot(Math.max(0, Math.abs(dx * sin + dz * cos) - car.long / 2), Math.max(0, Math.abs(dx * cos - dz * sin) - car.wide / 2)) < radius;
     });
   }
 
   /* The vehicle that something round at o.x, o.z overlaps, or null: which way is out (nx, nz), how deep it is in,
      and on which side (+1 left, -1 right) there is room to get past */
-  function touching(race, o, radius) {
+  function touching(race, o, radius, body) {
     for (const car of race.traffic) {
+      if (car.round) {
+        const p = car.toss > 0 || car.hop > 0 ? null : apart(car, o, radius, body); if (!p || p.gap >= 0) continue;
+        return { car, nx: p.nx, nz: p.nz, deep: -p.gap, side: 1 };
+      }
       const dx = o.x - car.x, dz = o.z - car.z;
       const far = car.big ? car.long : 10; if (Math.abs(dx) > far || Math.abs(dz) > far || Math.abs((o.y ?? car.y) - car.y) > 5 || car.toss > 0 || car.hop > 0) continue;
       const cos = Math.cos(car.h), sin = Math.sin(car.h), a = dx * sin + dz * cos, b = dx * cos - dz * sin;       // ahead of, and left of, its middle
