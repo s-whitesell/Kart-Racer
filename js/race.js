@@ -124,8 +124,10 @@
     race.combo = list.length;
     race.events = race.events.filter(e => !e.startsWith('hit')); race.events.push(`hit${race.combo}`);
   }
-  function spinOut(race, r, by = -1, use = 0) {
+  /* what: what did it, for the race log */
+  function spinOut(race, r, by = -1, use = 0, what = 'hazard') {
     if (!open(r)) return;
+    race.log?.hit(r, what, by, use);
     credit(race, r, by, use);
     r.spin = K.SPIN; r.spinDir = race.rand() < 0.5 ? -1 : 1;
     r.drift = r.charge = r.boost = r.stun = r.draft = r.draftHold = 0;
@@ -250,7 +252,7 @@
       if (bowled) {                                                // a star rider is not even slowed down
         const o = a.star > 0 ? b : a, way = o === b ? 1 : -1;
         if (open(o) && !guard(race, o, a === o ? b : a, 1)) {
-          knock(o, nx * way * K.STAR_KNOCK, nz * way * K.STAR_KNOCK); spinOut(race, o, a === o ? b.id : a.id, (a === o ? b : a).starUse);
+          knock(o, nx * way * K.STAR_KNOCK, nz * way * K.STAR_KNOCK); spinOut(race, o, a === o ? b.id : a.id, (a === o ? b : a).starUse, 'star');
           fx(race, 'bump', { x, y: a.y, z }, o.id, 1);
           if (a.isPlayer || b.isPlayer) race.events.push('bump');
         }
@@ -260,6 +262,7 @@
       const pa = (sa * a.v + a.kx) * nx + (ca * a.v + a.kz) * nz, pb = (sb * b.v + b.kx) * nx + (cb * b.v + b.kz) * nz;
       const closing = Math.min(25, pa - pb);
       if (closing <= 0) continue;
+      race.log?.bump(a, b, closing, wa);
       const wb = 1 - wa, solid = closing > K.SOLID, kick = closing * K.KNOCK * 2;
       if (closing > K.GUARD_MIN) { guard(race, a, b, 1); guard(race, b, a, 1); }
       const na = sa * nx + ca * nz, nb = sb * nx + cb * nz, pass = solid && na * nb > 0 ? 0 : 0.6;      // in line they also pass speed on, except in a solid hit from behind, which would pay off for the one in front
@@ -358,7 +361,7 @@
   /* Floating boxes: anyone can pop one, but only empty hands get something out of it */
   function pickup(race, r) {
     if (r.roll > 0 && (r.roll -= DT) <= 0) {
-      r.roll = 0; r.held = draw(race, r);
+      r.roll = 0; r.held = draw(race, r); race.log?.got(r);
       if (r.isPlayer) race.events.push('item');
     }
     for (let k = 0; k < K.ROWS.length; k++) {
@@ -420,7 +423,7 @@
       const dx = r.x - it.x, dz = r.z - it.z, dist = Math.hypot(dx, dz) || 0.01, own = r.id === it.owner;
       if (Math.abs(r.y - it.y) > 6 || dist > reach + RADIUS || (own ? ball : r.shield > 0)) continue;
       if (open(r)) knock(r, dx / dist * 6, dz / dist * 6);
-      spinOut(race, r, it.owner, it.use);
+      spinOut(race, r, it.owner, it.use, ball ? 'ball' : 'lob');
     }
     if (race.traffic.length) for (const car of Traffic.within(race, it, reach)) wreck(race, car);
     race.items = race.items.filter(o => {
@@ -459,10 +462,10 @@
 
   /* A shield turns a projectile round. From then on it counts as thrown by whoever holds the shield */
   function reflect(race, it, r) {
-    const thrower = race.racers[it.owner];
+    const thrower = race.racers[it.owner], by = it.owner;
     fx(race, 'reflect', { x: (r.x + it.x) / 2, y: r.y, z: (r.z + it.z) / 2 }, r.id, 1);
     if (r.isPlayer || thrower.isPlayer) race.events.push('reflect');
-    it.owner = r.id; it.use = race.nextUse++; it.age = 0; it.ox = it.x; it.oz = it.z;
+    it.owner = r.id; it.use = race.nextUse++; race.log?.blocked(r, it.kind, by, it.use); it.age = 0; it.ox = it.x; it.oz = it.z;
     if (it.kind === 'lob') { lobBack(it, r, thrower); return; }
     it.h = wrapAngle(it.h + Math.PI);
     let speed = K.ROCKET;
@@ -531,6 +534,7 @@
       else if (kind === 'golden') { r.shield = K.SHIELD; r.gold = true; r.guard = K.GUARD; r.guardFrom = null; r.held = null; }
       else if (kind === 'shield') { r.shield = K.SHIELD; r.gold = r.guard > 0; r.held = null; }      // one more on top of a golden shield keeps it golden
       else return false;
+      race.log?.used(r, kind, kind === 'star' ? r.starUse : kind === 'cannon' ? r.use : 0);
       fx(race, kind, r, r.id, 1);
       if (r.isPlayer) race.events.push(kind);
     }
@@ -565,6 +569,7 @@
     thrown(race, r);
   }
   function thrown(race, r) {
+    race.log?.used(r, r.held, race.items[race.items.length - 1].use);
     r.held = null;
     if (!r.braking && r.input.brake) r.braking = r.aiming = true;
     fx(race, 'throw', race.items[race.items.length - 1], r.id, 1);
@@ -582,7 +587,7 @@
       if (!open(r) || guard(race, r, t.car, K.GUARD)) return;
       fx(race, 'bump', { x: r.x - t.nx * RADIUS, y: r.y, z: r.z - t.nz * RADIUS }, r.id, 1);
       if (r.isPlayer) race.events.push('bump');
-      spinOut(race, r); r.v = Math.min(r.v, 22);
+      spinOut(race, r, -1, 0, 'cow'); r.v = Math.min(r.v, 22);
       return;
     }
     if (r.isPlayer) Traffic.honk(race, t.car, true);
@@ -595,7 +600,7 @@
       knock(r, nx * 5 + cos * side * 7, nz * 5 - sin * side * 7);
       fx(race, 'bump', { x: r.x - nx * RADIUS, y: r.y, z: r.z - nz * RADIUS }, r.id, 1);
       if (r.isPlayer) race.events.push('bump');
-      spinOut(race, r);
+      spinOut(race, r, -1, 0, 'traffic');
       if (into > 0) r.v = Math.min(r.v, 12);
     } else {
       r.x += cos * side * 5 * DT; r.z -= sin * side * 5 * DT;
@@ -677,7 +682,7 @@
       if (hit) {
         items.splice(k--, 1);
         if (rocket) { if (open(hit)) knock(hit, it.vx * 0.07, it.vz * 0.07); boom(race, it, hit.id); } else fx(race, 'splat', it, hit.id, 1);
-        spinOut(race, hit, it.owner, it.use);
+        spinOut(race, hit, it.owner, it.use, it.kind);
         continue;
       }
       const car = rocket && race.traffic.length && Traffic.touching(race, it, 0.6)?.car;

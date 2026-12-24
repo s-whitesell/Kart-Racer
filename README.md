@@ -159,6 +159,7 @@ When two karts collide, the lighter or slower one takes more of the hit. Speed c
 | `items.js`, `powerups.js` | Power-up models and visual effects |
 | `alert.js`, `pins.js` | Warnings about shots and star riders from behind, and faces on the minimap |
 | `points.js` | Cup points and standings |
+| `racelog.js` | On the game's claude.ai page only: saves a record of each finished race to the page's private database, for balancing. Does nothing in this copy |
 | `hits.js` | The x2 or x3 shown when one power-up catches several racers |
 | `cinema.js`, `orbit.js` | The cameras that film a race by themselves, and the one a spectator turns |
 | `audio.js` | Sound effects and music, all generated in code |
