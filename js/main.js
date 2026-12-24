@@ -284,7 +284,7 @@
   function particles(dt) {
     const rnd = k => (Math.random() - 0.5) * k;
     if (race.running && Track.field) for (const r of race.racers) if (r.soil && r.v > 12 && Math.random() < dt * (r.soil === 2 ? 60 : 16) && Math.abs(r.x - eye().x) + Math.abs(r.z - eye().z) < 90)
-      spit(r.x - Math.sin(r.h) * 1.4 + rnd(1.8), r.y + 0.3, r.z - Math.cos(r.h) * 1.4 + rnd(1.8), Math.sin(r.vh) * r.v * 0.35 + rnd(5), 3 + Math.random() * 4, Math.cos(r.vh) * r.v * 0.35 + rnd(5), 0.7, r.soil === 2 ? 1.9 : 1, r.soil === 2 ? '#5a3a20' : '#7dbb49');
+      spit(r.x - Math.sin(r.h) * 1.4 + rnd(1.8), r.y + 0.3, r.z - Math.cos(r.h) * 1.4 + rnd(1.8), Math.sin(r.vh) * r.v * 0.35 + rnd(5), 3 + Math.random() * 4, Math.cos(r.vh) * r.v * 0.35 + rnd(5), 0.7, r.soil === 2 ? 1.9 : 1, r.soil === 2 ? (Track.surf ? '#7fe6dc' : '#5a3a20') : Track.field.dust || '#7dbb49');
     if (race.running) for (const r of race.racers) if (r.drift || (r.boost > 0 && r.isPlayer)) {
       const c = r.boost > 0 ? '#ffb020' : r.charge > Race.K.DRIFT_TWO ? '#ff7a1a' : r.charge > Race.K.DRIFT_ONE ? '#35c8ff' : '#ffffff', b = -1.3, side = Math.random() < 0.5 ? 0.9 : -0.9;
       const h = r.h + r.drift * 0.4, sx = Math.sin(h), cz = Math.cos(h);
@@ -370,8 +370,8 @@
     if (Track.field || Track.town || Track.alley) {                              // open ground with its paths, and the back streets
       const path = (list, close) => { g.beginPath(); list.forEach((p, i) => g[i ? 'lineTo' : 'moveTo'](...mapFit(p))); if (close) g.closePath(); }, { field, town, alley } = Track;
       if (field) {
-        const run = Track.pts.filter(p => field.along(p.s) < 1), rim = e => run.map(p => Track.point(p.s, e * p.half)); path([...rim(1), ...rim(-1).reverse()], true); g.lineWidth = 5.5; g.strokeStyle = '#14233b'; g.stroke(); g.fillStyle = '#8ccb55'; g.fill();
-        for (const k of field.trails.keys()) { path(run.map(p => Track.point(p.s, field.trail(k, p.s)))); g.lineWidth = 2.6; g.strokeStyle = '#a8733a'; g.stroke(); }
+        const run = Track.pts.filter(p => field.along(p.s) < 1), rim = e => run.map(p => Track.point(p.s, e * p.half)); path([...rim(1), ...rim(-1).reverse()], true); g.lineWidth = 5.5; g.strokeStyle = '#14233b'; g.stroke(); g.fillStyle = field.colors?.[0] || '#8ccb55'; g.fill();
+        for (const k of field.trails.keys()) { path(run.map(p => Track.point(p.s, field.trail(k, p.s)))); g.lineWidth = 2.6; g.strokeStyle = field.colors?.[1] || '#a8733a'; g.stroke(); }
       }
       if (alley) for (const span of alley.spans) { path(Track.pts.flatMap((p, i) => p.s < span.from || p.s > span.to ? [] : (alley.d[i] === alley.d[i] ? [Track.point(p.s, Math.max(alley.d[i], alley.d[i] * 1.7 - 5))] : []))); g.lineWidth = 6; g.strokeStyle = '#14233b'; g.stroke(); g.lineWidth = 2.6; g.strokeStyle = '#ffd21f'; g.stroke(); path(Track.pts.filter(p => p.s > span.from - 8 && p.s < span.to + 8)); g.lineWidth = 6.5; g.strokeStyle = '#ffffff'; g.stroke(); }
       if (town) {
