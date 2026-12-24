@@ -1,8 +1,8 @@
 /* Key Lime Causeway as pure maths (no rendering): a chain of tropical islands under a noon sun. keys.js draws it.
    A lap: out of a pastel harbour town, over the long highway bridge among two-way traffic (or along the old railway bridge beside it, which has
    lost two of its spans), down a palm beach (by the surf, on the boardwalk or over the dunes), through a glass tunnel on the reef, round a
-   mangrove key where little deer cross (or by the narrow boardwalk inside the bend), and home over a drawbridge that is always half open.
-   Traffic, crabs and deer follow from the race clock alone. Track.keys has what the scenery needs to know. Loads after track.js. */
+   mangrove key where big crabs cross (or by the narrow boardwalk inside the bend), and home over a drawbridge that is always half open.
+   Traffic and crabs follow from the race clock alone. Track.keys has what the scenery needs to know. Loads after track.js. */
 {
   const DT = 1 / 60, TAU = Math.PI * 2, mod = Track.mod, clamp = (v, a, b) => (v < a ? a : v > b ? b : v), smooth = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
   const flip = list => list.map(([x, y, r]) => [-x, y, r]);        // written as on the minimap: x to the right, y up
@@ -33,7 +33,7 @@
     const lean = t < 1 ? Math.atan(side * (car.lane - wall) * 6 * t * (1 - t) / merge) : 0;
     return spot(out, s, d, way > 0 ? lean : Math.PI - lean, car.speed, way * car.speed);
   }
-  /* Deer and crabs: across the road, a rest in the bushes, and back */
+  /* Crabs: across the road, a rest in the bushes, and back */
   function wander(o, time, out) {
     const { s, far, trip, rest, first } = o.home, half = trip + rest, u = mod(time + first, 2 * half), leg = u < half ? 1 : -1, t = u % half, going = t < trip;
     return spot(out, s, leg * (far - 2 * far * Math.min(1, t / trip)), -leg * Math.PI / 2, going ? o.pace : 0, 0);
@@ -43,7 +43,7 @@
     const kinds = ['wagon', 'camper', 'ices', 'bus', 'wagon', 'truck', 'camper', 'wagon'];
     for (let i = 0; i < count; i++) { const kind = kinds[(i * 3) % kinds.length], [long, wide] = Traffic.KINDS[kind], n = i % 4; add({ kind, long, wide, put: ride, lane: lanes[n], speed: speed + [0, 0.6, -1.2, 1.4][n], start: (i + 0.3 * rand()) * (to - from) / count }); }
     const cross = (kind, s, [long, wide], pace, rest, first, soft) => { const far = me.at(s).half + (soft ? 2 : 6), trip = 2 * far / pace; add({ kind, cow: true, soft, long, wide, put: wander, pace, home: { s, far, trip, rest, first: first * 2 * (trip + rest) } }); };
-    [[2592, 0], [2598, 0.03], [2662, 0.4], [2726, 0.7], [2731, 0.73]].forEach(([s, first]) => cross('deer', s, [2.4, 1], 4.6, 6, first + 0.1 * rand(), false));
+    [[2592, 0], [2598, 0.03], [2662, 0.4], [2726, 0.7], [2731, 0.73]].forEach(([s, first]) => cross('crab', s, [2.4, 1], 4.6, 6, first + 0.1 * rand(), false));
     [1300, 1348, 1402, 1466, 1520, 1572].forEach((s, i) => cross('crab', s, [1.3, 2], 7, 1.5, (i * 0.37 + 0.1 * rand()) % 1, true));
     return list;
   }

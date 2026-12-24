@@ -118,7 +118,7 @@ Some tracks let you pick a route, and the rivals choose for themselves each lap:
 - **Frostfire Fjord:** a geyser can throw you onto a high road along the cliff.
 - **Gaslight Bayou:** the back row between the tombs, then two boardwalks through the swamp or the mud between them.
 - **Copperhead Canyon:** a wash under the railway, a crystal shaft beside the mine, and a jump across the canyon. Use a boost on the jump, or you may fall short.
-- **Key Lime Causeway:** the old railway bridge beside the highway, with no traffic but two missing spans to jump; surf, boardwalk or dunes along the beach; and a narrow boardwalk through the mangroves, where deer nap.
+- **Key Lime Causeway:** the old railway bridge beside the highway, with no traffic but two missing spans to jump; surf, boardwalk or dunes along the beach; and a narrow boardwalk through the mangroves, where big crabs nap.
 - **Columbia Cloudburst:** a track through Fort Vancouver, the empty bike path down the middle of the I-205 bridge, the airport terminal and its teal carpet, and a boardwalk over the river. The left half of each highway is oncoming traffic. A plane on the ground knocks you into a hop.
 
 ## Power-ups
