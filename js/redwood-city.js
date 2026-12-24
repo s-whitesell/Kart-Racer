@@ -4,7 +4,7 @@
    Everything here is placed by s and d, metres along the lap and left of the centre line, which is straight all the way through.
    Houses are plain prisms with a picture of windows on them, all in one mesh: a street of towers costs less to draw than one of the old cottages. */
 World.tools.redwoodCity = ({ Track, renderer, group, near, small, bright, plain, sectorOf, panels, trees, plants, rnd, pick, claim, person }) => {
-  const T = THREE, { Batch, canvas, texture, fitText, decal, redwoodFountain } = World.tools, { NODES, MIDS, STEP, TIP, CUT, EDGE, BLOCK, STREET, PARK, POOL, CARS } = Track.city, HALF = STREET / 2, TURN = 39, R2 = Math.SQRT2, TAU = Math.PI * 2, FONT = '"Arial Black", "Arial Rounded MT Bold", "Trebuchet MS", Arial, sans-serif';
+  const T = THREE, { Batch, canvas, texture, fitText, decal, redwoodFountain } = World.tools, { NODES, MIDS, STEP, TIP, CUT, EDGE, BLOCK, STREET, PARK, POOL, CARS, OUT, LANE } = Track.city, HALF = STREET / 2, TURN = 39, R2 = Math.SQRT2, TAU = Math.PI * 2, FONT = '"Arial Black", "Arial Rounded MT Bold", "Trebuchet MS", Arial, sans-serif';
   const O = Track.at(NODES[2]), SIN = Math.sin(O.h), COS = Math.cos(O.h), Y = O.y, PORTAL = EDGE + 29;            // PORTAL: how far from the centre line the side streets go into a building. TURN: metres along a street from the middle of a crossing until its corners are behind you
   const at = (s, d) => ({ x: O.x + SIN * (s - NODES[2]) + COS * d, z: O.z + COS * (s - NODES[2]) - SIN * d }), sector = (list, s) => list[sectorOf(list === plain ? NODES[2] : s)];      // pavements and kerbs are few and flat: all in one piece
   const stamp = (list, src, s, d, turn = 0, lift = 0, size = 1) => { const p = at(s, d); sector(list, s).stamp(src, p.x, Y + lift, p.z, O.h + turn, size); };
@@ -46,6 +46,17 @@ World.tools.redwoodCity = ({ Track, renderer, group, near, small, bright, plain,
     cell('awning', 0, 1820, 256, 64, (w, h) => { for (let i = 0; i < 8; i++) { g.fillStyle = i % 2 ? '#ffffff' : '#9a9a9a'; g.fillRect(i * 32, 0, 32, h); } });
     cell('blank', 300, 1820, 64, 64, (w, h) => { g.fillStyle = '#ffffff'; g.fillRect(0, 0, w, h); });
     cell('tunnel', 400, 1820, 64, 64, (w, h) => { g.fillStyle = '#17141c'; g.fillRect(0, 0, w, h); });
+    // parking garages: one open floor with cars behind the railing, a wall inside, and the signs
+    cell('deck', 0, 1892, 512, 148, (w, h) => {
+      g.fillStyle = '#2b2a33'; g.fillRect(0, 0, w, h); g.fillStyle = '#ffe9b0'; for (let x = 44; x < w; x += 128) g.fillRect(x, 24, 44, 7);
+      ['#e8574a', '#4f9fb8', '#ffc62e', '#fff0d8', '#5f9a5a', '#8a6fb0'].forEach((c, i) => { const x = 14 + i * 84; if (i === 3) return; g.fillStyle = c; g.beginPath(); g.moveTo(x, 100); g.lineTo(x + 4, 74); g.lineTo(x + 14, 54); g.lineTo(x + 46, 54); g.lineTo(x + 56, 74); g.lineTo(x + 60, 100); g.fill(); g.fillStyle = '#9fc9d6'; g.fillRect(x + 15, 59, 30, 14); g.fillStyle = '#fff6da'; g.fillRect(x + 5, 80, 10, 8); g.fillRect(x + 45, 80, 10, 8); });
+      g.fillStyle = '#e6d6bd'; g.fillRect(0, 0, w, 16); g.fillRect(0, 94, w, h - 94); g.fillStyle = '#cbb796'; g.fillRect(0, 94, w, 6); g.fillRect(0, h - 10, w, 10); g.fillStyle = '#ff9a3c'; g.fillRect(0, 114, w, 9); g.fillStyle = '#e6d6bd'; for (const x of [0, 249, w - 7]) g.fillRect(x, 0, 14, h);
+    });
+    cell('inside', 520, 1892, 256, 148, (w, h) => { g.fillStyle = '#6a6468'; g.fillRect(0, 0, w, h); g.fillStyle = '#ffe9b0'; for (let x = 20; x < w; x += 80) g.fillRect(x, 12, 40, 8); g.fillStyle = '#4c484e'; g.fillRect(0, 100, w, 48); g.fillStyle = '#ffc62e'; g.fillRect(0, 92, w, 9); });
+    cell('parking', 1792, 1470, 256, 512, (w, h) => { g.fillStyle = '#ffffff'; g.fillRect(0, 0, w, h); g.fillStyle = '#1f62b8'; g.fillRect(12, 12, w - 24, h - 24); g.fillStyle = '#ffffff'; g.font = `900 230px ${FONT}`; g.fillText('P', w / 2, 150); fitText(g, 'PARK', w / 2, 300, 74, w - 50); fitText(g, 'HONK', w / 2, 366, 74, w - 50); fitText(g, 'REPEAT', w / 2, 432, 74, w - 50); });
+    const over = (name, x, y, c, text) => cell(name, x, y, 256, 64, (w, h) => { g.fillStyle = '#fff6da'; g.fillRect(0, 0, w, h); g.fillStyle = c; g.fillRect(5, 5, w - 10, h - 10); g.fillStyle = '#fff6da'; fitText(g, text, w / 2, h / 2 + 2, 40, w - 30); });
+    over('out', 780, 1892, '#1f8a55', 'CARS OUT'); over('in', 780, 1962, '#1f62b8', 'CARS IN'); over('full', 1040, 1984, '#c22f2a', 'LANE CLOSED');
+    cell('shutter', 1300, 1984, 128, 64, (w, h) => { for (let j = 0; j < 8; j++) { g.fillStyle = j % 2 ? '#aeb8ba' : '#cdd5d6'; g.fillRect(0, j * 8, w, 8); } });
     cell('stop', 520, 1690, 128, 128, (w, h) => { g.fillStyle = '#ffffff'; g.fillRect(0, 0, w, h); g.fillStyle = '#d92a2a'; g.beginPath(); g.arc(64, 64, 58, 0, 7); g.fill(); g.fillStyle = '#ffffff'; g.fillRect(26, 53, 76, 22); });
     cell('works', 660, 1690, 360, 128, (w, h) => { g.fillStyle = '#17724a'; g.fillRect(0, 0, w, h); g.strokeStyle = '#ffffff'; g.lineWidth = 6; g.strokeRect(8, 8, w - 16, h - 16); g.fillStyle = '#ffffff'; fitText(g, 'MARIGOLD PARK', w / 2, 44, 40, w - 40); g.fillStyle = '#ffe08a'; fitText(g, 'please drift on the grass', w / 2, 92, 28, w - 40); });
   }), renderer);
@@ -163,9 +174,27 @@ World.tools.redwoodCity = ({ Track, renderer, group, near, small, bright, plain,
   /* ---------- where the side streets end: under a house ---------- */
   const arms = MIDS.flatMap((m, k) => [1, -1].flatMap(e => [1, -1].map(way => ({ m, k, e, way })))), rail = { from: -1 };
   const LINE = 2;                                                  // the crossing that the railway goes over
+  /* Where the cars come from and go to: a parking garage with open floors over two gateways. The one in the cars' lane has a door that rolls up for them,
+     with a long bay behind it, so that nobody sees them come from nowhere; the other one stays shut. end: 0 where they come out, 1 where they go in */
+  const garages = [], WIDE = 5, TALL = 6, SET = 2.5, DEEP = (EDGE + OUT - PORTAL) * R2 + 9, FLOOR = 3.8;      // half the width of a gateway, its height, how far back the doors are, how deep the building is
+  function garage(cars, end, spot, order, SIDE) {
+    const lane = end ? -LANE : LANE, CREAM = '#e6d6bd', levels = 4, top = TALL + 1.6 + levels * FLOOR, front = (w0, w1, y0, y1, name, tint, t = 0, part) => walls.face(...order(spot(t, w1), spot(t, w0)), y0, y1, name, tint, part), side = (w, t0, t1, y0, y1, name, tint) => walls.face(spot(t0, w), spot(t1, w), y0, y1, name, tint);
+    for (const [w0, w1] of [[-SIDE, -LANE - WIDE], [WIDE - LANE, LANE - WIDE], [LANE + WIDE, SIDE]]) front(w0, w1, 0, TALL, 'blank', CREAM);
+    front(-SIDE, SIDE, TALL, TALL + 1.6, 'blank', '#ff9a3c'); for (let n = 0; n < levels; n++) for (const w of [-SIDE, 0]) front(w, w + SIDE, TALL + 1.6 + n * FLOOR, TALL + 1.6 + (n + 1) * FLOOR, 'deck');
+    for (const w of [LANE, -LANE]) {
+      const open = w === lane, back = open ? DEEP - 1 : SET, ring = [spot(0, w - WIDE), spot(back, w - WIDE), spot(back, w + WIDE), spot(0, w + WIDE)]; for (const q of [w - WIDE, w + WIDE]) { side(q, 0, SET, 0, TALL, 'blank', '#cbb796'); if (open) for (let u = SET; u < back; u += 10) side(q, u, Math.min(back, u + 10), 0, TALL, 'inside'); }
+      walls.flat(ring, TALL - 0.01, '#8a8480'); front(w - WIDE, w + WIDE, 0, TALL, open ? 'tunnel' : 'shutter', '#ffffff', back); front(w - 3.4, w + 3.4, TALL - 0.05, TALL + 1.65, open ? (end ? 'in' : 'out') : 'full', '#ffffff', -0.15);
+      for (const q of [w - WIDE - 0.7, w + WIDE + 0.7]) { const p = spot(-0.9, q); stamp(near, bollard, p[0], p[1]); }
+    }
+    const shell = around([spot(0, SIDE), spot(0, -SIDE), spot(DEEP, -SIDE), spot(DEEP, SIDE)]); walls.flat(shell, top, '#a49a92'); ledge(shell, top - 0.4, 0.4, 1.4, CREAM);
+    shell.forEach((p, i) => { const q = shell[(i + 1) % 4], long = Math.hypot(q[0] - p[0], q[1] - p[1]), many = Math.round(long / 19), mix = f => [p[0] + (q[0] - p[0]) * f, p[1] + (q[1] - p[1]) * f]; if ([p, q].every(c => [spot(0, SIDE), spot(0, -SIDE)].some(z => Math.hypot(z[0] - c[0], z[1] - c[1]) < 0.1))) return; walls.face(p, q, 0, TALL + 1.6, 'blank', CREAM); for (let n = 0; n < levels; n++) for (let k = 0; k < many; k++) walls.face(mix(k / many), mix((k + 1) / many), TALL + 1.6 + n * FLOOR, TALL + 1.6 + (n + 1) * FLOOR, 'deck'); });
+    garages.push({ street: cars, end, a: spot(SET, lane - WIDE), b: spot(SET, lane + WIDE), sign: spot(-0.25, 0), top });
+  }
+  const bollard = new Batch(); for (let i = 0; i < 4; i++) bollard.cyl(i % 2 ? '#2b2a33' : '#ffc62e', [0, 0.18 + i * 0.36, 0], 0.26, 0.36, { sides: 8 });
   for (const { m, k, e, way } of arms) {
     const SIDE = HALF + 4, GAP = HALF - 0.5, far = PORTAL - STEP, c = [m + way * far, e * PORTAL], u = [way / R2, e / R2], v = [u[1] * -1, u[0]], spot = (t, w) => [c[0] + u[0] * t + v[0] * w, c[1] + u[1] * t + v[1] * w], trains = way === (e > 0 ? 1 : -1) && (e > 0 ? k === LINE : k === LINE - 1);
     const a = spot(0, SIDE), b = spot(0, -SIDE), flip = area([a, b, spot(20, -SIDE)]) > 0, order = (p, q) => (flip ? [p, q] : [q, p]), kind = Math.floor(rnd(0, 8)), tint = pick(TINTS), top = rnd(18, 26), arch = trains ? 8.4 : 7;
+    const cars = CARS.find(c => (way > 0 ? c.node === k && c.to === e : c.node === k + 1 && c.to === -e)); if (cars) { garage(cars, way > 0 ? 1 : 0, spot, order, SIDE); continue; }
     walls.windows(...order(a, b), trains ? 15.4 : 7, top, kind, tint); walls.face(...order(spot(0.01, GAP), spot(0.01, -GAP)), 0, 7, 'tunnel'); for (const w of [HALF + 1.75, -HALF - 1.75]) walls.face(...order(spot(0, w + 2.25), spot(0, w - 2.25)), 0, 7, 'blank', '#d9c3a0');
     if (trains) { walls.face(...order(a, b), 7, 9, 'blank', '#d9c3a0'); walls.face(...order(spot(0, 5), spot(0, -5)), 9, 15.4, 'tunnel'); for (const w of [HALF - 3, 3 - HALF]) walls.face(...order(spot(0, w + 7), spot(0, w - 7)), 9, 15.4, 'blank', '#d9c3a0'); }
     walls.face(...order(spot(-0.3, HALF), spot(-0.3, -HALF)), 6.6, 7.6, 'blank', '#fff4dc'); const shell = around([a, b, spot(16, -SIDE), spot(16, SIDE)]); walls.flat(shell, top, pick(roofs));
@@ -201,9 +230,9 @@ World.tools.redwoodCity = ({ Track, renderer, group, near, small, bright, plain,
   const booms = [], cut = EDGE - STEP, posts = new Batch().box('#fffaf0', [0, 0.6, 0], [0.9, 1.9, 0.9]).box('#e23a2e', [0, 1.62, 0], [1, 0.25, 1]);
   for (const [k, m] of MIDS.entries()) for (const e of [1, -1]) {
     const back = HALF * R2, p = [[m - back, e * STEP], [m - back + cut, e * EDGE], [m + back - cut, e * EDGE], [m + back, e * STEP]];
-    // cars come in through the middle piece, and leave through the one across their street
-    const into = CARS.some(c => c.node === k + 1 && c.to === -e), away = CARS.some(c => c.node === k && c.to === e), car = CARS.find(c => into ? c.node === k + 1 : c.node === k);
-    for (let i = 0; i < 3; i++) if (into && i === 1 || away && i === 2) { booms.push({ a: p[i], b: p[i + 1], street: car, out: i === 2 }); for (const q of [p[i], p[i + 1]]) stamp(near, posts, q[0], q[1] + e * 0.45, 0); } else stop(p[i], p[i + 1], e);
+    // cars keep to the right of their street: those that go left come in through the middle piece and leave through the last, those that go right come in through the first and leave through the middle one
+    const into = CARS.some(c => c.node === k + 1 && c.to === -e), away = CARS.some(c => c.node === k && c.to === e), car = CARS.find(c => into ? c.node === k + 1 : c.node === k), piece = into ? (e < 0 ? 1 : 0) : (e > 0 ? 2 : 1);
+    for (let i = 0; i < 3; i++) if ((into || away) && i === piece) { booms.push({ a: p[i], b: p[i + 1], street: car, out: i === 2 }); for (const q of [p[i], p[i + 1]]) stamp(near, posts, q[0], q[1] + e * 0.45, 0); } else stop(p[i], p[i + 1], e);
     for (let i = 0; i < 9; i++) crowd.push([m + rnd(-13, 13), e * (EDGE + rnd(1.6, 4)), into || away]);
   }
   const boards = signs.mesh(new T.MeshLambertMaterial({ map: atlas, vertexColors: true, side: T.DoubleSide, emissive: '#ffffff', emissiveMap: atlas, emissiveIntensity: 0.2 })); boards.receiveShadow = true; boards.castShadow = true;
@@ -246,15 +275,16 @@ World.tools.redwoodCity = ({ Track, renderer, group, near, small, bright, plain,
 
   /* ---------- lights over the crossings that cars go through ---------- */
   const signals = [];
-  for (const { node } of CARS) for (const e of [1, -1]) {           // for those who come from the left and from the right
+  for (const { node, to } of CARS) for (const e of [1, -1]) {       // for those who come from the left and from the right; cross: whether the cars cross their way, or drive along with them
     const f = street(NODES[node], 0, 1 / R2, -e / R2), c = f(-20, 0), b = new Batch(), turn = -e * Math.PI / 4, pole = HALF + 1.2; b.cyl('#3f4a50', [-e * pole, 4.4, 0], 0.24, 8.9, { sides: 6 }).box('#3f4a50', [-e * pole / 2, 8.6, 0], [pole, 0.28, 0.28]); b.box('#23262c', [0, 6.6, 0], [1.7, 4.4, 0.7]).box('#ffd23a', [0, 6.6, 0.1], [2.1, 4.8, 0.4]);
     stamp(near, b, c[0], c[1], turn); for (const k of [0, 1, 2]) { const p = f(-20.45, 0); stamp(near, new Batch().ball(['#5a2420', '#5a4a20', '#1f4a2c'][k], [0, 0, 0], [0.56, 0.56, 0.16], 9, 6), p[0], p[1], turn, 7.95 - k * 1.35); }
-    signals.push({ node, p: at(...f(-20.55, 0)), y: Y + 7.95 });
+    signals.push({ node, cross: e === to, p: at(...f(-20.55, 0)), y: Y + 7.95 });
   }
   /* ---------- signs, lamps, planters, people ---------- */
   const blade = (s, d, turn, name, y, w, tall) => { const p = at(s, d), h = O.h + turn; for (const back of [0, Math.PI]) signs2.push([p, h + back, name, y, w, tall]); }, signs2 = [];
   blade(MIDS[3] - TIP + 6.7, 0, 0, 'rialto', 17, 4, 16);
   for (const [s, d, turn, name, y] of [[MIDS[0] - 22, 29, 0.6, 'pizza', 10], [MIDS[0] - 22, -29, -0.6, 'hotel', 11], [MIDS[2] - 23, 28, 0.6, 'jazz', 10], [MIDS[2] - 23, -28, -0.6, 'diner', 10], [NODES[1] + 23, STEP - 28, -0.6, 'bank', 11], [NODES[1] + 23, 28 - STEP, 0.6, 'jazz', 11], [NODES[3] + 23, STEP - 28, -0.6, 'hotel', 12], [NODES[3] + 23, 28 - STEP, 0.6, 'pizza', 11]]) blade(s, d, turn, name, y, 1.9, 7.6);
+  for (const { sign, end, street } of garages) { const e = end ? street.to : -street.to, p = at(...sign), h = O.h + (end ? 1 : -1) * e * Math.PI / 4 + (end ? 0 : Math.PI); signs2.push([p, h, 'parking', 14, 5.4, 10.8]); }      // a big P in the middle of the front
   const hang = new Walls(), sheet = (p, h, name, y, w, tall) => { const r = [-Math.cos(h) * w / 2, Math.sin(h) * w / 2]; hang.quad([[p.x - r[0], Y + y - tall / 2, p.z - r[1]], [p.x + r[0], Y + y - tall / 2, p.z + r[1]], [p.x + r[0], Y + y + tall / 2, p.z + r[1]], [p.x - r[0], Y + y + tall / 2, p.z - r[1]]], name); };
   for (const [p, h, ...q] of signs2) sheet({ x: p.x - Math.sin(h) * 0.16, z: p.z - Math.cos(h) * 0.16 }, h, ...q);
   { const s = MIDS[3] - TIP + 5.4, p = at(s, 0); stamp(near, new Batch().box('#8a1f3a', [0, 6.4, 1.2], [13, 3, 2.4]).box('#ffd23a', [0, 4.8, 1.2], [13.4, 0.3, 2.8]).box('#c22f4a', [0, 17, 1.35], [4.3, 16.4, 0.24]), s, 0); sheet({ x: p.x - SIN * 0.05, z: p.z - COS * 0.05 }, O.h, 'marquee', 6.4, 12.8, 2.8); }
@@ -273,10 +303,12 @@ World.tools.redwoodCity = ({ Track, renderer, group, near, small, bright, plain,
 
   /* ---------- what moves: the train, the booms, the lights ---------- */
   const arm = new Batch(); for (let i = 0; i < 8; i++) arm.box(i % 2 ? '#fffaf0' : '#e23a2e', [0, 0, (i + 0.5) / 8], [0.24, 0.46, 1 / 8]);
-  const boom = new T.InstancedMesh(arm.geometry(), Kit.toon, booms.length * 2), glow = new T.InstancedMesh(new T.SphereGeometry(0.62, 10, 7), new T.MeshBasicMaterial(), signals.length); boom.frustumCulled = glow.frustumCulled = false; boom.castShadow = true;
+  const boom = new T.InstancedMesh(arm.geometry(), Kit.toon, booms.length * 2), glow = new T.InstancedMesh(new T.SphereGeometry(0.68, 12, 8), new T.MeshBasicMaterial(), signals.length); boom.frustumCulled = glow.frustumCulled = false; boom.castShadow = true;
+  const slats = new Batch(); for (let i = 0; i < 12; i++) slats.box(i % 2 ? '#aeb8ba' : '#d5dcdc', [0, -(i + 0.5) / 12, 0], [1, 1 / 12, i % 2 ? 0.16 : 0.24]); for (let i = 0; i < 8; i++) slats.box(i % 2 ? '#2b2a33' : '#ffc62e', [(i + 0.5) / 8 - 0.5, -0.965, 0], [1 / 8, 0.07, 0.34]);
+  const doors = new T.InstancedMesh(slats.geometry(), Kit.toon, garages.length), bays = garages.map(({ a, b, ...o }) => { const p = at(...a), r = at(...b); return { ...o, x: (p.x + r.x) / 2, z: (p.z + r.z) / 2, h: Math.atan2(-(r.z - p.z), r.x - p.x) }; }); doors.frustumCulled = false;
   const RED = color('#ff3b30'), AMBER = color('#ffc62e'), GREEN = color('#46e06a'), m = new T.Matrix4(), q = new T.Quaternion(), e = new T.Euler(0, 0, 0, 'YXZ'), v = new T.Vector3(), one = new T.Vector3(1, 1, 1), size = new T.Vector3();
   const ends = booms.flatMap(({ a, b, street, out }) => { const p = at(...a), r = at(...b), long = Math.hypot(r.x - p.x, r.z - p.z) / 2, turn = Math.atan2(r.x - p.x, r.z - p.z), mid = { x: (p.x + r.x) / 2, z: (p.z + r.z) / 2 }; return [[p, turn], [r, turn + Math.PI]].map(([o, h]) => ({ ...o, h, long, mid, street, up: 0 })); });
-  const parts = [lines, boards, signsMesh, train, boom, glow]; group.add(facades, ...parts); parts.push(fountain.group);
+  const parts = [lines, boards, signsMesh, train, boom, glow, doors]; group.add(facades, ...parts); parts.push(fountain.group);
   let before = 0;
   function update(time, race, lag, focus) {
     const now = race ? Math.max(0, race.time + lag / 60) : time, c = at(NODES[2], 0), seen = !focus || Math.hypot(focus.x - c.x, focus.z - c.z) < 560; for (const o of parts) o.visible = seen; if (!seen) return;
@@ -285,7 +317,8 @@ World.tools.redwoodCity = ({ Track, renderer, group, near, small, bright, plain,
     const t = trainAt(now); train.visible = !!t;
     if (t) { for (let i = 0; i < TRAIN.cars; i++) { const u = t.head - t.way * (i + 0.5) * TRAIN.long, p = at(...line(Math.max(-REACH - 10, Math.min(REACH + 10, u)))); train.setMatrixAt(i, m.compose(v.set(p.x, Y + DECK + 0.2, p.z), q.setFromEuler(e.set(0, O.h + Math.PI / 4, 0)), Math.abs(u) > REACH + 9 ? size.setScalar(0.001) : one)); } train.instanceMatrix.needsUpdate = true; }
     ends.forEach((o, i) => { let open = 0; for (const car of race?.traffic || []) if (car.street === o.street && !(car.toss > 0) && Math.hypot(car.x - o.mid.x, car.z - o.mid.z) < 34) open = 1; o.up += Math.max(-dt * 1.6, Math.min(dt * 2.4, open - o.up)); boom.setMatrixAt(i, m.compose(v.set(o.x, Y + 1.15, o.z), q.setFromEuler(e.set(-o.up * 1.4, o.h, 0)), size.set(1, 1, o.long - 0.1))); }); boom.instanceMatrix.needsUpdate = true;
-    signals.forEach((o, i) => { const wait = race?.traffic?.length ? Track.city.busy(race, o.node, now) : 9, k = wait < 1.1 ? 0 : wait < 2.2 ? 1 : 2; glow.setMatrixAt(i, m.makeTranslation(o.p.x, o.y - k * 1.35, o.p.z)); glow.setColorAt(i, [RED, AMBER, GREEN][k]); }); glow.instanceMatrix.needsUpdate = true; glow.instanceColor.needsUpdate = true;
+    bays.forEach((o, i) => { const open = race?.traffic?.length ? Track.city.door(race, o.street, o.end, now) : 0; doors.setMatrixAt(i, m.compose(v.set(o.x, Y + TALL, o.z), q.setFromEuler(e.set(0, o.h, 0)), size.set(WIDE * 2, TALL * (1 - 0.94 * open), 1))); }); doors.instanceMatrix.needsUpdate = true;
+    signals.forEach((o, i) => { const k = o.cross && race?.traffic?.length ? Track.city.light(race, o.node, now) : 2; glow.setMatrixAt(i, m.makeTranslation(o.p.x, o.y - k * 1.35, o.p.z)); glow.setColorAt(i, [RED, AMBER, GREEN][k]); }); glow.instanceMatrix.needsUpdate = true; glow.instanceColor.needsUpdate = true;
   }
   Object.assign(Track.city, { train: time => { const t = trainAt(time); if (!t) return null; const p = at(...line(Math.max(-REACH, Math.min(REACH, t.head - t.way * LONG / 2)))), h = O.h + Math.PI / 4 + (t.way < 0 ? Math.PI : 0); return { ...p, y: Y + DECK, vx: Math.sin(h) * TRAIN.speed, vz: Math.cos(h) * TRAIN.speed }; } });
   return { facades, asphalt, update };

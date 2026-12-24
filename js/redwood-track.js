@@ -27,7 +27,7 @@
   ];
   const away = (k, u, e, side = 0) => [NODES[k] + u - e * side * 0.7, e * u + side * 0.7, e * DIAGONAL], back = (k, u, e) => [MIDS[k] + u, e * (STEP - u), -e * DIAGONAL];      // in the street leaving crossing k on side e, u metres of the lap on; and in the one that leads to the next crossing
   /* Two one-way streets with cars, each straight across the city through one crossing: which one, and to which side they go. spare: the car that is left out, as it would meet everybody at once just after the start */
-  const CARS = [{ node: 1, to: 1, kinds: ['taxi', 'wagon', 'taxi', 'van'], spare: 0 }, { node: 3, to: -1, kinds: ['taxi', 'bus', 'wagon', 'taxi'], spare: 3 }], PACE = 12, OUT = 34, LANE = 8;
+  const CARS = [{ node: 1, to: 1, kinds: ['taxi', 'wagon', 'taxi', 'van'], spare: 0 }, { node: 3, to: -1, kinds: ['taxi', 'bus', 'wagon', 'taxi'], spare: 3 }], PACE = 12, OUT = 46, LANE = 8;
 
   /* ---------- the farms ---------- */
   const FROM = 2398, LONG = 763, B = 36, C = 108;                  // where the farmland begins, how long it is; the second and the third farm lie this much further on than the first plan had them
@@ -101,7 +101,7 @@
     out.s = near.s; out.d = near.d; out.i = near.i; out.flow = near.flow; out.sign = near.sign; out.speed = car.pace; out.vx = Math.sin(out.h) * car.pace; out.vz = Math.cos(out.h) * car.pace;
     return out;
   }
-  /* City cars: along their street from one side of the city to the other, then out of sight until it's their turn again */
+  /* City cars: out of one parking garage, along their street and into another, where they stay out of sight until it's their turn again */
   const FAR = EDGE + OUT, RUN = 2 * FAR * Math.SQRT2, GAP = 24;      // metres from end to end, and out of sight
   function cross(car, time, out) {
     const { node, to } = car.street, u = Math.min(RUN, mod(car.start + PACE * time, RUN + GAP)), d = to * (u / Math.SQRT2 - FAR) - LANE / Math.SQRT2, s = NODES[node] + u / Math.SQRT2 - FAR + to * LANE / Math.SQRT2, c = course.at(s);      // in the right-hand lane
@@ -122,6 +122,20 @@
     let soon = Infinity;
     for (const car of race.traffic) if (car.street?.node === node && !(car.toss > 0)) { const u = mod(car.start + PACE * time, RUN + GAP) - RUN / 2; if (u < 17) soon = Math.min(soon, Math.max(0, (-17 - u) / PACE)); }
     return soon;
+  }
+
+  /* The traffic light for those who cross a street with cars: 0 red, 1 amber, 2 green. It minds cars only, never racers: red from a little before a car gets
+     to the crossing until its tail has left it */
+  function light(race, node, time = race.time) {
+    let state = 2;
+    for (const car of race.traffic) if (car.street?.node === node && !(car.toss > 0)) { const u = mod(car.start + PACE * time, RUN + GAP) - RUN / 2, tail = 16 + car.long / 2, from = -17 - 1.8 * PACE; if (u > from && u < tail) return 0; if (u > from - 0.9 * PACE && u <= from) state = 1; }
+    return state;
+  }
+  /* How far the door of a garage has rolled up, 0 to 1: the one that a street's cars come out of (end 0) or go into (end 1) */
+  function door(race, street, end, time = race.time) {
+    let open = 0;
+    for (const car of race.traffic) if (car.street === street && !(car.toss > 0)) { const u = mod(car.start + PACE * time, RUN + GAP), way = end ? RUN - u : u; if (way > 0) open = Math.max(open, Math.min(1, Math.max(0, way / 11), Math.max(0, (46 - way) / 12))); }
+    return open;
   }
 
   /* Gates that burst open. race.burst: until when each stays open, and when and how hard it was hit */
@@ -172,7 +186,7 @@
       traffic: { lane: 5.5, speed: 19.6, slow: 12, fast: 0, count: 6, early: 0.75, ends: [{ s: 988, way: -1, angle: 1.08, radius: 26, out: 34 }, { s: 1818, way: 1, angle: 1.08, radius: 26, out: 34 }] },
       cows: COWS, hazards, extra, untaught: true,
       routes: ROUTES.map((q, k) => ({ steps: q.steps, line: picks => line(k, picks) })),
-      city: { NODES, MIDS, STEP, TIP, CUT, EDGE, BLOCK, STREET, PARK, POOL, CARS, OUT, LANE, busy }, farm: { at, FROM, LONG, B, C, ISLES: FARMS, BURST, LOOPS, OPEN },
+      city: { NODES, MIDS, STEP, TIP, CUT, EDGE, BLOCK, STREET, PARK, POOL, CARS, OUT, LANE, busy, light, door }, farm: { at, FROM, LONG, B, C, ISLES: FARMS, BURST, LOOPS, OPEN },
     });
     return course;
   };

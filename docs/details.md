@@ -105,7 +105,7 @@ You can also race any one track by itself, without points.
 
 Some tracks let you pick a route, and the rivals choose for themselves each lap:
 
-- **Redwood Ramble:** left or right at each of the four city blocks, one of which is a park with a fountain that you can cut across on the grass. Then several dirt paths over the three farms, some through a barn or gates that burst open. Grass slows you a little and mud slows you a lot. Ramps launch you over muddy pits.
+- **Redwood Ramble:** left or right at each of the four city blocks, one of which is a park with a fountain that you can cut across on the grass. Then several dirt paths over the three farms, some through a barn or gates that burst open. Traffic lights in the city turn red before a car crosses, but only the cars obey them. Grass slows you a little and mud slows you a lot. Ramps launch you over muddy pits.
 - **Pelican Coast:** the old wooden trestle beside the cliff highway, with boost strips and no traffic, but two gaps to jump. Take them too slowly and you fall into the sea.
 - **Tokyo Afterglow:** a lantern lane beside the avenue.
 - **Frostfire Fjord:** a geyser can throw you onto a high road along the cliff.
