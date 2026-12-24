@@ -147,20 +147,11 @@ World.tools.redwoodFarms = ({ Track, renderer, group, near, small, bright, plain
   for (const u of [668, 681]) for (const e of [1, -1]) { const h = e * (Track.at(along(u)).half + 1.4); hang(leaves, [u - 4.2, h], [u + 4.2, h], 1.6, e, passing(u, h, 11, 'tractor')); }
   const meshes = [[door, doors], [leaf, leaves]].map(([b, list]) => { const o = new T.InstancedMesh(b.geometry(), Kit.toon, list.length); o.castShadow = true; o.frustumCulled = false; group.add(o); return { o, list }; });
 
-  /* ---------- the machines, as coast.js wants its vehicles: facing +z, as big as traffic.js says ---------- */
-  const wheel = (P, x, z, r, w) => P.cyl('#26242c', [x, r, z], r, r, w, [0, 0, Math.PI / 2], 14).cyl('#ffcf3a', [x + Math.sign(x) * 0.04, r, z], r * 0.55, r * 0.55, w + 0.06, [0, 0, Math.PI / 2], 10);
-  const farmer = (P, y, z, hat = '#e9d3a0') => P.ball('#f2c3a0', [0, y + 0.55, z], 0.34).box('#3f6fa8', [0, y, z], [0.8, 0.8, 0.5], 0.1).cyl(hat, [0, y + 0.8, z], 0.62, 0.62, 0.08, [0, 0, 0], 10).cyl(hat, [0, y + 0.98, z], 0.26, 0.32, 0.34, [0, 0, 0], 9);
-  const machines = {
-    tractor: { paints: ['#d9402f', '#3f8a4a'], lamps: [1.15, 1.9, 1.9], make(P, c) { P.box(c, [0, 1.45, 1.05], [1.25, 1, 2.7], 0.2).box(c, [0, 1.35, -0.9], [2, 0.7, 1.8], 0.15).box('#3a3a42', [0, 1.5, 2.42], [1, 0.8, 0.1], 0.05).cyl('#4a4650', [0.42, 2.5, 1.5], 0.09, 0.09, 1.3, [0, 0, 0], 7).box(c, [0, 3.7, -0.8], [2.1, 0.2, 2.1], 0.08); for (const x of [-0.9, 0.9]) for (const z of [-1.7, 0.1]) P.box('#3a3a42', [x, 2.7, z], [0.1, 1.9, 0.1], 0.02); farmer(P, 2.3, -0.8); for (const e of [-1, 1]) { wheel(P, e * 1.22, -0.95, 1.15, 0.56); wheel(P, e * 0.95, 1.75, 0.66, 0.4); P.ball('#fff3b0', [e * 0.4, 1.7, 2.45], [0.18, 0.18, 0.08]).box(c, [e * 1.22, 2.36, -0.95], [0.62, 0.12, 1.7], 0.05); } } },
-    trailer: { paints: ['#c98a4a'], lamps: [1.35, 1.2, -2.4], make(P, c) { P.box(c, [0, 1.1, -0.1], [2.7, 0.3, 4.6], 0.1).box(c, [0, 1.75, -2.35], [2.7, 1.2, 0.16], 0.05).box(c, [0, 1.75, 2.15], [2.7, 1.2, 0.16], 0.05).box('#3a3a42', [0, 0.85, 2.7], [0.2, 0.2, 1.4], 0.03); for (const [x, y, z] of [[-0.68, 1.75, -1.4], [0.68, 1.75, -1.4], [-0.68, 1.75, 0], [0.68, 1.75, 0], [-0.68, 1.75, 1.35], [0.68, 1.75, 1.35], [0, 2.7, -0.8], [0, 2.7, 0.7]]) P.box('#e8c55a', [x, y, z], [1.28, 0.95, 1.3], 0.16).box('#c9713a', [x, y, z], [1.32, 0.99, 0.1], 0.02); for (const e of [-1, 1]) wheel(P, e * 1.25, -0.6, 0.62, 0.4); } },
-    combine: { paints: ['#3f9a4a'], lamps: [1.7, 3.2, 1.6], make(P, c) { P.box(c, [0, 2.6, -1.2], [3.2, 2.4, 5.2], 0.3).box('#ffcf3a', [0, 1.6, -1.2], [3.26, 0.4, 5.24], 0.1).box(c, [0, 4.1, -1.8], [2.8, 0.9, 3], 0.2).box('#e6c25a', [0, 4.55, -1.8], [2.4, 0.3, 2.6], 0.1).box('#8fd3e8', [0, 3.7, 1.7], [2.3, 1.9, 1.6], 0.15).box(c, [0, 4.8, 1.6], [2.6, 0.25, 2.1], 0.1); farmer(P, 3.5, 1.7); P.box('#ffcf3a', [0, 0.95, 3.1], [6.3, 1.2, 0.5], 0.1).box(c, [0, 1.5, 2.6], [1.4, 0.9, 1.4], 0.1).cyl('#c9402f', [0, 1.25, 3.85], 0.12, 0.12, 6.2, [0, 0, Math.PI / 2], 8); for (let i = 0; i < 5; i++) { const a = i * TAU / 5; P.box('#e2553f', [0, 1.25 + Math.sin(a) * 0.68, 3.85 + Math.cos(a) * 0.44], [6.1, 0.12, 0.12], 0.02); } for (const e of [-1, 1]) { wheel(P, e * 1.75, 0.6, 1.15, 0.7); wheel(P, e * 1.35, -3, 0.7, 0.45); P.box('#ffcf3a', [e * 3.1, 1.1, 3.6], [0.16, 1.4, 1.5], 0.05).ball('#fff3b0', [e * 0.9, 4.75, 2.65], [0.2, 0.16, 0.1]); } P.cyl('#4a4650', [1.2, 4.9, -3], 0.12, 0.12, 1, [0, 0, 0], 7); } },
-  };
-
   const ground = meadow(); group.add(ground);
   const m = new T.Matrix4(), q = new T.Quaternion(), e = new T.Euler(), v = new T.Vector3(), size = new T.Vector3(), middle = Track.point(along(farm.LONG / 2), 0);
   function update(time, race, lag, focus) {
     const now = race ? Math.max(0, race.time + lag / 60) : 0, seen = !focus || Math.hypot(focus.x - middle.x, focus.z - middle.z) < 640;
     for (const { o, list } of meshes) { o.visible = seen; if (!seen) continue; list.forEach((g, i) => { o.setMatrixAt(i, m.compose(v.set(g.x, g.y, g.z), q.setFromEuler(e.set(0, g.h - g.way * g.by(race, now) * 1.75, 0)), size.set(g.long - 0.06, g.tall, 1.6))); }); o.instanceMatrix.needsUpdate = true; }
   }
-  return { machines, update };
+  return { update };
 };

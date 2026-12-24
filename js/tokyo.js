@@ -395,7 +395,7 @@ World.sets.tokyo = renderer => {
     if (neon.idx.length) { const m = put(neon.mesh(lit), 420), r = new T.Mesh(m.geometry, mirror); r.renderOrder = 3; r.frustumCulled = false; r.raycast = () => {}; group.add(r); parts.push([r, 130]); }
     if (solid.size) put(solid.mesh(Kit.toon, true), 420).receiveShadow = false; if (g.size) put(g.mesh(glow), 420); }
 
-  const { sun, follow } = makeSun(group, new T.Vector3(0.3, 0.86, 0.4).normalize(), '#c9c4ff', 1.5, '#c8b8ff', '#ff8fc0', 1.25), traffic = addTraffic(group, Track, 380);
+  const { sun, follow } = makeSun(group, new T.Vector3(0.3, 0.86, 0.4).normalize(), '#c9c4ff', 1.5, '#c8b8ff', '#ff8fc0', 1.25), traffic = addTraffic(group, Track, 380, { night: 1 });
   const m4 = new T.Matrix4(), quat = new T.Quaternion(), eul = new T.Euler(), one = new T.Vector3(1, 1, 1), v3 = new T.Vector3();
   const update = (t, focus, race, lag = 0) => {
     time.value = t; traffic(race, lag, focus);

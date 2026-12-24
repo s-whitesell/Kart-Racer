@@ -9,7 +9,7 @@ World.sets.bayou = renderer => {
   let seed = 31;
   const rnd = (a = 0, b = 1) => { seed = (seed * 16807) % 2147483647; return a + (b - a) * seed / 2147483647; };
   const pick = list => list[Math.floor(rnd() * list.length)], map = (x, y) => ({ x: -x, z: y }), inside = ([a, b], s) => s >= a && s <= b;
-  const group = new T.Group(), time = { value: 0 }, dark = { value: 0 }, veil = { value: 0 }, haze = { value: new T.Color(DUSK.fog) };
+  const group = new T.Group(), time = { value: 0 }, dark = { value: 0 }, dusk = { value: 0.5 }, veil = { value: 0 }, haze = { value: new T.Color(DUSK.fog) };
   const kindAt = s => inside(zones.boat, s) ? 'boat' : inside(zones.cemetery, s) ? 'cemetery' : inside(zones.avenue, s) ? 'avenue' : inside(zones.swamp, s) ? 'swamp' : inside(zones.levee, s) ? 'levee' : inside(zones.parade, s) ? 'parade' : s > zones.cemetery[1] && s < zones.swamp[0] ? 'levee' : 'street';
   function nearest(x, z) { let best = Infinity, hint = 0; for (let i = 0; i < N; i += 6) { const p = pts[i], q = (p.x - x) ** 2 + (p.z - z) ** 2; if (q < best) { best = q; hint = i; } } return Track.project(x, z, hint); }
   const SKY = new T.Vector3(0.55, 0.5, 0.62).normalize(), MOON = new T.Vector3(0.35, 0.34, 0.87).normalize();
@@ -374,12 +374,11 @@ World.sets.bayou = renderer => {
     const P = new Kit.Parts();
     if (car.kind === 'float') {
       const [a, b] = [['#8a3fd1', '#ffc931'], ['#22a060', '#ffc931'], ['#d8328a', '#ffc931']][car.id % 3]; P.box(a, [0, 1.15, 0], [4.5, 1.7, 11.3], 0.3).box(b, [0, 2.1, 0], [4.66, 0.3, 11.5], 0.1); for (let i = 0; i < 8; i++) for (const e of [-1, 1]) P.ball(i % 2 ? b : '#ffffff', [e * 2.25, 1.35, -4.9 + i * 1.4], [0.2, 0.55, 0.62]); for (const x of [-1.5, 0, 1.5]) P.ball(b, [x, 1.4, 5.65], [0.62, 0.55, 0.2]).ball('#ffffff', [x, 1.4, -5.65], [0.62, 0.55, 0.2]);
-      FLOATS[car.theme](P); for (const x of [-1.2, 1.2]) figure(P, x, 2.2, -4.6, x > 0 ? '#22b066' : '#8a3fd1', SKIN[car.id % 5], true);
+      FLOATS[car.theme](P); for (const x of [-1.2, 1.2]) figure(P, x, 2.2, -4.6, x > 0 ? '#22b066' : '#8a3fd1', SKIN[car.id % 5], true); TrafficModels.fit(P, TrafficModels.lamps('parade', 'float'));
       const g = P.build(), l = new Batch(); for (let i = 0; i < 12; i++) for (const e of [-1, 1]) l.ball(CARNIVAL[i % 3], [e * 2.4, 2.35, -5.4 + i * 0.98], 0.17, 5, 4); for (let i = 0; i < 6; i++) for (const z of [-5.8, 5.8]) l.ball(CARNIVAL[i % 3], [-2 + i * 0.8, 2.35, z], 0.17, 5, 4); g.add(l.mesh(glow)); return g;
     }
     if (car.kind === 'tram') {
-      P.box('#2f7a55', [0, 1.7, 0], [3.1, 1.9, 12.3], 0.25).box('#ffe9c4', [0, 3.9, 0], [3.2, 0.7, 12.4], 0.2).box('#a83a3a', [0, 4.5, 0], [2.6, 0.6, 11.6], 0.25).box('#2a2740', [0, 0.6, 0], [2.4, 0.7, 9], 0.1); for (let i = 0; i < 9; i++) for (const e of [-1, 1]) P.box('#8a4a2c', [e * 1.5, 3.1, -5.6 + i * 1.4], [0.16, 1.2, 0.2], 0.04); P.cyl('#2a2740', [0, 5.6, -2.4], 0.07, 0.07, 3.2, [0.7, 0, 0], 6);
-      const g = P.build(), l = new Batch().box('#ffd98a', [0, 3.1, 0], [2.8, 1.05, 11.9]).ball('#fff3c0', [0, 2, 6.2], [0.45, 0.45, 0.15], 8, 6); g.add(l.mesh(glow)); return g;
+      const g = TrafficModels.make('parade', 'tram'), l = new Batch().box('#ffd98a', [0, 3.1, 0], [2.8, 1, 11.9]); g.add(l.mesh(glow)); return g;
     }
     if (car.kind === 'ghost') {
       const b = new Batch().ball('#ffffff', [0, 2.3, 0], [1.25, 1.45, 1.15], 14, 9).cyl('#eef4ff', [0, 1.25, 0], 1.55, 2, { top: 0.78, sides: 14, open: true }); for (let i = 0; i < 7; i++) { const a = i * TAU / 7; b.ball('#e4ecff', [Math.cos(a) * 1.25, 0.35, Math.sin(a) * 1.25], [0.45, 0.5, 0.45], 7, 5); }
@@ -393,8 +392,7 @@ World.sets.bayou = renderer => {
   }
   const BUBBLES = 40, bubbles = new T.InstancedMesh(new T.SphereGeometry(1, 8, 6), new T.MeshBasicMaterial({ color: '#d8ffe0', transparent: true, opacity: 0.75 }), BUBBLES), m4 = new T.Matrix4(), none = new T.Matrix4().makeScale(0, 0, 0); bubbles.frustumCulled = false; group.add(bubbles);
   const BEADN = 14, beads = new T.InstancedMesh(new T.OctahedronGeometry(0.24, 1), new T.MeshBasicMaterial(), BEADN * 8), ring = new T.InstancedMesh(new T.RingGeometry(1.7, 2.5, 28).rotateX(-Math.PI / 2), new T.MeshBasicMaterial({ color: '#ffd24a', transparent: true, opacity: 0.75, depthWrite: false, ...decal }), 8); for (let i = 0; i < BEADN * 8; i++) beads.setColorAt(i, tint.set(['#ffd24a', '#c07aff', '#4fe08a'][i % 3])); beads.frustumCulled = ring.frustumCulled = false; group.add(beads, ring);
-  /* A tram shows one big light in front, a float its two; both have two red ones behind and one above */
-  const lights = World.tools.addLights(group, 120), { head, tail } = World.tools.LIGHT, LAMPS = { tram: [[0, 2, 6.4, head], [1.2, 1.5, -6.3, tail], [-1.2, 1.5, -6.3, tail], [0, 4, -6.35, tail]], float: [[1.7, 0.95, 5.85, head], [-1.7, 0.95, 5.85, head], [1.8, 0.95, -5.85, tail], [-1.8, 0.95, -5.85, tail], [0, 2.1, -5.9, tail]] };
+  const lights = TrafficLights.create(group, { night: dusk });
   function movers(race, lag, focus, t) {
     const list = race?.traffic || [], now = race ? Math.max(0, race.time + lag / 60) : 0; let nb = 0, nf = 0; lights.start();
     list.forEach((car, i) => {
@@ -411,7 +409,7 @@ World.sets.bayou = renderer => {
       }
       const blown = car.toss > 0 && car.wreck ? Math.min(1, (Race.K.WRECK - car.toss) / Traffic.gone) : 0, u = car.toss > 0 && !car.wreck ? 1 - car.toss / Race.K.TOSS : 0; if (blown >= 1) o.visible = false;
       o.position.set(p.x, p.y + 34 * u * (1 - u) + 24 * blown * (1 - blown) + (car.kind === 'float' ? 0.06 * Math.sin(t * 5 + i) : 0), p.z); o.rotation.set(-slope - u * TAU * 2, p.h + blown * 5, car.kind === 'float' ? 0.02 * Math.sin(t * 2.5 + i) : 0); o.scale.setScalar(1 - blown ** 3 || 0.001);
-      if (o.visible && !(car.toss > 0)) lights.car(LAMPS[car.kind], p, away);
+      if (o.visible && !(car.toss > 0)) lights.car(car.kind, TrafficModels.lamps('parade', car.kind), car.long, car.wide, p, away, slope, 0, t);
       if (car.kind === 'float' && nf < 8) {
         const back = Bayou.BEADS.back, on = car.toss <= 0 && away < 220; const cx = p.x - Math.sin(p.h) * back, cz = p.z - Math.cos(p.h) * back, k = 1 + 0.12 * Math.sin(t * 6); ring.setMatrixAt(nf, on ? m4.makeScale(k, 1, k).setPosition(cx, p.y + 0.07, cz) : none);
         for (let j = 0; j < BEADN; j++) { const w = (t * 0.9 + j / BEADN) % 1, side = ((j * 7) % 5 - 2) * 0.75, z = lerp(4.8, back + ((j * 3) % 5 - 2) * 0.6, w), y = 4 + 5 * w * (1 - w) * 2 - 3.8 * w; beads.setMatrixAt(nf * BEADN + j, on ? m4.makeRotationY(t * 5 + j).setPosition(p.x - Math.sin(p.h) * z + Math.cos(p.h) * side * (0.5 + w), p.y + y, p.z - Math.cos(p.h) * z - Math.sin(p.h) * side * (0.5 + w)) : none); } nf++;
@@ -431,7 +429,7 @@ World.sets.bayou = renderer => {
   const A = {}, B = {}; for (const k in DUSK) { A[k] = new T.Color(DUSK[k]); B[k] = new T.Color(NIGHT[k]); } const mist = new T.Color('#9fa3cc'), swampy = new T.Color('#4a8078'); let thick = 0, damp = 0, last = null;
   const update = (t, focus, race, lag = 0) => {
     time.value = t; if (!focus) return; follow(focus);
-    const p = race?.player || race?.eye, k = p ? clamp01(p.progress / (race.laps * L) * 1.15) : 0.12; dark.value = k; veil.value = Math.max(thick * 0.95, damp * 0.8); for (const n of ['low', 'mid', 'high']) skyTone[n].value.copy(A[n]).lerp(B[n], k);
+    const p = race?.player || race?.eye, k = p ? clamp01(p.progress / (race.laps * L) * 1.15) : 0.12; dark.value = k; dusk.value = 0.5 + 0.5 * k; veil.value = Math.max(thick * 0.95, damp * 0.8); for (const n of ['low', 'mid', 'high']) skyTone[n].value.copy(A[n]).lerp(B[n], k);
     sun.color.set('#ffb08a').lerp(tint.set('#a8b8ff'), smooth(0.2, 0.7, k)); sun.intensity = lerp(2.1, 1.35, k); if (hemi) hemi.intensity = lerp(1.6, 1.25, k);
     // fog gathers in the cemetery and the swamp
     const i = Track.project(focus.x, focus.z).s, wantA = smooth(640, 720, i) * (1 - smooth(1000, 1090, i)), wantB = smooth(1300, 1420, i) * (1 - smooth(1840, 1960, i)), jump = last === null ? 1 : Math.min(1, Math.max(0, t - last) * 1.6); last = t; thick += (wantA - thick) * jump; damp += (wantB - damp) * jump;

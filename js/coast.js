@@ -681,76 +681,21 @@
     };
   }
 
-  /* The highway's vehicles, in the same chunky style as the karts. Models face +z and match the sizes in traffic.js */
-  const MODELS = {
-    wagon(P, c) { P.box(c, [0, 0.95, 0], [3, 1, 6.5], 0.3).box('#c98f62', [0, 1.05, -0.6], [3.08, 0.5, 4.6], 0.1).box('#8fd3e8', [0, 1.85, -0.7], [2.55, 1.1, 4.2], 0.3).box(c, [0, 2.45, -0.7], [2.7, 0.28, 4.4], 0.12); P.ball('#ff5f6e', [-0.5, 2.85, -0.6], [0.4, 0.12, 2.3]).ball('#ffcf3a', [0.5, 2.85, -0.8], [0.4, 0.12, 2.3]); return [1, 2.1, -2.2, 0.62]; },
-    camper(P, c) { P.box('#fff6e4', [0, 2.3, -0.1], [3.2, 1.9, 6.8], 0.5).box(c, [0, 1.15, 0], [3.35, 1.5, 6.95], 0.4).box('#8fd3e8', [0, 2.5, 3.2], [2.7, 0.95, 0.35], 0.1).box('#8fd3e8', [0, 2.45, -3.45], [2.2, 0.8, 0.3], 0.1).box('#8fd3e8', [0, 2.5, -0.2], [3.3, 0.75, 4.6], 0.1).box(c, [0, 3.4, -0.4], [2.4, 0.4, 3.6], 0.18); P.ball('#fff6e4', [0, 1.5, 3.46], [0.55, 0.55, 0.12]); return [1.15, 2.2, -2.2, 0.62]; },
-    bus(P, c) { P.box(c, [0, 2.4, 0], [3.8, 3.5, 12.9], 0.45).box('#fff6e4', [0, 1.7, 0], [3.88, 0.5, 12.95], 0.1).box('#8fd3e8', [0, 3.1, 0], [3.9, 1.1, 11.4], 0.1).box('#8fd3e8', [0, 2.9, -6.35], [2.8, 1.2, 0.3], 0.1).box('#8fd3e8', [0, 2.7, 6.4], [3.2, 1.7, 0.3], 0.1).box('#fff6e4', [0, 4.25, 0], [3.2, 0.4, 10], 0.15); return [1.45, 4.2, -4.2, 0.72]; },
-    truck(P, c) { P.box('#fff0d8', [0, 2.85, -1.8], [3.95, 4.1, 9.7], 0.2).box(c, [0, 3, -1.8], [4.02, 0.9, 9.76], 0.1).box(c, [0, 2, 4.9], [3.6, 2.8, 3.4], 0.4).box('#8fd3e8', [0, 2.7, 6.5], [2.9, 1, 0.3], 0.1).box('#5d5670', [0, 0.9, -0.5], [3.2, 0.6, 12], 0.1).box('#d9c4b4', [0, 2.9, -6.7], [3.5, 3.5, 0.12], 0.05).box('#5d5670', [0, 2.9, -6.78], [0.14, 3.5, 0.08], 0.03); return [1.5, 4.8, -4.8, 0.78]; },
-    ices(P, c) { P.box('#fff6e4', [0, 2.3, -0.7], [3.4, 2.9, 6.1], 0.3).box(c, [0, 1.3, 0], [3.5, 1, 7.7], 0.25).box('#fff6e4', [0, 1.9, 2.9], [3, 1.6, 1.8], 0.4).box('#8fd3e8', [0, 2.3, 3.7], [2.5, 0.8, 0.3], 0.1); P.cone('#d9a05a', [0, 4.3, -0.8], 0.7, 1.7, [Math.PI, 0, 0]).ball('#ff9fc4', [0, 5.35, -0.8], 0.85).ball('#fff6e4', [0, 6.1, -0.8], 0.55).ball('#ff4b3e', [0, 6.7, -0.8], 0.2); return [1.2, 2.4, -2.4, 0.62]; },
-    taxi(P, c) { P.box(c, [0, 0.95, 0], [2.8, 0.95, 6], 0.3).box(c, [0, 1.75, -0.3], [2.4, 0.9, 3.1], 0.3).box('#5f8fa8', [0, 1.72, -0.3], [2.46, 0.6, 2.6], 0.1).box('#fff6e4', [0, 2.35, -0.3], [1.3, 0.36, 0.5], 0.08); for (let i = 0; i < 6; i++) P.box(i % 2 ? '#26242c' : '#fff6e4', [0, 1.12, -2 + i * 0.7], [2.86, 0.24, 0.7], 0.02); return [1.05, 1.9, -1.9, 0.56]; },
-    van(P, c) { P.box(c, [0, 1.9, -0.6], [3, 2.6, 5.8], 0.3).box(c, [0, 1.3, 2.6], [2.9, 1.3, 1.8], 0.3).box('#8fd3e8', [0, 2.35, 2.3], [2.6, 0.9, 0.5], 0.1).box('#e8574a', [0, 1.7, -0.8], [3.06, 0.6, 5], 0.05); return [1.1, 2.2, -2.2, 0.6]; },
-    hay(P, c) { P.box(c, [0, 1.15, 0], [3.1, 1, 7.4], 0.3).box(c, [0, 1.9, 0.9], [2.8, 1.6, 2.3], 0.4).box('#8fd3e8', [0, 2.15, 1.95], [2.4, 0.8, 0.35], 0.1).box('#8fd3e8', [0, 2.15, 0.9], [2.86, 0.7, 1.5], 0.1).box('#8a5a3c', [0, 1.75, -2], [3.15, 0.35, 3.3], 0.1); for (const [x, y, z] of [[-0.72, 2.4, -1.2], [0.72, 2.4, -1.2], [-0.72, 2.4, -2.8], [0.72, 2.4, -2.8], [0, 3.35, -2]]) P.box('#e8c55a', [x, y, z], [1.36, 0.95, 1.5], 0.18).box('#c9713a', [x, y, z], [1.4, 0.99, 0.12], 0.02); return [1.1, 2.3, -2.3, 0.64]; },
-  };
-  /* Headlights, taillights and turn signals of a map's whole traffic as one set of glowing points, so all of them are a single thing to draw.
-     A bright core and a halo laid over the picture instead of added to it, so they show in daylight too, and they never get smaller than a few
-     pixels until they are out of range. A light only shows from the side it shines to. lights.fit(model, long, wide) says where a vehicle has
-     them: two in front, two behind, and one high up at the back that shows over the karts
-     in between; tall ones have two up in front as well. Each picture: start(), a car() for every
-     vehicle, or lamp() for a single light, then done() */
-  const LIGHT = { head: 0, tail: 1, turn: 2 };
-  function addLights(group, most = 420) {
-    const RANGE = 300, place = new T.BufferAttribute(new Float32Array(most * 4), 4).setUsage(T.DynamicDrawUsage), aim = new T.BufferAttribute(new Float32Array(most * 3), 3).setUsage(T.DynamicDrawUsage), g = new T.BufferGeometry(), screen = { value: 540 }, size = new T.Vector2();
-    g.setAttribute('position', place); g.setAttribute('place', place); g.setAttribute('aim', aim);      // [x, y, z, size], [forward x, forward z, which light]
-    const o = new T.Points(g, new T.ShaderMaterial({ uniforms: { screen }, transparent: true, depthWrite: false,
-      vertexShader: `uniform float screen; attribute vec4 place; attribute vec3 aim; varying vec3 core, glow;
-        void main(){ vec4 p = modelViewMatrix * vec4(place.xyz, 1.); float far = max(1., -p.z); vec2 look = normalize(cameraPosition.xz - place.xz);
-          float seen = aim.z > 1.5 ? 1. : smoothstep(-.05, .35, dot(look, aim.xy)); seen *= smoothstep(${RANGE}., ${RANGE - 60}., far);
-          core = aim.z < .5 ? vec3(1., .98, .84) : aim.z < 1.5 ? vec3(1., .10, .13) : vec3(1., .74, .22); glow = aim.z < .5 ? vec3(1., .80, .28) : aim.z < 1.5 ? vec3(1., .0, .04) : vec3(1., .42, .02);
-          p.xyz *= 1. - .5 / far; gl_PointSize = seen * clamp(place.w * screen * 1.3 / far, (aim.z > 1.5 ? 8. : 5.5) * screen / 540., screen * .3); gl_Position = seen < .02 ? vec4(0., 0., 2., 1.) : projectionMatrix * p; }`,
-      fragmentShader: 'varying vec3 core, glow; void main(){ float r = length(gl_PointCoord - .5) * 2., a = pow(max(0., 1. - r), 2.) * .85, c = smoothstep(.44, .30, r); if (a < .01) discard; gl_FragColor = vec4(mix(glow, core, smoothstep(.40, .12, r)), max(a, c)); }' }));
-    o.frustumCulled = false; o.raycast = () => {}; o.onBeforeRender = renderer => { screen.value = renderer.getDrawingBufferSize(size).y; }; group.add(o); let n = 0;
-    const lamp = (x, y, z, size, fx, fz, kind) => { if (n < most) { place.setXYZW(n, x, y, z, size); aim.setXYZ(n++, fx, fz, kind); } };
-    return {
-      fit(model, long, wide, towed = false) {
-        const all = []; for (const m of model.children) if (m.isMesh && !m.userData.outline) { const a = m.geometry.attributes.position; for (let i = 0; i < a.count; i++) if (Math.abs(a.getX(i)) < wide * 0.55) all.push([a.getY(i), a.getZ(i)]); }
-        const side = wide * 0.41, high = e => { const end = all.filter(q => q[1] * e > long * 0.25), top = Math.max(1.9, end.reduce((t, q) => Math.max(t, q[0]), 0) - 0.35); return [top, e * (end.reduce((z, q) => (Math.abs(q[0] - top) < 0.7 ? Math.max(z, q[1] * e) : z), 0) || long / 2) + e * 0.08]; };
-        const spots = [1, -1].flatMap(e => [[e * side, 1.3, long / 2 + 0.05, LIGHT.head], [e * side, 1.35, -long / 2 - 0.08, LIGHT.tail]]), front = high(1);
-        spots.push([0, ...high(-1), LIGHT.tail]); if (front[0] > 2.6) for (const e of [1, -1]) spots.push([e * side * 0.8, ...front, LIGHT.head]);
-        return towed ? spots.filter(q => q[3] === LIGHT.tail) : spots;      // whatever is pulled along has none in front
-      },
-      start() { n = 0; },
-      /* turning: 1 left, -1 right, 2 both, while that signal is lit: it takes the place of the taillight beside it */
-      car(spots, p, far, turning = 0) {
-        if (far > RANGE) return; const s = Math.sin(p.h), c = Math.cos(p.h);
-        for (const [x, y, z, kind] of spots) { if (kind === LIGHT.tail && x && turning && (turning === 2 || x * turning > 0)) continue; const e = kind === LIGHT.head ? 1 : -1; lamp(p.x + c * x + s * z, p.y + y, p.z - s * x + c * z, e > 0 ? (y > 2 ? 1.7 : 3) : x ? 2.2 : 1.7, e * s, e * c, kind); }
-      },
-      lamp, done() { o.visible = n > 0; g.setDrawRange(0, n); if (n) place.needsUpdate = aim.needsUpdate = true; },
-    };
-  }
-  /* more: a course's own vehicles, { kind: { paints, lamps: [out, up, forward] of its turn signals, make(parts, paint) draws all of it, wheels too } } */
-  function addTraffic(group, course = Track, reach = 420, more = {}) {
-    const PAINTS = { hay: ['#4f8fc0', '#d9583f'], wagon: ['#3fb6c9', '#e8574a', '#7fb069'], camper: ['#ff8a4c', '#2fa59a', '#e0568f'], bus: ['#ffc233', '#d8455a'], truck: ['#3b6fd0', '#e8574a'], ices: ['#ff86b3'], taxi: ['#ffc62e'], van: ['#fff6e4', '#3fb6c9'] }, blink = new T.MeshBasicMaterial({ color: '#ffa21f' });
-    const models = {}, shown = [], where = {}, lights = addLights(group), lamps = {};
-    for (const kind in { ...MODELS, ...more }) models[kind] = (more[kind]?.paints || PAINTS[kind]).map(c => {
-      const P = new Kit.Parts(), rounded = P.box; P.box = (c, p, size, round, r) => round > 0.12 ? rounded.call(P, c, p, size, round, r) : P.add(new T.BoxGeometry(...size), c, p, r);     // only the big shapes need soft edges
-      if (more[kind]) { more[kind].make(P, c); return P.build(); }
-      const [track, front, rear, r] = MODELS[kind](P, c), [long, wide] = Traffic.KINDS[kind];
-      for (const z of [front, rear]) for (const e of [-1, 1]) P.cyl('#2a2748', [e * track, r, z], r, r, 0.6, [0, 0, Math.PI / 2], 14).cyl('#fff0d8', [e * (track + 0.28), r, z], r * 0.5, r * 0.5, 0.12, [0, 0, Math.PI / 2], 10);
-      P.box('#b9a7ad', [0, 0.72, -long / 2 + 0.1], [wide * 0.92, 0.36, 0.4], 0.1).box('#b9a7ad', [0, 0.72, long / 2 - 0.1], [wide * 0.92, 0.36, 0.4], 0.1);
-      for (const e of [-1, 1]) P.box('#ff2a3c', [e * wide * 0.37, 1.35, -long / 2 + 0.02], [0.55, 0.5, 0.2], 0.08).ball('#fff3b0', [e * wide * 0.35, 1.3, long / 2 - 0.05], [0.34, 0.34, 0.16]);
-      return P.build();
-    });
+  /* The road vehicles of a course that has the usual ones; traffic-models.js models them, traffic-lights.js draws their lamps and their light. farm: with the
+     farm machines too. night: how dark it is, 0 to 1 */
+  function addTraffic(group, course = Track, reach = 420, { farm = false, night = 0 } = {}) {
+    const models = {}, shown = [], where = {}, lights = TrafficLights.create(group, { night, course });
+    for (const set of farm ? ['road', 'farm'] : ['road']) for (const kind of TrafficModels.kinds(set)) models[kind] = { key: set + '/' + kind, lamps: TrafficModels.lamps(set, kind), all: TrafficModels.paints(set, kind).map(c => TrafficModels.make(set, kind, c)) };
     return (race, lag, focus) => {
       const list = (race?.traffic || []).filter(car => !car.cow);
       lights.start();
       list.forEach((car, i) => {
-        let o = shown[i];
-        if (!o || o.userData.kind !== car.kind) { if (o) group.remove(o); const set = models[car.kind]; o = shown[i] = set[i % set.length].clone(); o.userData.kind = car.kind; o.rotation.order = 'YXZ'; group.add(o); if (more[car.kind]) { const [x, y, z] = more[car.kind].lamps; o.userData.lamps = [1, -1].map(e => { const m = new T.Mesh(unitBall(7, 5), blink); m.position.set(e * x, y, z); m.scale.setScalar(0.24); m.visible = false; m.userData.lamp = e; o.add(m); return m; }); } }
-        const p = Traffic.put(car, Math.max(0, race.time + lag / 60), where), blown = car.toss > 0 && car.wreck ? Math.min(1, (Race.K.WRECK - car.toss) / Traffic.gone) : 0, u = car.toss > 0 && !car.wreck ? 1 - car.toss / Race.K.TOSS : 0, slope = Math.atan2(course.at(p.s + 3).y - course.at(p.s - 3).y, 6) * (p.flow < 0 ? -1 : 1);
+        const { key, lamps, all } = models[car.kind]; let o = shown[i];
+        if (!o || o.userData.kind !== car.kind) { if (o) group.remove(o); o = shown[i] = all[i % all.length].clone(); o.userData.kind = car.kind; o.rotation.order = 'YXZ'; group.add(o); }
+        where.sign = 0; const p = Traffic.put(car, Math.max(0, race.time + lag / 60), where), blown = car.toss > 0 && car.wreck ? Math.min(1, (Race.K.WRECK - car.toss) / Traffic.gone) : 0, u = car.toss > 0 && !car.wreck ? 1 - car.toss / Race.K.TOSS : 0, slope = Math.atan2(course.at(p.s + 3).y - course.at(p.s - 3).y, 6) * (p.flow < 0 ? -1 : 1);
         const away = focus ? Math.hypot(p.x - focus.x, p.z - focus.z) : 0;
-        o.visible = away < reach && blown < 1; for (const m of o.children) if (m.userData.outline) m.visible = away < 75; else if (m.userData.lamp) m.visible = away < 160 && p.sign === m.userData.lamp && race.time * 1.5 % 1 < 0.55; else m.castShadow = away < 70;
-        if (o.visible && !(car.toss > 0) ) lights.car(lamps[car.kind] ||= lights.fit(models[car.kind][0], car.long, car.wide, car.kind === 'trailer'), p, away, p.sign && race.time * 1.5 % 1 < 0.55 ? p.sign : 0);
+        o.visible = away < reach && blown < 1; for (const m of o.children) if (m.userData.outline) m.visible = away < 75; else m.castShadow = away < 70;
+        if (o.visible && !(car.toss > 0)) lights.car(key, lamps, car.long, car.wide, p, away, slope, p.sign && race.time * 1.5 % 1 < 0.55 ? p.sign : 0, race.time);
         o.position.set(p.x, p.y + 34 * u * (1 - u), p.z); o.rotation.set(-slope - u * TAU * 2, p.h, 0);      // sent flying by a star rider: up, over and back in lane
         // blown up: thrown off the road on the spot, tumbling, shrinking to nothing
         if (blown > 0 && o.userData.from) { const f = o.userData.from; o.position.set(f.x, f.y + 46 * blown * (1 - blown * 0.8), f.z); o.rotation.set(-blown * 7, f.h + blown * 5, blown * 4); }
@@ -767,7 +712,7 @@
     const { sun, follow } = makeSun(group, light, '#ffc48c', 2.7, '#ffc9c4', '#9a7f9c', 1.35), land = makeLand();
     addSky(group); addLand(group, land);
     const time = addRoad(group, renderer); addSea(group, renderer, land, time);
-    const place = addScenery(group, land, renderer), rides = addRides(group, place), traffic = addTraffic(group), cliffs = CoastCliffs.draw({ group, land, renderer, Track }), clouds = addClouds(group);
+    const place = addScenery(group, land, renderer), rides = addRides(group, place), traffic = addTraffic(group, Track, 420, { night: 0.3 }), cliffs = CoastCliffs.draw({ group, land, renderer, Track }), clouds = addClouds(group);
     const update = (t, focus, race, lag = 0) => {
       time.value = t; rides(t); clouds(t); traffic(race, lag, focus); cliffs(race, lag, focus); if (!focus) return;
       follow(focus);
@@ -777,5 +722,5 @@
     return { group, sun, sky: HAZE, fog: [220, 1150], update };
   }
   World.sets.coast = coast;
-  Object.assign(World.tools, { BUILD, addTraffic, addLights, LIGHT, prism, hip, arch, plane, beam });      // redwood.js builds with these too
+  Object.assign(World.tools, { BUILD, addTraffic, prism, hip, arch, plane, beam });      // redwood.js builds with these too
 }

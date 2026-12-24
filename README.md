@@ -64,6 +64,8 @@ A longer drift gives a bigger boost. Driving close behind another kart builds up
 | `redwood-city.js`, `redwood-farms.js`, `redwood.js` | Scenery for Redwood Ramble. The first two load between `coast.js` and `redwood.js` |
 | `tokyo.js`, `iceland.js`, `bayou.js`, `canyon.js`, `keys.js`, `columbia.js` | Scenery for the Prototype Cup and Star Cup tracks |
 | `kit.js`, `characters.js`, `vehicles.js` | The modelling kit, and the characters and vehicles built with it |
+| `traffic-models.js` | The models of all road traffic, and where each vehicle has its lamps |
+| `traffic-lights.js` | How those lamps look from every side, and the light they throw on the road, the karts and each other |
 | `items.js`, `powerups.js` | Power-up models and visual effects |
 | `drift.js` | The sparks, flames and streaks of a drift |
 | `alert.js`, `pins.js` | Warnings about shots and star riders from behind, and faces on the minimap |

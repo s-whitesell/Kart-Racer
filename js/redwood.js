@@ -771,7 +771,7 @@ for (const m of list === near ? pieces(b.mesh(skin, casts), 70) : [b.mesh(skin, 
     const group = new T.Group(), { sun, follow } = makeSun(group, SUN, '#ffe7b8', 2.5, '#dcecff', '#94905a', 1.25), land = makeLand();
     const clouds = addSky(group); addLand(group, land);
     const place = addScenery(group, land, renderer), time = addRoad(group, renderer, place.town.asphalt); addWater(group, time);
-    const move = addMovers(group, place), gates = addGates(group), cattle = addCattle(group), dust = addDust(group), traffic = addTraffic(group, Track, 300, place.farms.machines); addBeams(group);
+    const move = addMovers(group, place), gates = addGates(group), cattle = addCattle(group), dust = addDust(group), traffic = addTraffic(group, Track, 300, { farm: true }); addBeams(group);
     const open = new T.Color(HAZE), deep = new T.Color('#c9cf9c'); let wood = 0;
     const update = (t, focus, race, lag = 0) => {
       time.value = t; clouds(t); move(t); traffic(race, lag, focus); gates(race, lag, focus); place.town.update(t, race, lag, focus); place.farms.update(t, race, lag, focus); cattle(race, lag, focus); dust(t, race, focus); if (!focus) return;
