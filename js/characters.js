@@ -755,6 +755,129 @@
         return P;
       },
     },
+    {
+      id: 'rima', face: [2.2, 1.6], name: 'Rima', tag: 'Rapper, never drops a beat or a gear', colors: ['#fdfbff', '#ffc933', '#1d1a2e'], paint: '#6a2be0', trim: '#ffc933',
+      build(pose) {
+        const Z = { hair: '#1d1a2e', streak: '#8f3dff', tip: '#ff4fc0', jacket: '#fdfbff', panel: '#6a2be0', neon: '#ffc933', top: '#1f1b2d', pants: '#2b2540', mask: '#241d38', print: '#ff4fc0', iris: '#a85cff', lens: '#ff6fd0' };
+        const P = new Parts(), S = '#f2bd98', G = '#ffc933', M = '#c3ccd8';
+        // riding trousers with knee guards, over boots that glow at the sole
+        booted(P, pose, { r: 0.135, color: Z.pants, shoe: Z.jacket, foot: [0.17, 0.15, 0.29], hip: 0.16, shaft: [Z.panel, 0.165, Z.neon], sole: Z.neon });
+        pose.feet.forEach((f, i) => { const s = i ? -1 : 1, drop = Math.abs(f[1]) > 0.55, k = mid([0.16 * s, 0.05, 0.02], f, 0.05 * s, drop ? 0.02 : 0.17, drop ? 0.09 : 0.05); P.ball(Z.panel, k, [0.13, 0.13, 0.1]); P.bare(() => P.ball(Z.neon, [k[0], k[1] + 0.02, k[2] + 0.085], [0.06, 0.03, 0.03])); });
+        P.ball(Z.pants, [0, 0.1, 0], [0.34, 0.25, 0.29]); P.ball(Z.top, [0, 0.45, 0], [0.3, 0.42, 0.27]);
+        P.add(new T.TorusGeometry(1, 0.13, 5, 18), INK, [0, 0.2, 0], [Math.PI / 2, 0, 0], [0.32, 0.28, 0.42]); P.box(G, [0, 0.2, 0.31], [0.17, 0.12, 0.05], 0);
+        // the microphone rides on the hip
+        P.tube(INK, [[0.33, 0.0, 0.16], [0.37, 0.24, 0.2]], 0.045); P.ball(M, [0.38, 0.3, 0.21], 0.085); band(P, G, [0.373, 0.255, 0.203], [0.38, 0.3, 0.21], 0.055, 0.02);
+        // cropped biker jacket: padded shoulders, stand-up collar, a level meter on the back
+        P.add(new T.SphereGeometry(1, 20, 12, Math.PI * 0.68, Math.PI * 1.64), Z.jacket, [0, 0.6, -0.01], [0, 0, 0], [0.45, 0.35, 0.37]);
+        P.add(new T.TorusGeometry(1, 0.13, 6, 18, Math.PI * 1.62), Z.panel, [0, 0.41, -0.01], [Math.PI / 2, 0, Math.PI * 0.69], [0.39, 0.32, 0.5]);
+        P.add(shaped([[0.24, 0], [0.35, 0.02], [0.4, 0.2], [0.35, 0.21], [0.25, 0.04]], (x, y, z) => [x, y - Math.max(0, z) * 0.5, z]), Z.panel, [0, 0.8, -0.03]);
+        for (const s of [1, -1]) {
+          P.ball(Z.jacket, [0.42 * s, 0.77, 0], [0.22, 0.19, 0.22]); P.ball(Z.panel, [0.49 * s, 0.85, 0], [0.2, 0.125, 0.225], [0, 0, -0.55 * s]);
+          P.tube(Z.neon, [[0.24 * s, 0.86, 0.27], [0.29 * s, 0.62, 0.32], [0.23 * s, 0.42, 0.33]], 0.028);
+        }
+        P.bare(() => [0.1, 0.2, 0.3, 0.16, 0.24].forEach((h, i) => { const x = (i - 2) * 0.115; for (let k = 0; k < Math.round(h / 0.05); k++) P.box(k > 3 ? Z.tip : Z.neon, [x, 0.47 + k * 0.058, -0.355 - 0.035 * Math.cos((0.47 + k * 0.058 - 0.6) * 4) + Math.abs(x) * 0.13], [0.085, 0.04, 0.05], 0); }));
+        P.add(new T.TorusGeometry(1, 0.09, 4, 18), G, [0, 0.75, 0.05], [Math.PI / 2 + 0.5, 0, 0], [0.24, 0.28, 0.38]); P.cyl(G, [0, 0.53, 0.33], 0.125, 0.125, 0.05, [Math.PI / 2, 0, 0], 18); P.bare(() => { P.cyl(Z.tip, [0, 0.53, 0.345], 0.055, 0.055, 0.04, [Math.PI / 2, 0, 0], 12); P.cyl(INK, [0, 0.53, 0.35], 0.018, 0.018, 0.05, [Math.PI / 2, 0, 0], 8); });      // solid gold, plays at 33
+        sleeves(P, pose, { shoulder: [0.42, 0.72, 0.02], sleeve: Z.jacket, hand: Z.top, r: 0.13, palm: 0.15, cuff: Z.neon, cuffed: 0.14 });
+        pose.hands.forEach((h, i) => { const s = i ? -1 : 1; P.box(Z.panel, [h[0], h[1] + 0.1, h[2] + 0.08], [0.22, 0.07, 0.12], 0, [0.5, 0, 0]); P.bare(() => { const a = [0.42 * s, 0.72, 0.02], m = mid(a, h, 0.15 * s, -0.09, -0.04), t = between(a, m, 0.62); P.ball(Z.neon, [t[0] + 0.1 * s, t[1] + 0.05, t[2] + 0.02], [0.045, 0.1, 0.07], [0, 0, 0.5 * s]); }); });
+        // face: sharp eyes over a mask with a grin of its own
+        P.tube(S, [[0, 0.8, 0], [0, 0.98, 0]], 0.12);
+        P.ball(S, [0, 1.25, 0.03], [0.47, 0.43, 0.42]); P.ball(S, [0, 1.02, 0.13], [0.3, 0.2, 0.27]);
+        P.ball(Z.mask, [0, 1.055, 0.125], [0.415, 0.215, 0.375], [0.12, 0, 0]);
+        for (const s of [1, -1]) P.tube(Z.mask, [[0.33 * s, 1.14, 0.3], [0.47 * s, 1.22, 0.06]], 0.028);
+        P.bare(() => { const at = (a, y) => [Math.sin(a) * 0.4, y, 0.13 + Math.cos(a) * 0.375 * Math.sqrt(Math.max(0, 1 - ((y - 1.055) / 0.23) ** 2)) + 0.005]; plume(P, Z.print, Array.from({ length: 11 }, (_, i) => { const a = (i - 5) * 0.17; return at(a, 1.035 + Math.abs(a) * 0.075 + (i % 2 ? 0.045 : -0.045)); }), [0.013, 0.02, 0.02, 0.013], { segs: 20, sides: 4 }); });
+        gaze(P, { x: 0.195, y: 1.285, z: 0.39, w: 0.14, h: 0.13, d: 0.07, yaw: 0.36, roll: 0.16, iris: Z.iris, size: 0.8, at: [0, -0.03], lid: 0.25, lidColor: '#e8a888', lash: INK, flick: 0.5 });
+        for (const s of [1, -1]) { P.bare(() => P.tube(Z.hair, [[0.08 * s, 1.44, 0.44], [0.21 * s, 1.49, 0.41], [0.34 * s, 1.48, 0.32]], 0.022, 0.012)); P.ring(G, [0.475 * s, 1.08, 0.03], 0.07, 0.02, [0, 0.4 * s, 0]); }
+        // hair pulled up hard, two long locks left out at the front
+        P.ball(Z.hair, [0, 1.38, -0.07], [0.52, 0.43, 0.45]);
+        for (const s of [1, -1]) {
+          const lock = [[0.12 * s, 1.75, 0.2], [0.38 * s, 1.62, 0.31], [0.5 * s, 1.3, 0.26], [0.43 * s, 0.92, 0.3]], r = [0.07, 0.13, 0.095, 0.01];
+          plume(P, Z.hair, lock, r); P.bare(() => plume(P, Z.streak, lock, r.map(q => q * 1.06), { segs: 6, from: 0.68, capped: false }));
+        }
+        plume(P, Z.hair, [[0.14, 1.74, 0.24], [-0.02, 1.68, 0.42], [-0.17, 1.52, 0.47], [-0.27, 1.4, 0.42]], [0.07, 0.12, 0.08, 0.01]);
+        plume(P, Z.streak, [[0.12, 1.76, 0.24], [0.17, 1.68, 0.4], [0.27, 1.52, 0.42]], [0.05, 0.075, 0.01], { segs: 8 });
+        // the ponytail, as long as the set: up, over and round to one side
+        P.ball(Z.hair, [0, 1.76, -0.2], [0.2, 0.17, 0.2]); P.add(new T.TorusGeometry(0.15, 0.055, 6, 14), Z.neon, [0.02, 1.89, -0.27], [1.05, 0, 0]);
+        const tail = [[0.02, 1.86, -0.26], [0.08, 2.2, -0.48], [0.36, 2.22, -0.72], [0.58, 1.72, -0.78], [0.52, 1.16, -0.7], [0.72, 0.66, -0.74], [0.98, 0.42, -0.72]], thick = [0.12, 0.24, 0.28, 0.27, 0.24, 0.18, 0.01];
+        plume(P, Z.hair, tail, thick, { segs: 20, sides: 10 }); P.bare(() => { plume(P, Z.streak, tail, thick.map(r => r * 1.05), { segs: 5, sides: 10, from: 0.6, to: 0.8, capped: false }); plume(P, Z.tip, tail, thick.map(r => r * 1.07), { segs: 6, sides: 10, from: 0.79, capped: false }); });
+        plume(P, Z.streak, [[0.07, 1.98, -0.24], [0.17, 2.4, -0.5], [0.52, 2.36, -0.74], [0.8, 1.8, -0.8], [0.72, 1.3, -0.74]], [0.04, 0.085, 0.09, 0.08, 0.01], { segs: 14 });
+        // riding goggles, up out of the way
+        place(P, [0, 1.68, 0.0], [-0.5, 0, 0], 1, Q => {
+          Q.add(new T.TorusGeometry(1, 0.1, 5, 20), INK, [0, -0.02, -0.02], [Math.PI / 2, 0, 0], [0.45, 0.42, 0.55]);
+          Q.box(Z.panel, [0, 0.01, 0.42], [0.62, 0.23, 0.14], 0.09); Q.bare(() => { Q.box(Z.lens, [0, 0.01, 0.47], [0.52, 0.15, 0.08], 0); for (const x of [-0.15, -0.09]) Q.box('#ffffff', [x, 0.01, 0.513], [x < -0.1 ? 0.035 : 0.015, 0.11, 0.01], 0, [0, 0, -0.5]); });
+        });
+        return P;
+      },
+    },
+    {
+      id: 'dezi', face: [2.25, 1.75], name: 'Dezi', tag: 'Metalhead, only has one volume', colors: ['#ff2f2f', '#ff8a1f', '#241216'], paint: '#241216', trim: '#ff5a1f', ring: '#ff5a1f',
+      build(pose) {
+        const Z = { hair: '#241216', a: '#ff2f2f', b: '#ff8a1f', c: '#ffd93b', tee: '#1f1418', print: '#ff8a1f', skirt: '#b81f28', trim2: '#ffd93b', left: '#ff8a1f', right: '#c4202c', boot: '#2b161a', eyes: ['#ff5a1f', '#ffb31f'] };
+        const P = new Parts(), S = '#fbd6bf', M = '#c9d2de', D = '#17121f';
+        const loop = (c, a, b, r, w) => { const e = new T.Euler().setFromQuaternion(new T.Quaternion().setFromUnitVectors(new T.Vector3(0, 0, 1), new T.Vector3(...b).sub(new T.Vector3(...a)).normalize())); P.add(new T.TorusGeometry(r, w, 4, 11), c, a, [e.x, e.y, e.z]); };      // a lighter band
+        // one striped stocking, one plain and laddered, both in platform boots
+        pose.feet.forEach((f, i) => {
+          const s = i ? -1 : 1, a = [0.16 * s, 0.05, 0.02], drop = Math.abs(f[1]) > 0.55, m = mid(a, f, 0.05 * s, drop ? 0 : 0.16, drop ? 0.04 : 0), on = t => (t < 0.5 ? between(a, m, t * 2) : between(m, f, t * 2 - 1));
+          P.tube(i ? Z.right : Z.left, [a, m, f], 0.115, 0.11);
+          if (!i) for (const t of [0.3, 0.45, 0.6]) { const p = on(t), q = on(t + 0.05); P.bare(() => loop(Z.hair, p, q, 0.088, 0.036)); }
+          else P.bare(() => { for (const [t, x] of [[0.38, 0.05], [0.52, -0.05], [0.62, 0.04]]) { const p = on(t); P.ball(S, [p[0] + x, p[1] + (drop ? 0 : 0.075), p[2] + (drop ? 0.085 : 0.05)], [0.045, 0.03, 0.035]); } });
+          P.tube(Z.boot, [on(0.76), f], 0.155, 0.15); band(P, Z.trim2, on(0.77), f, 0.15, 0.035);
+          P.ball(Z.boot, [f[0], f[1], f[2] + 0.09], [0.18, 0.15, 0.29]); P.box(Z.trim2, [f[0], f[1] - 0.13, f[2] + 0.09], [0.33, 0.13, 0.54], 0.04);
+          for (const z of [0.16, 0.26]) P.box(M, [f[0], f[1] + 0.135 - (z - 0.16) * 0.5, f[2] + z], [0.2, 0.035, 0.05], 0);
+        });
+        // torn skirt with a studded belt and a chain
+        const torn = (x, y, z) => { const a = Math.atan2(x, z), t = Math.max(0, 0.2 - y) / 0.3; return [x, y + t * 0.09 * Math.sign(Math.cos(a * 8)) * Math.abs(Math.cos(a * 8)) ** 0.6, z * 0.92]; };
+        P.add(shaped([[0.4, -0.1], [0.52, -0.1], [0.45, 0.06], [0.32, 0.26], [0.02, 0.3]], torn, 48), Z.skirt);
+        P.add(new T.TorusGeometry(1, 0.14, 5, 20), D, [0, 0.22, 0], [Math.PI / 2, 0, 0], [0.335, 0.31, 0.42]); P.bare(() => { for (let i = 0; i < 12; i++) { const a = i / 12 * Math.PI * 2; P.box(M, [Math.sin(a) * 0.38, 0.22, Math.cos(a) * 0.35], [0.055, 0.055, 0.055], 0, [0, a, 0]); } });
+        P.tube(M, [[-0.3, 0.2, 0.22], [-0.3, 0.02, 0.38], [-0.08, 0.0, 0.46], [0.02, 0.2, 0.36]], 0.022);
+        // band shirt, sleeves torn off
+        P.ball(Z.tee, [0, 0.52, 0], [0.36, 0.38, 0.31]); for (const s of [1, -1]) { P.ball(Z.tee, [0.31 * s, 0.73, 0], [0.16, 0.14, 0.17]); for (const k of [-0.6, 0.1, 0.8]) P.cone(Z.tee, [(0.43 + 0.02 * k) * s, 0.7, k * 0.12], 0.06, 0.16, [k * 0.5, 0, -1.9 * s], 5); }
+        P.bare(() => P.add(flat([[-0.05, 0.2], [0.11, 0.2], [0.03, 0.05], [0.13, 0.05], [-0.09, -0.22], [-0.01, -0.03], [-0.12, -0.03]].reverse(), 0.06), Z.print, [0, 0.53, 0.3]));
+        // spiked choker
+        P.add(new T.TorusGeometry(0.19, 0.055, 5, 16), D, [0, 0.89, 0.01], [Math.PI / 2, 0, 0]); for (let i = 0; i < 9; i++) { const a = (i - 4) * 0.42; P.cone(M, [Math.sin(a) * 0.26, 0.89, 0.01 + Math.cos(a) * 0.26], 0.036, 0.13, [Math.PI / 2 * Math.cos(a), 0, -Math.PI / 2 * Math.sin(a)], 6); }
+        // bare arms, one warmer, one row of bangles, and the horns: always the horns
+        pose.hands.forEach((h, i) => {
+          const s = i ? -1 : 1, a = [0.33 * s, 0.74, 0.02], m = mid(a, h, 0.15 * s, -0.09, -0.04);
+          P.tube(S, [a, m, h], 0.09, 0.08);
+          if (i) { P.tube(Z.a, [between(m, h, 0.12), between(m, h, 0.75)], 0.115, 0.12); P.bare(() => { for (const t of [0.25, 0.55]) loop(Z.hair, between(m, h, t), h, 0.092, 0.036); }); }
+          else for (const [t, c] of [[0.3, Z.b], [0.48, Z.c], [0.66, D]]) loop(c, between(m, h, t), h, 0.1, 0.03);
+          P.ball(S, h, [0.15, 0.135, 0.15]);
+          for (const k of [0.1, -0.1]) { P.tube(S, [[h[0] + k, h[1] + 0.05, h[2] + 0.04], [h[0] + k * 1.25, h[1] + 0.27, h[2] + 0.09]], 0.045, 0.042); P.bare(() => P.ball(Z.print, [h[0] + k * 1.27, h[1] + 0.275, h[2] + 0.125], [0.032, 0.04, 0.02])); }
+          P.tube(S, [[h[0] - 0.12 * s, h[1] + 0.02, h[2] + 0.1], [h[0] + 0.03 * s, h[1] + 0.05, h[2] + 0.16]], 0.045);
+        });
+        // a small, very loud amplifier worn as a rucksack
+        P.box(D, [0, 0.52, -0.47], [0.66, 0.62, 0.26], 0.06); P.box(Z.trim2, [0, 0.76, -0.475], [0.6, 0.1, 0.27], 0); P.bare(() => { for (let i = 0; i < 5; i++) P.box(i === 4 ? '#ff3b3b' : M, [-0.2 + i * 0.1, 0.765, -0.615], [0.045, 0.045, 0.03], 0); });
+        for (const s of [1, -1]) { P.add(new T.TorusGeometry(0.115, 0.028, 6, 16), M, [0.155 * s, 0.46, -0.605]); P.bare(() => { P.ball(Z.a, [0.155 * s, 0.46, -0.6], [0.1, 0.1, 0.03]); P.ball(D, [0.155 * s, 0.46, -0.625], [0.045, 0.045, 0.03]); }); P.tube(D, [[0.2 * s, 0.8, -0.34], [0.23 * s, 0.93, -0.04], [0.23 * s, 0.76, 0.27], [0.27 * s, 0.42, 0.22]], 0.045, 0.045, 7); }
+        // face: all eyes and all mouth
+        P.tube(S, [[0, 0.82, 0], [0, 1.0, 0]], 0.12);
+        P.ball(S, [0, 1.25, 0.03], [0.48, 0.43, 0.42]); P.ball(S, [0, 1.03, 0.12], [0.33, 0.21, 0.28]);
+        for (const [s, c] of [[1, Z.eyes[0]], [-1, Z.eyes[1]]]) gaze(P, { x: 0.2, y: 1.29, z: 0.385, w: 0.15, h: 0.18, d: 0.075, yaw: 0.36, iris: c, size: 0.7, lash: INK, flick: 0.45, only: s });
+        blush(P, '#ff9a94', 0.33, 1.1, 0.34, 0.08, 0.05); P.bare(() => P.ball('#e9a98c', [0, 1.14, 0.45], [0.03, 0.022, 0.025]));
+        P.add(new T.SphereGeometry(1, 16, 7, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2), '#5a1030', [0, 1.075, 0.335], [-0.08, 0, 0], [0.2, 0.19, 0.115]);
+        P.bare(() => { P.box('#ffffff', [0, 1.055, 0.435], [0.29, 0.045, 0.04], 0); P.ball('#ff6f8a', [0.02, 0.945, 0.405], [0.1, 0.05, 0.05]); }); P.cone('#ffffff', [0.105, 1.02, 0.43], 0.027, 0.08, [Math.PI, 0, 0], 6);
+        P.add(new T.TorusGeometry(0.036, 0.013, 4, 10), M, [-0.12, 0.915, 0.4], [0, -0.3, 0]); P.bare(() => P.ball(M, [0.33, 1.47, 0.32], 0.02));
+        for (const s of [1, -1]) { for (const [y, r] of [[1.2, 0.06], [1.05, 0.075]]) P.add(new T.TorusGeometry(r, 0.018, 4, 10), M, [0.485 * s, y, 0.05], [0, 0.6 * s, 0]); P.bare(() => P.tube(Z.hair, [[0.09 * s, 1.52, 0.44], [0.22 * s, 1.57, 0.41], [0.34 * s, 1.52, 0.32]], 0.024, 0.014)); }
+        // hair: a long mane in every colour that was in the shop
+        P.ball(Z.hair, [0, 1.4, -0.07], [0.54, 0.44, 0.46]);
+        P.lathe(Z.hair, [0, 0.5, -0.24], [[0.02, 0], [0.42, 0.04], [0.5, 0.35], [0.48, 0.8], [0.02, 1.15]], [0.05, 0, 0], [1, 1, 0.5]);
+        const strand = (c, points, w) => plume(P, c, points, [w * 0.7, w, w * 0.9, w * 0.6, 0.01], { segs: 7, sides: 6 });
+        for (const s of [1, -1]) {
+          strand(s > 0 ? Z.a : Z.b, [[0.4 * s, 1.6, 0.14], [0.54 * s, 1.3, 0.19], [0.52 * s, 0.95, 0.22], [0.6 * s, 0.66, 0.22], [0.76 * s, 0.5, 0.16]], 0.105);
+          strand(Z.hair, [[0.42 * s, 1.55, 0.0], [0.58 * s, 1.2, 0.0], [0.58 * s, 0.8, 0.02], [0.7 * s, 0.48, 0.0], [0.92 * s, 0.4, -0.08]], 0.14);
+          strand(s > 0 ? Z.c : Z.a, [[0.36 * s, 1.55, -0.3], [0.5 * s, 1.2, -0.38], [0.5 * s, 0.8, -0.4], [0.62 * s, 0.42, -0.42], [0.84 * s, 0.22, -0.46]], 0.12);
+          strand(Z.hair, [[0.22 * s, 1.5, -0.42], [0.28 * s, 1.15, -0.5], [0.4 * s, 0.7, -0.44], [0.45 * s, 0.3, -0.46], [0.55 * s, 0.08, -0.55]], 0.14);
+        }
+        strand(Z.b, [[0.02, 1.7, -0.36], [0.02, 1.4, -0.53], [-0.03, 1.15, -0.58], [0.05, 0.98, -0.62], [0.0, 0.86, -0.7]], 0.12);
+        // choppy fringe
+        for (const [c, x, x2, y2, w] of [[Z.hair, 0.0, -0.08, 1.45, 0.1], [Z.a, 0.17, 0.12, 1.47, 0.085], [Z.hair, 0.32, 0.33, 1.42, 0.1], [Z.hair, -0.17, -0.25, 1.46, 0.09], [Z.c, -0.33, -0.4, 1.38, 0.08]]) plume(P, c, [[x * 0.8, 1.76, 0.18], [(x + x2) / 2, 1.68, 0.39], [x2, y2, 0.44 - Math.abs(x2) * 0.3]], [w * 0.8, w, 0.01], { segs: 7, sides: 7 });
+        // two horns of hair, wound in stripes
+        for (const s of [1, -1]) {
+          const horn = [[0.27 * s, 1.68, 0.0], [0.4 * s, 1.92, 0.02], [0.44 * s, 2.18, 0.02], [0.33 * s, 2.44, 0.05]], w = [0.2, 0.185, 0.13, 0.01];
+          plume(P, Z.hair, horn, w, { sides: 10, capped: false }); P.bare(() => { for (const [c, from, to] of [[Z.a, 0.3, 0.46], [Z.b, 0.6, 0.77], [Z.c, 0.76, 1]]) plume(P, c, horn, w.map(r => r * 1.07), { segs: 4, sides: 10, from, to, capped: false }); });
+          P.add(new T.TorusGeometry(0.19, 0.045, 5, 14), D, [0.3 * s, 1.73, 0.0], [Math.PI / 2, 0.45 * s, 0]);
+        }
+        return P;
+      },
+    },
   ];
 
   const STAND = { hands: [[0.66, 0.3, 0.16], [-0.66, 0.3, 0.16]], feet: [[0.24, -0.72, 0], [-0.24, -0.72, 0]] };
