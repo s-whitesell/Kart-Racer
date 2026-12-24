@@ -27,7 +27,7 @@ You need an internet connection, because three.js (version 0.160.0) and the font
 | Use a power-up | <kbd>Q</kbd> |
 | Throw it behind you | <kbd>Q</kbd> while holding <kbd>↓</kbd> or <kbd>E</kbd> |
 | Look behind | <kbd>E</kbd> |
-| Pause | <kbd>P</kbd> or <kbd>Esc</kbd> |
+| Pause, or switch between km/h and mi/h | <kbd>P</kbd> or <kbd>Esc</kbd> |
 | Mute | <kbd>M</kbd> |
 
 When you finish, the computer takes over your kart and roaming cameras follow the rest of the race. Choose **Watch race** to put the scoreboard away.
@@ -66,7 +66,8 @@ A longer drift gives a bigger boost. Driving close behind another kart builds up
 | `smooth.js` | Keeps the game at 60 frames a second: lowers the picture's sharpness, or how far the rivals think, only when that helps |
 | `cinema.js`, `orbit.js` | The cameras that film a race by themselves, and the one a spectator turns |
 | `audio.js` | Sound effects and music, generated in code |
-| `engines.js`, `engines/` | Recorded engine sounds, one engine for each vehicle. Most come from [Firing Order](https://github.com/Meenic/firing-order) by Meenic, under the [MIT license](licenses/firing-order-LICENSE.txt) |
+| `traffic-sound.js` | Which traffic, trains, planes and boats are near enough to hear |
+| `engines.js`, `engines/` | Recorded engine sounds, one for each vehicle and more for the traffic. Most come from [Firing Order](https://github.com/Meenic/firing-order) by Meenic, under the [MIT license](licenses/firing-order-LICENSE.txt) |
 
 Each n150cc network has 282 inputs, hidden layers of 128 and 96, and 3 outputs (steer, drift, brake). It does all the driving with the same controls as a player, and no extra speed. `ways.js` picks its route and `tactics.js` uses its power-ups.
 

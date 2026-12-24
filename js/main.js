@@ -442,7 +442,7 @@
       const el = $('place'); el.className = place === 1 ? 'first' : ''; if (shown.place && place < shown.place) { void el.offsetWidth; el.classList.add('up'); }
       shown.place = place;
     }
-    const time = clockText(race.time, 1), pace = Math.round(Math.abs(p.v) * 3.2);      // the page is only touched when a number changes
+    const time = clockText(race.time, 1), pace = Math.round(Math.abs(p.v) * 3.2 * (unit === 'mi/h' ? 0.6214 : 1));      // the page is only touched when a number changes
     if (time !== shown.time) $('clock').textContent = shown.time = time; if (pace !== shown.pace) $('kmh').textContent = shown.pace = pace;
     drawMap();
     const now = performance.now();
@@ -524,7 +524,18 @@
     i.drift = keys.has('drift');
   }
 
-  function pause() { if (screen !== 'race' && screen !== 'watch') return; before = screen; race.log?.paused(); document.querySelectorAll('#touch .on').forEach(b => { b.classList.remove('on'); keys.delete(b.dataset.k); }); Sound.engine(null); Sound.music(false); show('paused'); $('resume').focus(); }
+  /* Speed in km/h or mi/h, kept between visits */
+  let unit = store.get('sunway-unit') === 'mi/h' ? 'mi/h' : 'km/h';
+  function units(to = unit) {
+    unit = to; $('unit').textContent = unit; for (const b of $('units').querySelectorAll('button')) b.setAttribute('aria-pressed', b.dataset.unit === unit);
+    if (race?.player && 'pace' in shown) hud();
+  }
+  /* What is being raced, for the pause menu */
+  function where() {
+    const lines = [`${spectating ? 'Watching ' : ''}${mode.name}${race.coach ? ', Rivals mode' : ''}`, cup.name, `${spectating ? 'Track' : 'Race'} ${leg + 1} of ${cup.tracks.length}: ${Track.name}`];
+    $('where').replaceChildren(...lines.map((text, i) => Object.assign(document.createElement(i < 2 ? 'b' : 'span'), { textContent: text })));
+  }
+  function pause() { if (screen !== 'race' && screen !== 'watch') return; before = screen; race.log?.paused(); document.querySelectorAll('#touch .on').forEach(b => { b.classList.remove('on'); keys.delete(b.dataset.k); }); Sound.engine(null); Sound.music(false); where(); show('paused'); $('resume').focus(); }
   function resume() { clock = performance.now(); smooth.rest(); show(before); document.activeElement?.blur?.(); Sound.music(true); }
   const ICONS = {
     on: '<svg viewBox="0 0 24 24"><path d="M3 9v6h4l6 5V4L7 9zM16 8a5 5 0 0 1 0 8M18 5a9 9 0 0 1 0 14" stroke="#14233b" stroke-width="2"/></svg>',
@@ -600,7 +611,8 @@
   $('tomenu').onclick = toMenu;
   $('quit').onclick = toMenu;
   $('resume').onclick = resume;
-  $('pause').onclick = pause;
+  $('pause').onclick = pause; for (const b of $('units').querySelectorAll('button')) b.onclick = () => { units(b.dataset.unit); store.set('sunway-unit', unit); Sound.play('click'); };
+  units();
   $('mute').onclick = mute;
   $('ahead').onclick = () => { follow(neighbour(-1)); $('ahead').blur(); };
   $('behind').onclick = () => { follow(neighbour(1)); $('behind').blur(); };

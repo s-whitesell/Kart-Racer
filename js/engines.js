@@ -4,8 +4,8 @@
    A vehicle names its engine with `engine: 'rotary'` in js/vehicles.js, or gets one in OF below. The engine's own file, js/engines/<id>.js,
    has to be in index.html.
 
-   The steam engine and the electric motor are our own. The other recordings come from Firing Order (two of them,
-   the big block and the straight-eight, from engines we described to it), https://github.com/Meenic/firing-order
+   The steam engine, the electric motor and the sounds in traffic-own.js are our own. The other recordings come from Firing Order (three of them,
+   the big block, the straight-eight and the tractor, from engines we described to it), https://github.com/Meenic/firing-order
    Copyright (c) 2026 Meenic. MIT License:
    Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the
    "Software"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish,
@@ -36,11 +36,11 @@
   }
 
   class Voice {
-    /* A rival is heard through others and from further off, so two loops do */
+    /* Rivals and traffic are heard through others and from further off, so two loops do */
     constructor(ctx, bank, out, rival = false) {
       this.bank = bank;
       const on = bank.loops.filter(l => l.pull), off = bank.loops.filter(l => !l.pull), t = ctx.currentTime + 0.01;
-      this.sides = (rival ? [[on[1], on[3]]] : [off, on]).map(side => side.map(l => {
+      this.sides = (rival ? [on.length > 3 ? [on[1], on[3]] : on] : [off, on]).map(side => side.map(l => {
         const s = ctx.createBufferSource(), g = ctx.createGain();
         s.buffer = bank.buffer; s.loop = true; s.loopStart = l.start; s.loopEnd = l.start + l.length; g.gain.value = 0;
         s.connect(g); g.connect(out); s.start(t, l.start);     // all at once: every loop begins at the same crank angle

@@ -52,7 +52,7 @@
   <div id="place" aria-label="Your position"><b id="placenum">9</b><sup id="placeord">th</sup><small>of 9</small></div>
   <div id="corner"><canvas id="map" aria-label="Track map with every racer's position"></canvas>
     <div id="tools"><button id="mute" aria-label="Mute sound"></button><button id="pause" aria-label="Pause"></button></div></div>
-  <div id="speed"><b id="kmh">0</b> km/h</div>
+  <div id="speed"><b id="kmh">0</b> <span id="unit">km/h</span></div>
   <div id="banner"></div>
   <p id="keys"><kbd>↑</kbd> go <kbd>←</kbd><kbd>→</kbd> steer <kbd>↓</kbd> brake <kbd>Space</kbd> hold in a bend to drift, release to boost <kbd>Q</kbd> use power-up, with <kbd>↓</kbd> or <kbd>E</kbd> to throw it behind <kbd>E</kbd> look behind <kbd>L</kbd> show levels</p>
   <div id="star"><button id="ahead" aria-label="Follow the racer ahead">◀</button><img id="starface" alt=""><div><b id="starplace"></b><strong id="starname"></strong><small id="starride"></small></div><button id="behind" aria-label="Follow the racer behind">▶</button><button id="cine" aria-label="Cinematic camera" title="Cinematic camera (C)" aria-pressed="false"></button>
@@ -61,7 +61,7 @@
     <div><button data-k="item" aria-label="Use power-up">Item</button><button data-k="down">Brake</button><button data-k="drift" class="big">Drift</button><button data-k="behind" aria-label="Look behind">Rear</button></div></div>
 </section>
 
-<section id="paused"><div class="card"><h2>Paused</h2><button class="go" id="resume">Keep racing</button><button class="plain" id="quit">Quit to menu</button></div></section>
+<section id="paused"><div class="card"><h2>Paused</h2><p id="where"></p><div id="units" role="group" aria-label="Speed unit"><span>Speed in</span><button data-unit="km/h">km/h</button><button data-unit="mi/h">mi/h</button></div><button class="go" id="resume">Keep racing</button><button class="plain" id="quit">Quit to menu</button></div></section>
 
 <section id="result"><div class="card"><h2 id="resulthead" tabindex="-1"></h2><p id="resultnote"></p><p id="levelnote"></p>
   <div id="tabs" role="group" aria-label="Scoreboard"><button id="tabrace">This race</button><button id="tabcup">Cup standings</button></div><ol id="board"></ol>
@@ -100,7 +100,10 @@
 <script src="js/engines/flatplane.js"></script>
 <script src="js/engines/straighteight.js"></script>
 <script src="js/engines/bigblock.js"></script>
+<script src="js/engines/traffic-engines.js"></script>
+<script src="js/engines/traffic-own.js"></script>
 <script src="js/engines.js"></script>
+<script src="js/traffic-sound.js"></script>
 <script src="js/audio.js"></script>
 <script src="js/kit.js"></script>
 <script src="js/characters.js"></script>
