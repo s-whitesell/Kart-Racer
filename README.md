@@ -1,6 +1,6 @@
 # Sunway Racers
 
-A bright, cartoony 3D kart racer that runs in the browser. Pick one of seventeen characters and one of six vehicles, choose a cup, and race eight computer drivers on each of its tracks. There are three cups and nine tracks.
+A bright, cartoony 3D kart racer that runs in the browser. Pick one of seventeen characters and one of thirteen vehicles, choose a whole cup or a single track, and race eight computer drivers. There are three cups and nine tracks.
 
 It is plain HTML, CSS and JavaScript, drawn with [three.js](https://threejs.org/). There is nothing to build or install.
 
@@ -13,6 +13,8 @@ Download or clone this repository and open `index.html` in a browser with WebGL.
 ```sh
 python3 -m http.server 8000
 ```
+
+The web server is the better choice on a slow computer, because browsers only let the game use a second processor core for the rivals that way.
 
 You need an internet connection, because three.js (version 0.160.0) and the fonts load from the web.
 
@@ -27,7 +29,7 @@ You need an internet connection, because three.js (version 0.160.0) and the font
 | Use a power-up | <kbd>Q</kbd> |
 | Throw it behind you | <kbd>Q</kbd> while holding <kbd>↓</kbd> or <kbd>E</kbd> |
 | Look behind | <kbd>E</kbd> |
-| Pause | <kbd>P</kbd> or <kbd>Esc</kbd> |
+| Pause, or switch between km/h and mi/h | <kbd>P</kbd> or <kbd>Esc</kbd> |
 | Mute | <kbd>M</kbd> |
 
 When you finish, the computer takes over your kart and roaming cameras follow the rest of the race. Choose **Watch race** to put the scoreboard away.
@@ -44,31 +46,37 @@ A longer drift gives a bigger boost. Driving close behind another kart builds up
 | --- | --- |
 | `main.js` | Screens, input, cameras, on-screen display and the main loop |
 | `race.js` | Race rules, driving physics, collisions and power-up behaviour, in fixed 60 Hz steps with no drawing |
-| `track.js` | The cups, the Classic Cup's track shapes, and the maths every track shares |
+| `track.js` | The cups, the shapes of Pelican Coast and Sunway Loop, and the maths every track shares |
+| `redwood-track.js` | The shape, routes and moving hazards of Redwood Ramble. It loads right after `track.js` |
 | `tokyo-plan.js`, `iceland-track.js`, `bayou-track.js`, `canyon-track.js`, `keys-track.js`, `columbia-track.js` | The shape and moving hazards of each Prototype Cup and Star Cup track |
 | `elements.js` | Geysers, ice, waves and lava bombs |
 | `ways.js` | Which route each rival takes where there is a choice |
 | `traffic.js`, `highway.js` | Slow traffic, two-way traffic and cows |
 | `planner.js` | The driver behind every rival in 50cc, 100cc and 150cc |
+| `planner-helper.js` | Works out those rivals' plans on a second processor core. `planner.js` starts it, so it has no line in `index.html` |
 | `skill.js` | Turns a level into better or worse driving |
 | `coach.js` | Rivals mode: judges the player and moves the levels |
 | `neural.js`, `brain-2.js` | The n150cc rivals: the code that runs their networks, and the trained weights |
 | `driver.js` | What a rival does each step, in order: drive, skill, the course's dangers, items |
 | `tactics.js` | When rivals use their power-ups |
-| `world.js`, `coast.js`, `redwood.js` | Scenery for Sunway Loop, Pelican Coast and Redwood Ramble |
+| `world.js`, `coast.js` | Scenery for Sunway Loop and Pelican Coast |
+| `redwood-city.js`, `redwood-farms.js`, `redwood.js` | Scenery for Redwood Ramble. The first two load between `coast.js` and `redwood.js` |
 | `tokyo.js`, `iceland.js`, `bayou.js`, `canyon.js`, `keys.js`, `columbia.js` | Scenery for the Prototype Cup and Star Cup tracks |
 | `kit.js`, `characters.js`, `vehicles.js` | The modelling kit, and the characters and vehicles built with it |
 | `items.js`, `powerups.js` | Power-up models and visual effects |
+| `drift.js` | The sparks, flames and streaks of a drift |
 | `alert.js`, `pins.js` | Warnings about shots and star riders from behind, and faces on the minimap |
 | `points.js` | Cup points and standings |
 | `racelog.js` | On the game's claude.ai page only: saves a record of each finished race to the page's private database, for balancing. Does nothing in this copy |
 | `hits.js` | The x2 or x3 shown when one power-up catches several racers |
 | `smooth.js` | Keeps the game at 60 frames a second: lowers the picture's sharpness, or how far the rivals think, only when that helps |
 | `cinema.js`, `orbit.js` | The cameras that film a race by themselves, and the one a spectator turns |
-| `audio.js` | Sound effects and music, all generated in code |
+| `audio.js` | Sound effects and music, generated in code |
+| `traffic-sound.js` | Which traffic, trains, planes and boats are near enough to hear |
+| `engines.js`, `engines/` | Recorded engine sounds, one for each vehicle and more for the traffic. Most come from [Firing Order](https://github.com/Meenic/firing-order) by Meenic, under the [MIT license](licenses/firing-order-LICENSE.txt) |
 
 Each n150cc network has 282 inputs, hidden layers of 128 and 96, and 3 outputs (steer, drift, brake). It does all the driving with the same controls as a player, and no extra speed. `ways.js` picks its route and `tactics.js` uses its power-ups.
 
 [`training/`](training/README.md) has the code that trained the networks, the final weights, and the game's tests.
 
-The characters, speed classes, tracks and power-ups are described in [docs/details.md](docs/details.md).
+The characters, vehicles, speed classes, tracks and power-ups are described in [docs/details.md](docs/details.md).

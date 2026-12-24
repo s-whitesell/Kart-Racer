@@ -1,11 +1,11 @@
-/* Which way round a computer driver goes where there is a choice (no rendering): the streets of the town, and the paths through the field,
-   over the ramps or round them. Each picks afresh every lap. Loads after track.js; on courses with a single road there is nothing to do.
+/* Which way round a computer driver goes where there is a choice (no rendering): alleys, the paths through a field, over the ramps or round them, and a course's
+   own `routes`: each a list of steps with a few ways to choose from, and line(picks), the way through them all. Each driver picks afresh every lap. Loads after track.js; on courses with a single road there is nothing to do.
    r.ai.line: that way as metres left of the centre line beside every sample of the course, NaN where any line will do */
 {
-  const { mod } = Track, ALLEY = 0.4, EARLY = 70, NEW = 400;                     // metres before the line at which the next lap is planned
-  const clamp = (v, a, b) => (v < a ? a : v > b ? b : v), ease = u => (u <= 0 ? 0 : u >= 1 ? 1 : u < 0.5 ? 2 * u * u : 1 - 2 * (1 - u) * (1 - u));       // a turn and an equal turn back
-  let L, N, pts, at, alley, town, field;
-  Track.follow(t => { ({ L, N, pts, at, alley, town, field } = t); });
+  const { mod } = Track, ALLEY = 0.4, EARLY = 70, NEW = 250;                     // metres before the line at which the next lap is planned
+  const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
+  let L, N, pts, at, alley, blocks, routes, field;
+  Track.follow(t => { ({ L, N, pts, at, alley, blocks, routes, field } = t); });
 
   /* A lone alley off a street: its middle, between samples, and carried on straight before it starts and after it ends */
   function middle(s) {
@@ -17,13 +17,9 @@
   /* Is this racer on, or about to turn into, the alley? */
   const inAlley = r => beside(r) || !!alley && r.ai.alley && nearAlley(r.s) && r.s > alley.span(r.s).from - 20;
 
-  function through(rand, keen = {}) {                                         // a way through town: [lane, from s, to s]
-    const list = []; let here = 'start';
-    while (town.next[here]) {
-      const all = town.next[here].map(([to, often, a, b]) => [to, often * (keen[to] || 1), a, b]); let left = rand() * all.reduce((sum, w) => sum + w[1], 0), k = 0; while (k < all.length - 1 && (left -= all[k][1]) >= 0) k++;
-      const [to, , a, b] = all[k], [d, vary] = town.lanes[to]; list.push([d + (rand() * 2 - 1) * vary, a, b, to]); here = to;
-    }
-    return list;
+  /* One of a step's ways. Those with item boxes attract racers with empty hands */
+  function pick(rand, ways, empty) {
+    const odds = ways.map(w => w.often * (empty ? w.keen || 1 : 1)); let left = rand() * odds.reduce((sum, w) => sum + w, 0), k = 0; while (k < odds.length - 1 && (left -= odds[k]) >= 0) k++; return k;
   }
   /* The second neural drivers know from experience which ways are quick, and mostly take those (neural.js) */
   const odds = r => (r.ai.mind?.free ? Neural.ROUTES[Track.id] : null);
@@ -39,18 +35,17 @@
     }
     const { ai } = r, lap = Math.floor((r.progress + NEW) / L); if (ai.chosen === lap) return;
     ai.chosen = lap; ai.line = (ai.line || new Float64Array(N)).fill(NaN); ai.planned = null;
-    if (town) { ai.streets = through(race.rand, r.held ? {} : town.keen); let i = 0; for (; pts[i].s < town.to; i++) { let d = 0; for (const [to, a, b] of ai.streets) d += (to - d) * ease((pts[i].s - a) / (b - a)); ai.line[i] = d; } }
-    if (field) { const n = field.trails.length / 2; ai.way = Math.floor(race.rand() * n) + (race.rand() < 0.5 ? n : 0); pts.forEach((p, i) => { if (field.along(p.s + 25) < 1.1) ai.line[i] = field.trail(ai.way, p.s); }); }
+    ai.picks = routes.map(route => { const picks = route.steps.map(ways => pick(race.rand, ways, !r.held)), { from, line } = route.line(picks); ai.line.set(line, from); return picks; });
   }
   /* Metres left of the centre line that this racer means to be at s; null where any line will do */
   function line(race, r, s) {
-    if (!alley && !town && !field) return null;
+    if (!alley && !routes && !field) return null;
     choose(race, r); s = mod(s, L);
     if (alley) return nearAlley(r.s) && (r.ai.alley || beside(r)) ? middle(s) : field && field.along(s + 25) < 1.1 ? field.trail(r.ai.way, s) : null;
     const i = at(s).i, a = r.ai.line[i], b = r.ai.line[(i + 1) % N], d = a + (b - a) * (s - pts[i].s) / pts[i].len;
     return d === d ? d : null;
   }
-  const tight = r => (town ? r.s < town.to - 12 : inAlley(r));      // between walls that are close by
+  const tight = r => (blocks ? blocks.some(b => r.s > b.up[0][0] - 12 && r.s < b.up[b.up.length - 1][0]) : inAlley(r));      // between walls that are close by
   const nearRamp = r => !!field && field.ramps.some(m => r.s > m.s - 75 && r.s < m.s + m.long + m.pit[0] + 10);
   globalThis.Ways = { line, tight, nearRamp, inAlley, middle };
 }

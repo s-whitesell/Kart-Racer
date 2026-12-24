@@ -1,4 +1,4 @@
-/* The six vehicles. Each build(paint, trim) returns { group, wheels, bars, exhaust }.
+/* The vehicles. Each build(paint, trim) returns { group, wheels, bars, exhaust }.
    Turning any `steer` or `bars` object is always rotation.y (positive = left): their parents already carry the
    tilt of the steering column or fork, so the game never needs to know the angle. */
 {
@@ -71,9 +71,9 @@
     }
     return k.build();
   }
-  // Mount a wheel at p under parent; front wheels get a steer pivot
+  // Mount a wheel at p under parent; front wheels get a steer pivot. look.model draws a wheel of another kind
   function addWheel(parent, p, radius, width, front, look) {
-    const spin = new T.Group(); spin.add(wheelModel(radius, width, look));
+    const spin = new T.Group(); spin.add((look.model || wheelModel)(radius, width, look));
     let steer = null;
     if (front) { steer = new T.Group(); steer.position.set(...p); steer.add(spin); parent.add(steer); }
     else { spin.position.set(...p); parent.add(spin); }
@@ -102,11 +102,11 @@
     const dy = head[1] - axle[1], dz = axle[2] - head[2], length = Math.hypot(dy, dz), lean = Math.atan2(dz, dy);
     const steer = leaningPivot(group, head, lean), k = new Kit.Parts(), spin = new T.Group();
     draw(k, length); steer.add(k.build());
-    spin.add(wheelModel(radius, width, look)); spin.position.y = -length; steer.add(spin);
+    spin.add((look.model || wheelModel)(radius, width, look)); spin.position.y = -length; steer.add(spin);
     return { spin, steer, radius };
   }
 
-  /* ---- 1. Go-Getter: open go-kart ---- */
+  /* ---- Go-Getter: open go-kart ---- */
   function goGetter(paint, trim) {
     const group = new T.Group(), k = new Kit.Parts();
     k.box(DARK, [0, 0.34, 0.05], [1.05, 0.14, 2.7], 0.06);
@@ -139,58 +139,7 @@
     return { group, wheels: fourWheels(group, [0.88, 1.08, 0.36, 0.36], [0.86, -1.02, 0.44, 0.46], { hub: trim }), bars: steeringWheel(group, [0, 1.02, 0.54], 0.33, DARK, trim), exhaust };
   }
 
-  /* ---- 2. Bubble Tub: clawfoot bath ---- */
-  function bubbleTub(paint, trim) {
-    const group = new T.Group(), k = new Kit.Parts();
-    // rims sweep up at the back, like a slipper bath
-    const sweep = (g, zs) => {
-      const a = g.attributes.position;
-      for (let i = 0; i < a.count; i++) { const z = a.getZ(i) * zs, y = a.getY(i), up = Math.max(0, -z - 0.2) * Math.max(0, y - 0.5) * 0.42; a.setXYZ(i, a.getX(i), y + up, z - up * 0.35); }
-      g.computeVertexNormals(); return g;
-    };
-    const shell = pts => new T.LatheGeometry(pts.map(q => new T.Vector2(...q)), 28);
-    k.add(sweep(shell([[0.001, 0.4], [0.45, 0.42], [0.66, 0.54], [0.78, 0.8], [0.84, 1.12]]), 1.72), paint);
-    k.add(sweep(shell([[0.82, 1.08], [0.92, 1.1], [0.95, 1.17], [0.91, 1.23], [0.82, 1.22], [0.76, 1.1]]), 1.66), trim);
-    k.add(sweep(shell([[0.78, 1.14], [0.7, 0.8], [0.55, 0.6], [0.001, 0.56]]), 1.68), '#dff4ff');
-    k.add(new T.TorusGeometry(0.8, 0.045, 6, 30), GOLD, [0, 0.82, 0], [PI / 2, 0, 0], [1, 1.71, 1]);
-    // claw feet reach down to the wheels
-    for (const s of SIDES) for (const z of [0.88, -0.88]) {
-      pipe(k, GOLD, [[s * 0.5, 0.62, z * 0.92], [s * 0.72, 0.56, z], [s * 0.66, 0.3, z * 1.02]], 0.1, 8);
-      orb(k, GOLD, [s * 0.62, 0.6, z * 0.95], [0.18, 0.16, 0.2]);
-    }
-    k.box('#dff4ff', [0, 0.66, -0.3], [0.8, 0.16, 0.7], 0.07);
-    // foam heaped at the nose and spilling over the sides, plus loose bubbles
-    const foam = [[0, 1.2, 1.12, 0.3], [0.32, 1.18, 1.0, 0.26], [-0.34, 1.2, 0.98, 0.28], [0.56, 1.18, 0.7, 0.24], [-0.58, 1.17, 0.68, 0.23], [0.74, 1.2, 0.36, 0.2], [-0.76, 1.2, 0.3, 0.2],
-      [0.16, 1.4, 0.98, 0.2], [-0.18, 1.38, 1.05, 0.18], [0.82, 1.0, 0.52, 0.17], [0.88, 0.82, 0.44, 0.12], [-0.84, 1.02, 0.1, 0.15], [0.76, 1.3, -0.5, 0.17], [-0.78, 1.32, -0.62, 0.18], [-0.66, 1.4, -0.82, 0.14]];
-    for (const [x, y, z, r] of foam) orb(k, WHITE, [x, y, z], r);
-    for (const [x, y, z, r] of [[0.62, 1.5, 0.75, 0.12], [-0.62, 1.48, 0.82, 0.1], [-0.88, 1.36, 0.5, 0.09], [0.9, 1.42, 0.1, 0.08], [0.86, 1.52, -0.62, 0.1]]) {
-      orb(k, '#8fdcff', [x, y, z], r); orb(k, WHITE, [x + r * 0.3, y + r * 0.55, z + r * 0.55], r * 0.35);
-    }
-    // faucet over the nose
-    pipe(k, STEEL, [[0, 1.05, 1.62], [0, 1.6, 1.62], [0, 1.84, 1.44], [0, 1.76, 1.2], [0, 1.62, 1.16]], 0.1, 14);
-    k.cyl(STEEL, [0, 1.6, 1.16], 0.11, 0.14, 0.12, [0, 0, 0], 12);
-    k.cyl(STEEL, [0, 1.36, 1.62], 0.07, 0.07, 0.72, [0, 0, PI / 2], 10);
-    for (const s of SIDES) {
-      k.cyl(s > 0 ? TAIL : '#2f8cff', [s * 0.4, 1.36, 1.62], 0.07, 0.07, 0.12, [0, 0, PI / 2], 10);
-      for (const a of [0, PI / 2]) k.add(new T.CapsuleGeometry(0.05, 0.26, 3, 8), GOLD, [s * 0.37, 1.36, 1.62], [a + PI / 4, 0, 0]);
-    }
-    pipe(k, STEEL, [[0, 1.0, 1.1], [0, 1.27, 0.56]], 0.05, 2);
-    // shower pole, off to one side so it never crosses the driver's back
-    pipe(k, STEEL, [[-0.56, 0.95, -1.4], [-0.72, 1.5, -1.62], [-0.78, 2.4, -1.66], [-0.72, 3.2, -1.6], [-0.5, 3.5, -1.42], [-0.3, 3.46, -1.24], [-0.24, 3.3, -1.16]], 0.055, 22);
-    k.lathe(trim, [-0.24, 3.06, -1.16], [[0.001, 0], [0.3, 0], [0.31, 0.06], [0.2, 0.14], [0.08, 0.19], [0.06, 0.3]], [-0.15, 0, -0.1]);
-    k.cyl(GOLD, [-0.24, 3.05, -1.16], 0.24, 0.24, 0.05, [-0.15, 0, -0.1], 18);
-    k.box(GOLD, [-0.64, 1.34, -1.5], [0.2, 0.14, 0.26], 0.05);
-    // waste pipes double as exhausts
-    const exhaust = SIDES.map(s => {
-      pipe(k, STEEL, [[s * 0.3, 0.5, -1.0], [s * 0.36, 0.42, -1.45], [s * 0.36, 0.46, -1.72]], 0.09, 8);
-      k.cyl(GOLD, [s * 0.36, 0.46, -1.72], 0.13, 0.13, 0.1, [-PI / 2, 0, 0], 12);
-      return [s * 0.36, 0.46, -1.8];
-    });
-    group.add(k.build());
-    return { group, wheels: fourWheels(group, [0.78, 0.92, 0.29, 0.24], [0.78, -0.92, 0.29, 0.24], { rim: GOLD, spoke: WHITE, spokes: 4 }), bars: steeringWheel(group, [0, 1.3, 0.5], 0.33, trim, GOLD, 4), exhaust };
-  }
-
-  /* ---- 3. Mudbug: monster buggy ---- */
+  /* ---- Mudbug: monster buggy ---- */
   function mudbug(paint, trim) {
     const group = new T.Group(), k = new Kit.Parts();
     k.box(DARK, [0, 0.82, 0], [0.7, 0.16, 2.5], 0.06);
@@ -234,7 +183,7 @@
     return { group, wheels: fourWheels(group, at, [at[0], -at[1], at[2], at[3]], { hub: trim, spokes: 6, rimSize: 0.5, knobs: 11 }), bars: steeringWheel(group, [0, 1.62, 0.52], 0.34, DARK, trim), exhaust };
   }
 
-  /* ---- 4. Sky Dart: formula racer ---- */
+  /* ---- Sky Dart: formula racer ---- */
   function skyDart(paint, trim) {
     const group = new T.Group(), k = new Kit.Parts();
     loft(k, DARK, [[-1.6, 0.24, 0.35, 0.06, 5], [-1.0, 0.22, 0.75, 0.06, 5], [0.5, 0.22, 0.7, 0.06, 5], [0.9, 0.22, 0.35, 0.05, 5]]);
@@ -277,7 +226,7 @@
     return { group, wheels: fourWheels(group, [0.9, 1.25, 0.37, 0.34], [0.86, -1.15, 0.47, 0.48], { rim: GOLD, spoke: DARK, spokes: 6, rimSize: 0.56 }), bars: steeringWheel(group, [0, 0.9, 0.56], 0.31, DARK, trim), exhaust };
   }
 
-  /* ---- 5. Wasp: sport bike ---- */
+  /* ---- Wasp: sport bike ---- */
   function wasp(paint, trim) {
     const group = new T.Group(), k = new Kit.Parts(), look = { spoke: DARK, rim: STEEL, hub: GOLD, spokes: 5, rimSize: 0.66, fat: 0.5 };
     // beaked fairing wrapping the front, belly pan, tank
@@ -314,7 +263,7 @@
     return { group, wheels: [front, addWheel(group, [0, 0.52, -0.98], 0.52, 0.34, false, look)], bars, exhaust: [tip] };
   }
 
-  /* ---- 6. Long Haul: chopper ---- */
+  /* ---- Long Haul: chopper ---- */
   function longHaul(paint, trim) {
     const group = new T.Group(), k = new Kit.Parts();
     const head = [0, 1.22, 0.62], axle = [0, 0.52, 1.74];
@@ -361,6 +310,304 @@
     return { group, wheels: [front, addWheel(group, [0, 0.54, -1.02], 0.54, 0.46, false, { spoke: STEEL, rim: DARK, spokes: 8, rimSize: 0.58 })], bars, exhaust };
   }
 
+  /* Flat plate cut to an outline of [x, z] points, from y up to y + h. hole: another outline to leave open */
+  function plate(k, c, points, y, h, hole) {
+    const flat = pts => pts.map(q => new T.Vector2(...q)), shape = new T.Shape(flat(points));
+    if (hole) shape.holes.push(new T.Path(flat(hole)));
+    return k.add(new T.ExtrudeGeometry(shape, { depth: h, bevelEnabled: false }), c, [0, y + h, 0], [PI / 2, 0, 0]);
+  }
+  const mirrored = half => [...half, ...half.map(([x, z]) => [-x, z]).reverse()];
+  /* The first of these colours that can pass for a light */
+  const bright = (...colours) => colours.find(c => { const { r, g, b } = new T.Color(c); return Math.max(r, g, b) > 0.5; }) || '#35d8ff';
+  function handlebar(group, p, lean, colour, grip, half = 0.4, up = 0.1) {
+    const bars = leaningPivot(group, p, lean), b = new Kit.Parts();
+    pipe(b, colour, [[half + 0.02, up, -0.1], [half * 0.5, up * 0.6, 0], [0, 0.02, 0.02], [-half * 0.5, up * 0.6, 0], [-half - 0.02, up, -0.1]], 0.05, 10);
+    for (const s of SIDES) b.cyl(grip, [s * half, up - 0.005, -0.09], 0.068, 0.068, 0.17, [0, s * 0.45, PI / 2], 10);
+    bars.add(b.build()); return bars;
+  }
+
+  /* ---- Last Ride: coffin hot rod ---- */
+  function lastRide(paint, trim) {
+    const group = new T.Group(), k = new Kit.Parts(), WOOD = '#4a3040', QUILT = '#e8475f';
+    const outline = g => mirrored([[0.36 - g, 1.62 - g], [0.76 - g, -0.5], [0.5 - g, -1.36 + g]]);
+    plate(k, WOOD, outline(0), 0.4, 0.12);
+    plate(k, paint, outline(0), 0.5, 0.42, outline(0.1));
+    plate(k, trim, outline(-0.05), 0.9, 0.08, outline(0.13));
+    plate(k, QUILT, outline(0.1), 0.5, 0.06);
+    for (const s of SIDES) for (let i = 0; i < 4; i++) orb(k, QUILT, [s * (0.51 + i * 0.05), 0.86, 0.42 - i * 0.28], [0.1, 0.13, 0.15]);
+    // the closed half of the lid, with the engine coming up through it
+    plate(k, paint, mirrored([[0.41, 1.67], [0.6, 0.66]]), 0.96, 0.09);
+    k.box(GREY, [0, 1.08, 1.05], [0.46, 0.18, 0.62], 0.05);
+    for (const s of SIDES) { k.box(trim, [s * 0.27, 1.13, 1.05], [0.2, 0.14, 0.62], 0.05, [0, 0, -s * 0.6]); for (let i = 0; i < 3; i++) pipe(k, STEEL, [[s * 0.3, 1.1, 1.25 - i * 0.2], [s * 0.6, 1.0, 1.2 - i * 0.2], [s * 0.72, 0.75, 1.0 - i * 0.2]], 0.05, 6); }
+    k.box(STEEL, [0, 1.26, 1.05], [0.32, 0.2, 0.5], 0.06);
+    k.box(DARK, [0, 1.43, 1.1], [0.42, 0.2, 0.36], 0.07); k.box(TAIL, [0, 1.44, 1.285], [0.32, 0.1, 0.03], 0.01);
+    // brass handles and a skull for a bonnet mascot
+    for (const s of SIDES) for (const z of [0.25, -0.35]) pipe(k, GOLD, [[s * (0.63 - z * 0.19), 0.76, z + 0.17], [s * (0.75 - z * 0.19), 0.7, z + 0.1], [s * (0.75 - z * 0.19), 0.7, z - 0.1], [s * (0.67 - z * 0.19), 0.76, z - 0.17]], 0.035, 8);
+    orb(k, '#fff3d8', [0, 0.8, 1.7], [0.19, 0.18, 0.17]); k.box('#fff3d8', [0, 0.63, 1.73], [0.2, 0.14, 0.18], 0.04);
+    k.bare(() => { for (const s of SIDES) orb(k, DARK, [s * 0.075, 0.81, 1.83], [0.055, 0.065, 0.05]); for (const x of [-0.045, 0.045]) plainBox(k, DARK, [x, 0.62, 1.825], [0.015, 0.09, 0.01]); });
+    // lanterns
+    for (const s of SIDES) { k.cyl(DARK, [s * 0.5, 0.86, 1.52], 0.1, 0.12, 0.05, [0, 0, 0], 8).cyl(LAMP, [s * 0.5, 0.99, 1.52], 0.085, 0.085, 0.22, [0, 0, 0], 8).cone(DARK, [s * 0.5, 1.16, 1.52], 0.14, 0.14, [0, 0, 0], 8); }
+    k.box(QUILT, [0, 0.58, -0.25], [0.84, 0.14, 0.72], 0.06);
+    // headstone at the driver's back
+    const stone = new T.Shape(); stone.moveTo(-0.4, 0); stone.lineTo(0.4, 0); stone.lineTo(0.4, 0.42); stone.absarc(0, 0.42, 0.4, 0, PI); stone.lineTo(-0.4, 0);
+    k.add(new T.ExtrudeGeometry(stone, { depth: 0.16, bevelEnabled: true, bevelSize: 0.03, bevelThickness: 0.03, bevelSegments: 1, curveSegments: 8 }).translate(0, 0, -0.08), '#aeb6c6', [0, 0.72, -1.0], [-0.1, 0, 0]);
+    k.bare(() => { const q = (x, y, w, h) => plainBox(k, DARK, [x, y, -1.15 - (y - 1.1) * 0.1], [w, h, 0.04], [-0.1, 0, 0]);
+      for (const x of [0.22, -0.02, -0.12]) q(x, 1.16, 0.04, 0.24);                                        // R I P, read from behind
+      q(0.15, 1.26, 0.14, 0.04); q(0.15, 1.16, 0.14, 0.04); q(0.1, 1.21, 0.04, 0.1); plainBox(k, DARK, [0.125, 1.09, -1.149], [0.045, 0.14, 0.04], [-0.1, 0, -0.5]);
+      q(-0.19, 1.26, 0.14, 0.04); q(-0.19, 1.16, 0.14, 0.04); q(-0.24, 1.21, 0.04, 0.1); });
+    k.cyl(STEEL, [0, 0.5, -1.05], 0.08, 0.08, 1.7, [0, 0, PI / 2], 10); k.cyl(STEEL, [0, 0.36, 1.3], 0.06, 0.06, 1.6, [0, 0, PI / 2], 10);
+    // organ pipes
+    const exhaust = SIDES.map(s => { [1.45, 1.2, 0.95].forEach((y, i) => { const x = s * (0.64 - i * 0.16); k.cyl(GOLD, [x, (0.55 + y) / 2, -1.42 - i * 0.03], 0.08, 0.08, y - 0.55, [-0.12, 0, 0], 10); k.cyl(DARK, [x, y + 0.01, -1.42 - i * 0.03 - (y - 0.55) * 0.06], 0.06, 0.06, 0.02, [-0.12, 0, 0], 8); }); return [s * 0.48, 1.2, -1.52]; });
+    pipe(k, GREY, [[0, 0.98, 0.7], [0, 1.06, 0.55]], 0.05, 2);
+    group.add(k.build());
+    return { group, wheels: fourWheels(group, [0.88, 1.3, 0.36, 0.2], [0.94, -1.05, 0.56, 0.5], { rim: trim, spoke: DARK, spokes: 6, rimSize: 0.58 }), bars: steeringWheel(group, [0, 1.12, 0.54], 0.32, DARK, GOLD), exhaust };
+  }
+
+  /* ---- Full Steam: pocket locomotive ---- */
+  function fullSteam(paint, trim) {
+    const group = new T.Group(), k = new Kit.Parts(), along = [PI / 2, 0, 0], RED = '#e2402f';
+    k.box(DARK, [0, 0.46, -0.05], [0.9, 0.18, 2.9], 0.05);
+    // boiler with brass bands, and the smokebox door for a face
+    k.cyl(paint, [0, 0.96, 1.0], 0.43, 0.43, 0.8, along, 22);
+    for (const z of [0.72, 1.08]) k.add(new T.TorusGeometry(0.43, 0.035, 6, 24), GOLD, [0, 0.96, z]);
+    k.cyl(DARK, [0, 0.96, 1.46], 0.46, 0.46, 0.2, along, 22).cyl(GREY, [0, 0.96, 1.58], 0.34, 0.38, 0.08, along, 20).cyl(GOLD, [0, 0.96, 1.63], 0.09, 0.09, 0.08, along, 12);
+    for (let i = 0; i < 6; i++) { const a = i / 6 * PI * 2; orb(k, GOLD, [Math.sin(a) * 0.3, 0.96 + Math.cos(a) * 0.3, 1.62], 0.035); }
+    k.cyl(DARK, [0, 1.5, 1.52], 0.17, 0.14, 0.2, along, 14).cyl(LAMP, [0, 1.5, 1.63], 0.135, 0.135, 0.04, along, 14);
+    // funnel, sand dome, bell
+    k.lathe(DARK, [0, 1.34, 1.24], [[0.12, 0], [0.12, 0.2], [0.26, 0.46], [0.28, 0.54], [0.2, 0.56], [0.1, 0.4]]);
+    k.add(new T.TorusGeometry(0.265, 0.03, 6, 20), GOLD, [0, 1.82, 1.24], along);
+    k.lathe(GOLD, [0, 1.36, 0.8], [[0.17, 0], [0.16, 0.12], [0.1, 0.2], [0.001, 0.23]]);
+    // cowcatcher
+    k.box(RED, [0, 0.55, 1.58], [1.5, 0.2, 0.14], 0.04);
+    for (let i = -4; i <= 4; i++) { const reach = 1 - Math.abs(i) / 4; pipe(k, i % 2 ? WHITE : RED, [[i * 0.13, 0.5, 1.66], [i * 0.16, 0.16, 1.72 + reach * 0.36]], 0.045, 2); }
+    pipe(k, RED, [[0.66, 0.16, 1.72], [0, 0.16, 2.1], [-0.66, 0.16, 1.72]], 0.05, 8);
+    for (const s of SIDES) {
+      k.cyl(GOLD, [s * 0.6, 0.62, 1.28], 0.03, 0.03, 0.01, along, 6);
+      // steam chest, running board, half-height cab sides with a rolled edge
+      k.cyl(GREY, [s * 0.6, 0.56, 0.62], 0.15, 0.15, 0.4, along, 14).cyl(GOLD, [s * 0.6, 0.56, 0.84], 0.11, 0.11, 0.05, along, 12);
+      k.box(paint, [s * 0.62, 0.84, -0.18], [0.09, 0.5, 1.2], 0.04); k.box(trim, [s * 0.62, 1.1, -0.18], [0.14, 0.08, 1.26], 0.03);
+      k.box(trim, [s * 0.67, 0.84, -0.18], [0.03, 0.2, 0.8], 0.01);
+      k.box(paint, [s * 0.46, 0.92, 0.57], [0.36, 0.68, 0.1], 0.04);
+    }
+    // tender heaped with coal
+    k.box(paint, [0, 0.82, -1.24], [1.32, 0.56, 0.74], 0.06); k.box(trim, [0, 1.12, -1.24], [1.4, 0.07, 0.8], 0.03);
+    for (const [x, z, r] of [[-0.42, -1.2, 0.2], [-0.12, -1.3, 0.25], [0.2, -1.16, 0.23], [0.45, -1.3, 0.19], [0.05, -1.06, 0.19], [-0.32, -1.42, 0.17], [0.27, -1.44, 0.17]]) k.add(new T.IcosahedronGeometry(1, 0), '#2a2c38', [x, 1.16, z], [x * 5, z * 3, 0], r);
+    k.box(RED, [0, 0.52, -1.66], [1.5, 0.18, 0.1], 0.04); k.cyl(TAIL, [0.45, 0.84, -1.63], 0.09, 0.09, 0.06, along, 12).cyl(TAIL, [-0.45, 0.84, -1.63], 0.09, 0.09, 0.06, along, 12);
+    k.cyl(GOLD, [0, 0.84, -1.62], 0.17, 0.17, 0.05, along, 16);
+    k.box('#8a4b2c', [0, 0.64, -0.3], [0.86, 0.16, 0.66], 0.06);
+    pipe(k, GREY, [[0, 1.05, 0.7], [0, 1.1, 0.56]], 0.05, 2);
+    const exhaust = SIDES.map(s => { pipe(k, STEEL, [[s * 0.42, 0.44, -1.2], [s * 0.44, 0.34, -1.5], [s * 0.44, 0.36, -1.78]], 0.08, 8); k.cyl(DARK, [s * 0.44, 0.36, -1.8], 0.09, 0.09, 0.04, along, 10); return [s * 0.44, 0.36, -1.84]; });
+    group.add(k.build());
+    const look = { rim: RED, spoke: WHITE, hub: GOLD, spokes: 8, rimSize: 0.78, fat: 0.2 };
+    return { group, wheels: fourWheels(group, [0.8, 1.12, 0.36, 0.2], [0.84, -0.86, 0.52, 0.24], look), bars: steeringWheel(group, [0, 1.16, 0.54], 0.33, RED, GOLD, 4), exhaust };
+  }
+
+  /* ---- Afterglow: neon cycle without hubs ---- */
+  function hublessWheel(radius, width, { light }) {
+    const k = new Kit.Parts(), h = width / 2, r = radius;
+    k.lathe(TYRE, [0, 0, 0], [[r * 0.72, -h], [r * 0.94, -h], [r, -h * 0.45], [r, h * 0.45], [r * 0.94, h], [r * 0.72, h], [r * 0.68, 0], [r * 0.72, -h]], [0, 0, PI / 2]);
+    for (const s of SIDES) k.add(new T.TorusGeometry(r * 0.78, 0.035, 6, 28), light, [s * h, 0, 0], [0, PI / 2, 0]);
+    k.bare(() => { for (let i = 0; i < 6; i++) { const a = i / 6 * PI * 2; plainBox(k, light, [0, Math.cos(a) * r * 0.995, Math.sin(a) * r * 0.995], [width * 0.5, 0.03, r * 0.3], [a, 0, 0]); } });
+    return k.build();
+  }
+  function afterglow(paint, trim) {
+    const group = new T.Group(), k = new Kit.Parts(), SHELL = '#20223a', light = bright(trim, paint), look = { model: hublessWheel, light };
+    // one long blade of bodywork from cowl to tail
+    loft(k, SHELL, [[-1.2, 0.98, 0.14, 0.1, 3.4], [-0.6, 0.78, 0.22, 0.18, 3.4], [0.1, 0.76, 0.24, 0.28, 3.4], [0.6, 0.98, 0.24, 0.26, 3.4], [0.95, 1.1, 0.18, 0.18, 3.4], [1.3, 1.06, 0.08, 0.06, 3.4]]);
+    loft(k, paint, [[-0.05, 1.04, 0.14, 0.08, 3], [0.25, 1.16, 0.24, 0.13, 3], [0.6, 1.24, 0.24, 0.12, 3], [1.0, 1.24, 0.18, 0.09, 3], [1.52, 1.06, 0.04, 0.03, 3]]);
+    loft(k, '#9ff0ff', [[0.68, 1.4, 0.16, 0.04], [0.84, 1.38, 0.17, 0.08], [1.12, 1.26, 0.1, 0.05]]);
+    loft(k, SHELL, [[-0.7, 0.48, 0.16, 0.1, 4], [-0.2, 0.4, 0.24, 0.16, 4], [0.35, 0.42, 0.24, 0.16, 4], [0.6, 0.56, 0.14, 0.1, 4]]);
+    for (const s of SIDES) {
+      // light runs in one line from the nose to the tail
+      k.tube(light, [[s * 0.1, 1.1, 1.42], [s * 0.26, 1.06, 0.92], [s * 0.27, 0.84, 0.5], [s * 0.265, 0.66, 0.05], [s * 0.25, 0.74, -0.5], [s * 0.17, 0.99, -1.14]], 0.035, 0.03, 20);
+      k.tube(light, [[s * 0.255, 0.44, 0.42], [s * 0.265, 0.36, 0], [s * 0.18, 0.46, -0.62]], 0.028, 0.028, 8);
+      k.box(paint, [s * 0.27, 0.52, 0.12], [0.07, 0.2, 0.5], 0.03, [0.35, 0, 0]);
+      // arms that hold the wheels by their rims
+      loft(k, SHELL, [[-1.36, 0.34, 0.035, 0.05], [-1.0, 0.36, 0.05, 0.12], [-0.5, 0.42, 0.05, 0.1]], [s * 0.23, 0, 0], undefined, 10);
+      k.box(DARK, [s * 0.35, 0.48, -0.1], [0.24, 0.06, 0.15], 0.02);
+      loft(k, LAMP, [[-0.16, 0, 0.03, 0.02, 2], [0, 0, 0.05, 0.045, 2], [0.2, 0, 0.02, 0.015, 2]], [s * 0.13, 1.17, 1.26], [0.25, -s * 0.3, 0], 10);
+    }
+    loft(k, DARK, [[-0.62, 1.06, 0.17, 0.08], [-0.3, 1.0, 0.2, 0.08], [0.02, 1.02, 0.14, 0.07]]);
+    // tail fins, and the light they leave hanging in the air
+    for (const s of SIDES) k.add(new T.ExtrudeGeometry(new T.Shape([[0.5, 0], [1.1, 0], [1.72, 0.42], [1.36, 0.36]].map(q => new T.Vector2(...q))), { depth: 0.05, bevelEnabled: false }), paint, [s * 0.15 + (s > 0 ? -0.025 : -0.025), 1.0, 0], [0, PI / 2, 0]);
+    const trail = (c, w, pts) => k.add(new T.ExtrudeGeometry(new T.Shape(pts.map(q => new T.Vector2(...q))), { depth: w, bevelEnabled: false }), c, [-w / 2, 0, 0], [0, PI / 2, 0]);
+    trail(light, 0.05, [[1.05, 0.93], [2.2, 1.02], [1.75, 1.08], [2.02, 1.17], [1.1, 1.12]]); k.bare(() => trail(WHITE, 0.06, [[1.2, 0.99], [1.95, 1.035], [1.2, 1.05]]));
+    group.add(k.build());
+    const front = fork(group, [0, 1.12, 0.7], [0, 0.52, 1.2], 0.52, 0.3, look, (f, len) => { for (const s of SIDES) { f.box(SHELL, [s * 0.21, -len * 0.42, 0.02], [0.07, len * 0.72, 0.2], 0.03); f.box(light, [s * 0.25, -len * 0.42, 0.02], [0.03, len * 0.6, 0.05], 0.01); } arch(f, SHELL, [0, -len, 0], 0.55, 0.32, -0.75, 0.75, 0.05); });
+    return { group, wheels: [front, addWheel(group, [0, 0.54, -1.06], 0.54, 0.4, false, look)], bars: handlebar(group, [0, 1.36, 0.6], 0.2, DARK, light), exhaust: SIDES.map(s => [s * 0.2, 0.5, -1.62]) };
+  }
+
+  /* ---- Noodle Runner: delivery scooter ---- */
+  function noodleRunner(paint, trim) {
+    const group = new T.Group(), k = new Kit.Parts(), NOODLE = '#ffd877', look = { rim: WHITE, spoke: paint, hub: STEEL, spokes: 4, rimSize: 0.6, fat: 0.5 };
+    // step-through body: leg shield, floor, bulbous engine cover
+    k.box(paint, [0, 0.84, 0.72], [0.72, 0.84, 0.12], 0.06, [-0.24, 0, 0]); k.box(WHITE, [0, 0.84, 0.66], [0.6, 0.68, 0.07], 0.03, [-0.24, 0, 0]);
+    k.box(DARK, [0, 0.38, 0.14], [0.72, 0.12, 0.98], 0.05); k.box(trim, [0, 0.33, 0.14], [0.78, 0.06, 1.02], 0.03);
+    loft(k, paint, [[-1.52, 0.72, 0.16, 0.12], [-1.2, 0.7, 0.34, 0.26], [-0.7, 0.68, 0.37, 0.32], [-0.25, 0.66, 0.28, 0.3], [-0.12, 0.64, 0.22, 0.26]]);
+    for (const s of SIDES) { k.ball(paint, [s * 0.3, 0.6, -0.86], [0.17, 0.26, 0.46]); k.box(trim, [s * 0.46, 0.62, -0.86], [0.04, 0.06, 0.5], 0.015); }
+    k.box(DARK, [0, 1.0, -0.36], [0.52, 0.16, 0.68], 0.07);
+    k.box(TAIL, [0, 0.76, -1.55], [0.24, 0.12, 0.06], 0.03);
+    // the order: one ramen, large
+    k.box(STEEL, [0, 0.98, -1.14], [0.5, 0.05, 0.56], 0.02);
+    k.lathe(TAIL, [0, 1.0, -1.18], [[0.2, 0], [0.22, 0.05], [0.2, 0.07], [0.42, 0.26], [0.5, 0.46], [0.46, 0.47], [0.4, 0.4]]);
+    k.bare(() => k.add(new T.TorusGeometry(0.475, 0.025, 5, 26), WHITE, [0, 1.36, -1.18], [PI / 2, 0, 0]));
+    k.cyl('#c9762c', [0, 1.41, -1.18], 0.44, 0.44, 0.03, [0, 0, 0], 20);
+    for (let i = 0; i < 6; i++) { const a = i * 1.05; k.add(new T.TorusGeometry(0.17, 0.04, 5, 14), NOODLE, [Math.sin(a) * 0.17, 1.43 + (i % 2) * 0.03, -1.18 + Math.cos(a) * 0.17], [PI / 2 + 0.2, a, 0]); }
+    k.ball(WHITE, [0.22, 1.47, -1.36], [0.13, 0.08, 0.1]); k.ball('#ff9d1f', [0.22, 1.525, -1.36], [0.065, 0.04, 0.055]);
+    k.cyl(WHITE, [-0.2, 1.48, -1.4], 0.12, 0.12, 0.05, [-0.4, 0, 0], 12); k.bare(() => k.add(new T.TorusGeometry(0.05, 0.016, 5, 12, 5), '#ff6f9c', [-0.2, 1.51, -1.41], [PI / 2 - 0.4, 0, 0]));
+    k.box('#1f5a3a', [-0.32, 1.52, -1.08], [0.05, 0.26, 0.22], 0.01, [0, 0, 0.3]);
+    for (const [x, z] of [[0.36, -1.1], [0.42, -1.16]]) pipe(k, '#b5562a', [[x - 0.12, 1.42, z - 0.05], [x + 0.32, 2.16, z - 0.2]], 0.028, 2);
+    // paper lantern on a hook by the shield
+    pipe(k, DARK, [[-0.32, 1.1, 0.78], [-0.5, 1.16, 0.92], [-0.52, 1.08, 0.94]], 0.022, 6); k.ball(TAIL, [-0.52, 0.88, 0.94], [0.13, 0.17, 0.13]); for (const y of [1.04, 0.72]) k.cyl(DARK, [-0.52, y, 0.94], 0.07, 0.07, 0.04, [0, 0, 0], 10);
+    pipe(k, STEEL, [[-0.3, 0.4, -0.6], [-0.42, 0.34, -0.9], [-0.44, 0.38, -1.2]], 0.06, 8); k.cyl(STEEL, [-0.45, 0.44, -1.42], 0.11, 0.08, 0.46, [-1.35, 0, 0], 12).cyl(DARK, [-0.45, 0.492, -1.65], 0.08, 0.08, 0.02, [-1.35, 0, 0], 10);
+    group.add(k.build());
+    const front = fork(group, [0, 1.18, 0.74], [0, 0.38, 1.08], 0.38, 0.24, look, (f, len) => { for (const s of SIDES) f.cyl(STEEL, [s * 0.17, -len * 0.62, 0], 0.045, 0.045, len * 0.76, [0, 0, 0], 10); arch(f, paint, [0, -len, 0], 0.42, 0.3, -1.1, 1.1, 0.06); });
+    // headlamp turns with the bars
+    const bars = leaningPivot(group, [0, 1.36, 0.62], 0.1), b = new Kit.Parts();
+    b.box(paint, [0, 0.02, 0.06], [0.44, 0.24, 0.24], 0.09); b.cyl(STEEL, [0, 0.03, 0.2], 0.15, 0.13, 0.08, [PI / 2, 0, 0], 16).cyl(LAMP, [0, 0.03, 0.25], 0.125, 0.125, 0.04, [PI / 2, 0, 0], 16);
+    pipe(b, DARK, [[0.42, 0.08, -0.08], [0.2, 0.06, 0.02], [-0.2, 0.06, 0.02], [-0.42, 0.08, -0.08]], 0.045, 8);
+    for (const s of SIDES) { b.cyl(trim, [s * 0.4, 0.075, -0.07], 0.068, 0.068, 0.17, [0, s * 0.45, PI / 2], 10); b.cyl(STEEL, [s * 0.34, 0.24, 0.0], 0.018, 0.018, 0.3, [0, 0, -s * 0.35], 6).cyl(paint, [s * 0.42, 0.42, 0], 0.1, 0.1, 0.05, [PI / 2, 0, 0], 14); }
+    bars.add(b.build());
+    return { group, wheels: [front, addWheel(group, [0, 0.4, -1.06], 0.4, 0.3, false, look)], bars, exhaust: [[-0.45, 0.5, -1.69]] };
+  }
+
+  /* A raised number 7 in a white roundel; turn: rotation of the disc, whose face looks along +z until then */
+  function roundel(k, p, turn, r = 0.2) {
+    const m = new T.Matrix4().makeRotationFromEuler(new T.Euler(...turn)), at = (x, y, z) => new T.Vector3(x, y, z).applyMatrix4(m).add(new T.Vector3(...p)).toArray(), flat = (w, h, d, x, y, c, lean = 0) => k.add(new T.BoxGeometry(w, h, d).rotateZ(lean), c, at(x, y, 0.035), turn);
+    k.add(new T.CylinderGeometry(r, r, 0.05, 20).rotateX(PI / 2), WHITE, p, turn);
+    k.bare(() => { flat(r * 0.95, r * 0.24, 0.02, 0, r * 0.5, DARK); flat(r * 0.26, r * 1.15, 0.02, r * 0.12, -r * 0.05, DARK, -0.35); });
+  }
+  const axles = (k, front, rear) => { for (const [y, z] of [front, rear]) k.cyl(GREY, [0, y, z], 0.07, 0.07, 1.6, [0, 0, PI / 2], 10); };
+  function bucket(k, c, y, z = -0.25, tall = 0.5) { k.box(c, [0, y, z], [0.84, 0.16, 0.7], 0.07); k.box(c, [0, y + 0.1 + tall / 2, z - 0.42], [0.8, tall, 0.14], 0.06, [-0.2, 0, 0]); }
+
+  /* ---- Frontrunner: the everyday racing kart ---- */
+  function frontrunner(paint, trim) {
+    const group = new T.Group(), k = new Kit.Parts();
+    loft(k, DARK, [[-1.4, 0.3, 0.42, 0.08, 5], [-0.8, 0.28, 0.72, 0.09, 5], [0.6, 0.28, 0.72, 0.09, 5], [1.2, 0.28, 0.4, 0.08, 5]]);
+    // rounded nose with a badge, sitting on a wide bumper
+    loft(k, paint, [[0.64, 0.62, 0.44, 0.26], [0.95, 0.66, 0.52, 0.31], [1.35, 0.57, 0.5, 0.28], [1.66, 0.46, 0.38, 0.18], [1.78, 0.42, 0.24, 0.1]]);
+    loft(k, trim, [[1.3, 0.28, 0.6, 0.08, 4], [1.55, 0.27, 0.98, 0.1, 4], [1.85, 0.27, 0.86, 0.09, 4], [1.95, 0.27, 0.6, 0.05, 4]]);
+    roundel(k, [0, 0.83, 1.33], [-1.05, 0, 0], 0.23);
+    for (const s of SIDES) {
+      // side pods with an intake, a flash of the second colour, and a guard over the front wheel
+      loft(k, paint, [[-0.72, 0.46, 0.14, 0.16], [-0.45, 0.5, 0.25, 0.25], [0.2, 0.5, 0.28, 0.27], [0.5, 0.48, 0.24, 0.23]], [s * 0.76, 0, 0]);
+      k.box(DARK, [s * 0.76, 0.49, 0.505], [0.32, 0.28, 0.04], 0.015);
+      loft(k, trim, [[-0.6, 0.45, 0.02, 0.03], [-0.2, 0.5, 0.05, 0.09], [0.42, 0.55, 0.05, 0.12]], [s * 1.005, 0, 0], undefined, 10);
+      arch(k, paint, [s * 0.88, 0.38, 1.08], 0.43, 0.36, -0.95, 0.75, 0.07, 10);
+      pipe(k, DARK, [[s * 0.5, 0.62, 0.98], [s * 0.86, 0.8, 1.02]], 0.05, 2);
+      loft(k, LAMP, [[-0.12, 0, 0.05, 0.03, 2], [0.02, 0, 0.09, 0.06, 2], [0.12, 0, 0.04, 0.03, 2]], [s * 0.31, 0.62, 1.52], [0.5, s * 0.5, 0], 10);
+    }
+    // engine cover with a lip and four pipes
+    loft(k, paint, [[-1.5, 0.66, 0.36, 0.18], [-1.25, 0.72, 0.46, 0.27], [-0.8, 0.7, 0.46, 0.27]]);
+    k.box(trim, [0, 1.03, -1.42], [1.24, 0.07, 0.36], 0.03, [0.28, 0, 0]); for (const s of SIDES) k.box(paint, [s * 0.62, 1.02, -1.42], [0.06, 0.26, 0.44], 0.025);
+    for (const x of [-0.18, 0, 0.18]) plainBox(k, DARK, [x, 0.985, -1.08], [0.1, 0.03, 0.26], [-0.02, 0, 0]);
+    const exhaust = SIDES.flatMap(s => [0.17, 0.42].map(x => { pipe(k, STEEL, [[s * x, 0.56, -1.3], [s * x, 0.58, -1.55], [s * x, 0.7, -1.76]], 0.085, 6); k.cyl(DARK, [s * x, 0.715, -1.785], 0.1, 0.1, 0.05, [-1.0, 0, 0], 12); return [s * x, 0.73, -1.81]; })).filter((_, i) => i % 2);
+    bucket(k, trim, 0.46); axles(k, [0.38, 1.08], [0.46, -1.05]);
+    pipe(k, GREY, [[0, 0.75, 0.8], [0, 1.0, 0.56]], 0.05, 2);
+    group.add(k.build());
+    return { group, wheels: fourWheels(group, [0.9, 1.08, 0.38, 0.34], [0.9, -1.05, 0.46, 0.46], { rim: trim, spoke: WHITE, hub: DARK, spokes: 5, rimSize: 0.58 }), bars: steeringWheel(group, [0, 1.04, 0.54], 0.33, DARK, trim), exhaust };
+  }
+
+  /* ---- Photo Finish: endurance racecar ---- */
+  function photoFinish(paint, trim) {
+    const group = new T.Group(), k = new Kit.Parts();
+    loft(k, DARK, [[-1.8, 0.22, 0.8, 0.05, 6], [1.7, 0.2, 0.8, 0.05, 6], [2.06, 0.2, 0.66, 0.04, 6]]);
+    // low nose between tall front wings
+    loft(k, paint, [[0.66, 0.56, 0.6, 0.24, 3], [1.1, 0.52, 0.62, 0.23, 3], [1.6, 0.42, 0.66, 0.16, 3], [1.98, 0.32, 0.56, 0.07, 3]]);
+    loft(k, trim, [[0.68, 0.6, 0.15, 0.225], [1.1, 0.56, 0.15, 0.215], [1.6, 0.45, 0.13, 0.15], [1.96, 0.34, 0.09, 0.07]]);
+    for (const s of SIDES) {
+      loft(k, paint, [[0.42, 0.56, 0.1, 0.12], [0.7, 0.68, 0.2, 0.2], [1.1, 0.74, 0.22, 0.23], [1.55, 0.6, 0.22, 0.2], [1.92, 0.36, 0.16, 0.08]], [s * 0.76, 0, 0], undefined, 16);
+      arch(k, paint, [s * 0.92, 0.38, 1.12], 0.42, 0.26, -1.35, 1.35, 0.07, 14);
+      k.add(new T.SphereGeometry(1, 14, 8), LAMP, [s * 0.76, 0.6, 1.68], [0.7, s * 0.25, 0], [0.13, 0.1, 0.17]);
+      // sill and door, then haunches over the rear wheels
+      loft(k, paint, [[-0.8, 0.52, 0.2, 0.26, 3.4], [0, 0.46, 0.16, 0.24, 3.4], [0.6, 0.5, 0.18, 0.25, 3.4]], [s * 0.7, 0, 0], undefined, 16);
+      roundel(k, [s * 0.865, 0.5, -0.02], [0, s * PI / 2, 0], 0.17);
+      loft(k, paint, [[-1.78, 0.68, 0.14, 0.14], [-1.4, 0.78, 0.22, 0.24], [-1.0, 0.8, 0.23, 0.26], [-0.6, 0.68, 0.18, 0.2], [-0.35, 0.58, 0.08, 0.1]], [s * 0.76, 0, 0], undefined, 16);
+      arch(k, paint, [s * 0.92, 0.46, -1.05], 0.5, 0.3, -1.3, 1.35, 0.07, 14);
+      k.box(DARK, [s * 0.7, 0.84, -0.52], [0.2, 0.14, 0.05], 0.015, [-0.5, 0, 0]);
+      for (const x of [0.42, 0.66]) k.cyl(TAIL, [s * x, 0.7, -1.82], 0.09, 0.09, 0.06, [PI / 2, 0, 0], 14);
+      k.box(DARK, [s * 0.5, 1.02, -1.62], [0.06, 0.52, 0.24], 0.02, [0.12, 0, 0]);
+      k.box(paint, [s * 1.0, 1.3, -1.72], [0.06, 0.34, 0.54], 0.025);
+    }
+    loft(k, paint, [[-1.8, 0.64, 0.6, 0.15, 3.4], [-1.2, 0.68, 0.6, 0.22, 3.4], [-0.76, 0.7, 0.56, 0.24, 3.4]]); k.box(DARK, [0, 0.66, -1.81], [1.6, 0.26, 0.04], 0.015);
+    loft(k, trim, [[-1.8, 0.66, 0.15, 0.14], [-1.2, 0.71, 0.15, 0.2], [-0.8, 0.735, 0.15, 0.215]]);
+    for (const x of [-0.5, -0.25, 0, 0.25, 0.5]) k.box(DARK, [x, 0.3, -1.82], [0.04, 0.24, 0.3], 0.01, [0.3, 0, 0]);
+    // big wing, still under the driver's shoulders
+    k.box(trim, [0, 1.3, -1.68], [2.0, 0.07, 0.42], 0.03, [0.12, 0, 0]);
+    // wraparound screen
+    loft(k, '#8fe3ff', [[0.58, 0.88, 0.42, 0.04], [0.7, 0.86, 0.44, 0.13], [0.95, 0.78, 0.34, 0.05]]);
+    bucket(k, trim, 0.4, -0.25, 0.46); k.cyl(GREY, [0, 0.38, 1.12], 0.06, 0.06, 1.6, [0, 0, PI / 2], 8);
+    pipe(k, GREY, [[0, 0.62, 0.8], [0, 0.94, 0.56]], 0.045, 2);
+    const exhaust = SIDES.map(s => { k.cyl(STEEL, [s * 0.17, 0.5, -1.84], 0.1, 0.1, 0.24, [PI / 2, 0, 0], 14); k.cyl(DARK, [s * 0.17, 0.5, -1.965], 0.075, 0.075, 0.02, [PI / 2, 0, 0], 12); return [s * 0.17, 0.5, -1.98]; });
+    group.add(k.build());
+    return { group, wheels: fourWheels(group, [0.9, 1.12, 0.38, 0.3], [0.9, -1.05, 0.46, 0.38], { rim: GOLD, spoke: DARK, hub: GOLD, spokes: 6, rimSize: 0.68, fat: 0.25 }), bars: steeringWheel(group, [0, 0.98, 0.54], 0.31, DARK, trim), exhaust };
+  }
+
+  /* ---- Sunday Best: vintage grand prix car ---- */
+  function sundayBest(paint, trim) {
+    const group = new T.Group(), k = new Kit.Parts(), HIDE = '#8f4f28', along = [PI / 2, 0, 0];
+    // long bonnet, open cockpit, tail drawn out to a point
+    loft(k, paint, [[0.6, 0.74, 0.46, 0.3], [1.0, 0.73, 0.4, 0.3], [1.55, 0.72, 0.31, 0.29]]);
+    loft(k, paint, [[-2.0, 0.66, 0.03, 0.05], [-1.7, 0.7, 0.19, 0.18], [-1.25, 0.72, 0.38, 0.28], [-0.78, 0.72, 0.48, 0.3]]);
+    loft(k, paint, [[-0.9, 0.5, 0.42, 0.16], [0.7, 0.5, 0.42, 0.16]]);
+    for (const s of SIDES) loft(k, paint, [[-0.85, 0.7, 0.07, 0.26], [0, 0.62, 0.08, 0.22], [0.7, 0.72, 0.07, 0.27]], [s * 0.46, 0, 0], undefined, 12);
+    loft(k, trim, [[0.62, 0.77, 0.1, 0.29], [1.0, 0.76, 0.1, 0.29], [1.5, 0.745, 0.09, 0.285]]);
+    loft(k, trim, [[-1.95, 0.69, 0.03, 0.045], [-1.7, 0.725, 0.07, 0.17], [-1.25, 0.75, 0.1, 0.27], [-0.85, 0.75, 0.1, 0.29]]);
+    // radiator with its cap, leather straps, louvres
+    loft(k, STEEL, [[1.52, 0.72, 0.34, 0.33, 3], [1.66, 0.71, 0.33, 0.32, 3]]); loft(k, DARK, [[1.6, 0.71, 0.27, 0.26, 3], [1.675, 0.71, 0.27, 0.26, 3]]);
+    for (const x of [-0.16, -0.08, 0, 0.08, 0.16]) plainBox(k, STEEL, [x, 0.71, 1.685], [0.025, 0.46, 0.02]);
+    k.cyl(GOLD, [0, 1.08, 1.6], 0.05, 0.07, 0.1, [0, 0, 0], 10); orb(k, GOLD, [0, 1.17, 1.6], [0.045, 0.07, 0.045]);
+    for (const [z, w, h] of [[0.84, 0.435, 0.31], [1.32, 0.362, 0.308]]) k.add(new T.TorusGeometry(1, 0.05, 5, 28), HIDE, [0, 0.728, z], [0, 0, 0], [w, h, 0.8]);
+    for (const s of SIDES) for (let i = 0; i < 4; i++) plainBox(k, DARK, [s * (0.405 - i * 0.012), 0.8, 0.96 + i * 0.075], [0.03, 0.15, 0.03], [0, 0, s * 0.35]);
+    for (const s of SIDES) {
+      k.cyl(STEEL, [s * 0.46, 0.9, 1.52], 0.17, 0.1, 0.22, along, 16).cyl(LAMP, [s * 0.46, 0.9, 1.64], 0.14, 0.14, 0.03, along, 16); pipe(k, STEEL, [[s * 0.28, 0.72, 1.5], [s * 0.46, 0.78, 1.5]], 0.035, 2);
+      // cycle wings on stays, running boards
+      arch(k, trim, [s * 0.84, 0.46, 1.12], 0.51, 0.26, -1.25, 0.6, 0.05, 14); arch(k, trim, [s * 0.86, 0.5, -1.02], 0.55, 0.3, -0.8, 1.2, 0.05, 14);
+      pipe(k, GREY, [[s * 0.36, 0.6, 1.0], [s * 0.7, 0.92, 0.98]], 0.035, 2);
+      k.box(HIDE, [s * 0.72, 0.36, 0.02], [0.3, 0.07, 0.86], 0.03);
+      k.add(new T.SphereGeometry(1, 14, 6, 0, PI * 2, 0, PI / 2), '#8fe3ff', [s * 0.0, 0.98, 0.74], [0.45, 0, 0], [0.24, 0.2, 0.07]);
+    }
+    roundel(k, [0.36, 0.78, -1.2], [0, PI / 2 + 0.32, 0], 0.17); roundel(k, [-0.36, 0.78, -1.2], [0, -PI / 2 - 0.32, 0], 0.17);
+    // six headers into one long pipe down the side
+    for (let i = 0; i < 3; i++) for (const s of SIDES) pipe(k, STEEL, [[s * 0.36, 0.62, 1.22 - i * 0.18], [s * 0.54, 0.56, 1.16 - i * 0.18], [s * 0.56, 0.48, 1.0 - i * 0.18]], 0.045, 5);
+    const exhaust = SIDES.map(s => { pipe(k, STEEL, [[s * 0.56, 0.48, 1.0], [s * 0.57, 0.46, 0.2], [s * 0.57, 0.46, -0.6], [s * 0.46, 0.44, -1.2], [s * 0.44, 0.44, -1.72]], 0.07, 14); k.cyl(DARK, [s * 0.44, 0.44, -1.76], 0.085, 0.085, 0.05, along, 12); return [s * 0.44, 0.44, -1.8]; });
+    k.box(HIDE, [0, 0.62, -0.26], [0.82, 0.18, 0.68], 0.08); k.box(HIDE, [0, 0.96, -0.68], [0.8, 0.42, 0.15], 0.07, [-0.2, 0, 0]); axles(k, [0.46, 1.12], [0.5, -1.02]);
+    pipe(k, GREY, [[0, 0.86, 0.8], [0, 1.12, 0.56]], 0.05, 2);
+    group.add(k.build());
+    return { group, wheels: fourWheels(group, [0.84, 1.12, 0.46, 0.19], [0.86, -1.02, 0.5, 0.22], { rim: DARK, spoke: STEEL, hub: GOLD, spokes: 10, rimSize: 0.78, fat: 0.3 }), bars: steeringWheel(group, [0, 1.16, 0.54], 0.34, HIDE, GOLD, 4), exhaust };
+  }
+
+  /* ---- Big Block: muscle car ---- */
+  function bigBlock(paint, trim) {
+    const group = new T.Group(), k = new Kit.Parts(), along = [PI / 2, 0, 0], sq = 5;
+    loft(k, DARK, [[-1.6, 0.36, 0.6, 0.1, sq], [1.5, 0.36, 0.6, 0.1, sq]]);
+    loft(k, paint, [[0.62, 0.68, 0.74, 0.25, sq], [1.2, 0.67, 0.76, 0.25, sq], [1.72, 0.64, 0.76, 0.23, sq], [1.8, 0.64, 0.72, 0.19, sq]]);
+    loft(k, paint, [[-1.78, 0.7, 0.68, 0.2, sq], [-1.68, 0.7, 0.74, 0.25, sq], [-0.76, 0.7, 0.74, 0.25, sq]]);
+    // face: black grille, four lamps, chrome bumper
+    k.box(DARK, [0, 0.67, 1.8], [1.36, 0.27, 0.06], 0.02); for (const y of [0.6, 0.67, 0.74]) plainBox(k, GREY, [0, y, 1.835], [0.62, 0.02, 0.02]);
+    for (const s of SIDES) for (const x of [0.41, 0.57]) { k.cyl(STEEL, [s * x, 0.67, 1.83], 0.085, 0.085, 0.05, along, 14).cyl(LAMP, [s * x, 0.67, 1.86], 0.065, 0.065, 0.02, along, 12); }
+    k.box(STEEL, [0, 0.42, 1.84], [1.62, 0.15, 0.16], 0.06); k.box(STEEL, [0, 0.46, -1.82], [1.6, 0.15, 0.16], 0.06);
+    // twin stripes over bonnet and boot, blower through the bonnet
+    for (const s of SIDES) { k.box(trim, [s * 0.2, 0.918, 1.21], [0.2, 0.03, 1.14], 0.01, [0.03, 0, 0]); k.box(trim, [s * 0.2, 0.945, -1.2], [0.2, 0.03, 0.92], 0.01); }
+    k.box(STEEL, [0, 1.0, 1.12], [0.42, 0.2, 0.5], 0.05); for (let i = 0; i < 4; i++) plainBox(k, GREY, [0, 1.0, 0.95 + i * 0.11], [0.45, 0.15, 0.03]);
+    k.box(trim, [0, 1.18, 1.14], [0.52, 0.18, 0.46], 0.07); k.box(DARK, [0, 1.18, 1.375], [0.42, 0.1, 0.03], 0.01);
+    for (const s of SIDES) {
+      // doors with a crease, flared arches
+      loft(k, paint, [[-0.85, 0.64, 0.11, 0.26, 4], [0, 0.58, 0.11, 0.24, 4], [0.7, 0.64, 0.11, 0.26, 4]], [s * 0.65, 0, 0], undefined, 14);
+      k.box(trim, [s * 0.765, 0.6, -0.02], [0.03, 0.06, 0.92], 0.01); k.box(STEEL, [s * 0.77, 0.74, -0.24], [0.04, 0.05, 0.16], 0.015);
+      arch(k, paint, [s * 0.88, 0.42, 1.18], 0.46, 0.34, -1.3, 1.3, 0.08, 12); arch(k, paint, [s * 0.92, 0.5, -1.08], 0.55, 0.46, -1.25, 1.25, 0.09, 12);
+      k.box(TAIL, [s * 0.44, 0.76, -1.79], [0.42, 0.13, 0.05], 0.02); pipe(k, STEEL, [[s * 0.76, 0.92, 0.6], [s * 0.86, 1.0, 0.62]], 0.025, 2); k.box(paint, [s * 0.92, 1.04, 0.62], [0.18, 0.13, 0.09], 0.04);
+    }
+    k.box(DARK, [0, 0.76, -1.79], [0.36, 0.11, 0.05], 0.02); k.box(paint, [0, 1.02, -1.66], [1.46, 0.07, 0.3], 0.03, [0.35, 0, 0]);
+    // chromed screen frame, bench seat
+    pipe(k, STEEL, [[0.64, 0.9, 0.7], [0.56, 1.14, 0.62], [-0.56, 1.14, 0.62], [-0.64, 0.9, 0.7]], 0.035, 14);
+    k.box(trim, [0, 0.52, -0.25], [1.06, 0.18, 0.7], 0.07); k.box(trim, [0, 0.86, -0.67], [1.06, 0.5, 0.16], 0.07, [-0.16, 0, 0]); axles(k, [0.42, 1.18], [0.5, -1.08]);
+    pipe(k, GREY, [[0, 0.84, 0.76], [0, 1.02, 0.56]], 0.05, 2);
+    const exhaust = SIDES.map(s => { pipe(k, STEEL, [[s * 0.7, 0.36, 0.72], [s * 0.82, 0.3, 0.5], [s * 0.84, 0.3, -0.3], [s * 0.96, 0.3, -0.5]], 0.075, 10); k.cyl(STEEL, [s * 0.46, 0.36, -1.84], 0.1, 0.1, 0.26, along, 14).cyl(DARK, [s * 0.46, 0.36, -1.975], 0.075, 0.075, 0.02, along, 12); return [s * 0.46, 0.36, -1.99]; });
+    group.add(k.build());
+    return { group, wheels: fourWheels(group, [0.88, 1.18, 0.42, 0.32], [0.92, -1.08, 0.5, 0.46], { rim: STEEL, spoke: DARK, hub: STEEL, spokes: 5, rimSize: 0.62 }), bars: steeringWheel(group, [0, 1.08, 0.54], 0.33, DARK, STEEL), exhaust };
+  }
+
   const pair = (x, y, z) => [[x, y, z], [-x, y, z]];
   const entry = (id, name, kind, blurb, [speed, accel, handling, weight], seat, grips, feet, build) =>
     ({ id, name, kind, blurb, stats: { speed, accel, handling, weight }, seat, grips: pair(...grips), feet: pair(...feet), build });
@@ -368,11 +615,18 @@
   globalThis.Vehicles = {
     list: [
       entry('gogetter', 'Go-Getter', 'kart', 'Good at everything. A classic for a reason.', [1, 1, 1, 1], [0, 0.6, -0.25], [0.33, 1.02, 0.52], [0.26, 0.5, 0.64], goGetter),
-      entry('bubble', 'Bubble Tub', 'kart', 'Squeaky clean and first off the line.', [0.985, 1.1, 1.02, 0.9], [0, 0.78, -0.3], [0.33, 1.3, 0.48], [0.26, 0.74, 0.5], bubbleTub),
+      entry('fullsteam', 'Full Steam', 'kart', 'Slow to leave the station, then clear the line.', [1.02, 0.88, 0.94, 1.4], [0, 0.72, -0.28], [0.33, 1.17, 0.52], [0.24, 0.66, 0.46], fullSteam),
       entry('mudbug', 'Mudbug', 'kart', 'Big wheels, big bumps, hard to push around.', [0.99, 0.95, 0.95, 1.4], [0, 1.2, -0.27], [0.34, 1.62, 0.5], [0.26, 1.08, 0.5], mudbug),
       entry('dart', 'Sky Dart', 'kart', 'Slow to launch, then very hard to catch.', [1.04, 0.88, 0.97, 1], [0, 0.45, -0.22], [0.31, 0.9, 0.54], [0.22, 0.42, 0.62], skyDart),
+      entry('lastride', 'Last Ride', 'kart', 'Everybody gets one. This one has a V8.', [1.025, 0.96, 0.92, 1.15], [0, 0.66, -0.25], [0.33, 1.13, 0.52], [0.24, 0.66, 0.56], lastRide),
+      entry('frontrunner', 'Frontrunner', 'kart', 'Everything a kart needs, and four exhausts.', [1.01, 1, 1.02, 0.95], [0, 0.6, -0.25], [0.33, 1.05, 0.52], [0.26, 0.5, 0.62], frontrunner),
+      entry('photofinish', 'Photo Finish', 'kart', 'Built for 24 hours. Yours takes two minutes.', [1.035, 0.92, 0.98, 0.95], [0, 0.54, -0.24], [0.31, 0.99, 0.52], [0.24, 0.5, 0.6], photoFinish),
+      entry('sundaybest', 'Sunday Best', 'kart', 'Polished every week since 1934.', [1.02, 0.95, 1, 1.1], [0, 0.74, -0.27], [0.34, 1.17, 0.52], [0.22, 0.7, 0.54], sundayBest),
+      entry('bigblock', 'Big Block', 'kart', 'All engine. The steering was extra.', [1.015, 1.04, 0.92, 1.3], [0, 0.66, -0.25], [0.33, 1.09, 0.52], [0.26, 0.56, 0.58], bigBlock),
       entry('wasp', 'Wasp', 'bike', 'Light and nimble, with a sting in its tail.', [1.01, 1.05, 1.1, 0.75], [0, 1.08, -0.3], [0.4, 1.44, 0.5], [0.35, 0.57, -0.1], wasp),
       entry('longhaul', 'Long Haul', 'bike', 'A laid-back cruiser with a mighty top speed.', [1.03, 0.92, 0.92, 0.9], [0, 0.88, -0.38], [0.47, 1.5, 0.38], [0.36, 0.5, 0.42], longHaul),
+      entry('afterglow', 'Afterglow', 'bike', 'Gone before the light is.', [1.035, 0.95, 1.02, 0.8], [0, 1.08, -0.3], [0.4, 1.45, 0.5], [0.36, 0.56, -0.08], afterglow),
+      entry('noodle', 'Noodle Runner', 'bike', 'Thirty minutes or less. Usually less.', [0.995, 1.1, 1.08, 0.75], [0, 1.06, -0.3], [0.4, 1.43, 0.54], [0.27, 0.52, 0.42], noodleRunner),
     ],
   };
 }

@@ -17,7 +17,8 @@
     SPIN: 1.2, SPIN_SPEED: 8, SAFE: 2,
     ROWS: [], LANES: [-10, -5, 0, 5, 10], BOX_R: 1.9, BOX_WAIT: 2.5, ROLL: 0.9,
     GRASS: 0.9, MUD: 0.5, GRASS_DRAG: 16, MUD_DRAG: 55, FALLING: 45, AIR_STEER: 0.25,             // top speed off the paths and in mud, and how fast it falls to that. Boosts and stars shrug off grass, only stars mud
-    WRECK: 4, FIRE: 0.3,                                           // a vehicle that was blown up is gone for this long; how long a red rocket's blast can still catch somebody
+    WRECK: 4, FIRE: 0.3, NAPALM: 1.25, NAPALM_R: 5.5, NAPALM_IN: 0.9,                                           // a vehicle that was blown up is gone for this long; how long a red rocket's blast can still catch somebody;
+                                                                   // the burning patch it leaves: seconds from the blast, radius, and how far a kart's middle may be outside it and still be in it
     TOSS: 2,                                                       // how long a vehicle hit by a star rider is off the road
     LOB: 0.7, LOB_AHEAD: 24, LOB_HIGH: 3, DROP: 0.3, DROP_BACK: 4, BANANA_R: 2.1, BANANA_BIKE: 1.7, FALL: 2, FALL_R: 1.5, FALL_BIKE: 1, BANANA_D: 13, BANANA_CAP: 24, LOW: 0.8, OWN_GRACE: 0.5, LOB_GRACE: 1.6,
     ROCKET: 82, ROCKET_R: 1.8, ROCKET_D: 14.3, ROCKET_LIFE: 10, ROCKET_START: 2.5,
@@ -290,6 +291,9 @@
     }
   }
 
+  /* Some boost strips lie at an angle to the road */
+  const onPad = ({ turn }, s, d) => (turn ? Math.abs(d * Math.cos(turn) - s * Math.sin(turn)) < 3.4 && Math.abs(s * Math.cos(turn) + d * Math.sin(turn)) < 3.5 : Math.abs(d) < 3.4 && Math.abs(s) < 3.5);
+
   function settle(race, r) {
     let p = project(r.x, r.z, r.idx); p.up = !!r.up;
     const wall = sides(p), hi = wall.hi - EDGE, lo = wall.lo + EDGE;
@@ -344,7 +348,7 @@
       if (r.isPlayer) race.events.push('lap');
       if (laps === race.laps && r.finishTime == null) r.finishTime = race.time + DT * clamp((race.laps * L - before) / step, 0, 1);
     }
-    if (r.spin <= 0) for (const q of pads) if (Math.abs(p.d - q.d) < 3.4 && Math.abs(p.s - q.s) < 3.5) {
+    if (r.spin <= 0) for (const q of pads) if (Math.abs(p.s - q.s) < 5 && onPad(q, p.s - q.s, p.d - q.d)) {
       if (r.boost < 0.9 && r.isPlayer) race.events.push('boost');
       r.boost = Math.max(r.boost, 1);
     }
@@ -408,13 +412,31 @@
     fx(race, ball ? 'ballblast' : 'blast', it, -1, 1);
     if (p && Math.abs(p.x - it.x) + Math.abs(p.z - it.z) < 110) race.events.push('boom');
     race.items = race.items.filter(o => o !== it);
-    const fire = { x: it.x, z: it.z, reach, ball, owner: it.owner, use: it.use, left: K.FIRE };
+    const fire = { x: it.x, y: it.y, z: it.z, s: it.s, d: it.d, reach, ball, owner: it.owner, use: it.use, blast: K.FIRE, left: K.NAPALM };
     scorch(race, fire);
-    if (!ball) race.fires.push(fire);
+    if (ball) return;
+    race.fires.push(fire);
+    if (p && Math.abs(p.x - it.x) + Math.abs(p.z - it.z) < 90) race.events.push('burn');
   }
   function runFires(race) {
-    for (const f of race.fires) { f.left -= DT; scorch(race, f); }
+    for (const f of race.fires) {
+      f.left -= DT;
+      if (f.blast > 0) { f.blast -= DT; scorch(race, f); }
+      for (const r of race.racers) if (r.shield <= 0 && r.high < 1.2 && Math.abs(r.y - f.y) < 4 && Math.hypot(r.x - f.x, r.z - f.z) < K.NAPALM_R + K.NAPALM_IN) spinOut(race, r, f.owner, f.use, 'lob');
+    }
     race.fires = race.fires.filter(f => f.left > 0);
+  }
+  /* For the drivers: burning patches, and those of red rockets still in the air, that r would find burning when it gets there.
+     gap: metres to the middle, in: seconds until its edge. Nothing if it is protected for long enough */
+  function burning(race, r) {
+    const list = [], v = Math.max(12, r.v), look = (o, from, to) => {
+      const g = mod(o.s - r.s, L), gap = g > L / 2 ? g - L : g, start = Math.max(0, gap - K.NAPALM_R - K.NAPALM_IN) / v, end = (gap + K.NAPALM_R + K.NAPALM_IN) / v;
+      if (end < Math.max(0, from) || start > to + 0.15 || Math.max(r.star, r.safe, r.shield) > Math.min(end, to)) return;
+      list.push({ gap, s: o.s, d: o.d, in: start });
+    };
+    for (const f of race.fires) look(f, 0, f.left);
+    for (const it of race.items) if (it.kind === 'lob') look(it, it.fly - it.age, it.fly - it.age + K.NAPALM);
+    return list;
   }
   /* Whatever is inside the blast now. A kart is caught as soon as any part of it is in the circle */
   function scorch(race, it) {
@@ -746,5 +768,5 @@
     p.ai.mind = mind; p.ai.level = level; race.over = false; race.running = true;
   }
 
-  globalThis.Race = { create, goOn, step, airtime, standings, board, aim, backward, odds, golds, spinOut, knock, fx, LAPS, DT, K };
+  globalThis.Race = { create, goOn, step, airtime, standings, board, aim, backward, burning, odds, golds, spinOut, knock, fx, LAPS, DT, K };
 }

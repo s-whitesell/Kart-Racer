@@ -111,7 +111,7 @@
   const hex = async data => [...new Uint8Array(await crypto.subtle.digest('SHA-256', data))].map(b => b.toString(16).padStart(2, '0')).join('');
   async function identify(classes) {
     const files = {}, own = [...document.scripts].map(s => s.getAttribute('src')).filter(s => s?.startsWith('js/'));
-    for (const src of own) { const answer = await fetch(src); if (!answer.ok) throw Error(src); files[src.slice(3)] = (await hex(await answer.arrayBuffer())).slice(0, 12); }
+    for (const src of own) { const answer = await fetch(src); if (!answer.ok) throw Error(src); files[src.slice(3).replace('/', '-')] = (await hex(await answer.arrayBuffer())).slice(0, 12); }
     const { ROWS, ...drive } = Race.K, { W, ...plan } = Planner.P, numbers = { race: drive, skill: Skill.S, coach: Coach.C, planner: plan, classes, vehicles: Object.fromEntries(Vehicles.list.map(v => [v.name, v.stats])) };
     const text = s => hex(new TextEncoder().encode(s)), list = keep => Object.keys(files).filter(keep).sort().map(f => `${f} ${files[f]}`).join('\n');
     const code = (await text(list(() => true))).slice(0, 12), rules = (await text(list(f => RULES.test(f)) + JSON.stringify([classes, numbers.vehicles]))).slice(0, 12);

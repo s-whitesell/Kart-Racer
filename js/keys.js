@@ -471,14 +471,15 @@ World.sets.keys = renderer => {
     const whale = new Batch().ball('#4a7ba0', [0, 0, 0], [3, 2.5, 9.5], 16, 10).ball('#dcebf2', [0, -0.9, 0.6], [2.5, 1.9, 8], 12, 7).box('#3f6d92', [0, 3.2, -2.4], [0.4, 2.8, 2.4], [-0.6, 0, 0]).box('#3f6d92', [0, 1, -10.4], [0.4, 5.6, 2.2], [-0.4, 0, 0]).box('#3f6d92', [4, -1, 3], [4.6, 0.35, 2], [0, 0.5, -0.3]).box('#3f6d92', [-4, -1, 3], [4.6, 0.35, 2], [0, -0.5, 0.3]); for (let i = 0; i < 46; i++) { const z = 7 - (i % 12) * 1.25, a = (Math.floor(i / 12) - 1.5) * 0.55 + (i % 2) * 0.2, k = Math.sqrt(Math.max(0, 1 - (z / 9.5) ** 2)); whale.ball('#eaf6fb', [Math.sin(a) * 3 * k, Math.cos(a) * 2.5 * k, z], 0.2, 5, 3); } const giant = whale.mesh(Kit.toon); giant.rotation.order = 'YXZ'; giant.raycast = () => {}; group.add(giant);
     const bubbles = many(new Batch().ball('#dffaff', [0, 0, 0], 1, 6, 4), 40, 1, null, new T.MeshBasicMaterial({ color: '#dffaff', transparent: true, opacity: 0.6 }));
     // crabs on the course
-    const claw = new Batch().ball('#ff5f45', [0, 0.65, 0], [1.05, 0.5, 0.75], 10, 6); for (const x of [-1, 1]) { claw.cyl('#ff5f45', [x * 0.32, 1.2, 0.4], 0.06, 0.6, { sides: 4 }).ball('#ffffff', [x * 0.32, 1.55, 0.4], 0.19, 6, 5).ball('#1d1a24', [x * 0.32, 1.57, 0.55], 0.1, 5, 4).ball('#ff7a5a', [x * 1.25, 0.95, 0.7], [0.42, 0.32, 0.5], 7, 5); for (const z of [-0.45, 0, 0.4]) claw.cyl('#e04a35', [x * 1.15, 0.35, z], 0.08, 0.95, { sides: 4, r: [0, 0, x * 0.9] }); } const crabs = many(claw, 11, 3);
+    const herd = addCrabs(many, pose), afloat = [];
     return (t, race, lag, focus) => {
       const now = race ? Math.max(0, race.time + lag / 60) : t, wet = below.value > 0 || focus && inside([1690, 2410], focus.s ?? 0), f = focus || pts[0];
       BOATS.forEach((b, i) => { const a = t * 0.02 + i, x = b.x + Math.cos(a) * 14, z = b.z + Math.sin(a) * 14; pose(x, 0.1 + 0.18 * Math.sin(t * 1.1 + i), z, 0.03 * Math.sin(t * 0.9 + i), b.h, 0.06 * Math.sin(t * 0.8 + i * 2), b.k); hulls.setMatrixAt(i, m); cloth.setMatrixAt(i, m); });
       { const u = (now * 0.045) % 1, p = Track.point((OPEN.lip + OPEN.far) / 2, lerp(130, -110, u)); pose(p.x, 0.1, p.z, 0, p.h, 0.04 * Math.sin(t), 0.74); hulls.setMatrixAt(BOATS.length, m); cloth.setMatrixAt(BOATS.length, m); }      // through the open drawbridge
       hulls.instanceMatrix.needsUpdate = cloth.instanceMatrix.needsUpdate = true;
-      { const a = t * 0.05, o = map(110, -30); para.position.set(o.x + Math.cos(a) * 95, 0.2, o.z + Math.sin(a) * 48); para.rotation.y = Math.atan2(-Math.sin(a) * 95, Math.cos(a) * 48); }
-      for (let i = 0; i < 4; i++) { const a = t * (0.32 + i * 0.04) + i * 1.6, o = [map(-40, 150), map(-40, 150), map(640, 20), map(640, 20)][i], rx = 34 + i * 7, rz = i > 1 ? 80 : 26; skis.setMatrixAt(i, pose(o.x + Math.cos(a) * rx * (i > 1 ? 0.4 : 1), 0.1 + 0.25 * Math.abs(Math.sin(t * 4 + i)), o.z + Math.sin(a) * rz, -0.12, Math.atan2(-Math.sin(a) * rx * (i > 1 ? 0.4 : 1), Math.cos(a) * rz), 0.2, 1.3)); }
+      { const a = t * 0.05, o = map(110, -30); para.position.set(o.x + Math.cos(a) * 95, 0.2, o.z + Math.sin(a) * 48); para.rotation.y = Math.atan2(-Math.sin(a) * 95, Math.cos(a) * 48); afloat[4] = { x: para.position.x, y: 0, z: para.position.z, vx: -Math.sin(a) * 4.75, vz: Math.cos(a) * 2.4, revs: 0.3 }; }
+      if (race) race.afloat = afloat;                             // for traffic-sound.js
+      for (let i = 0; i < 4; i++) { const a = t * (0.32 + i * 0.04) + i * 1.6, spin = 0.32 + i * 0.04, o = [map(-40, 150), map(-40, 150), map(640, 20), map(640, 20)][i], rx = 34 + i * 7, rz = i > 1 ? 80 : 26, wide = rx * (i > 1 ? 0.4 : 1); afloat[i] = { x: o.x + Math.cos(a) * wide, y: 0, z: o.z + Math.sin(a) * rz, vx: -Math.sin(a) * wide * spin, vz: Math.cos(a) * rz * spin, revs: 0.6 + 0.2 * Math.sin(t * 1.3 + i * 2) }; skis.setMatrixAt(i, pose(o.x + Math.cos(a) * rx * (i > 1 ? 0.4 : 1), 0.1 + 0.25 * Math.abs(Math.sin(t * 4 + i)), o.z + Math.sin(a) * rz, -0.12, Math.atan2(-Math.sin(a) * rx * (i > 1 ? 0.4 : 1), Math.cos(a) * rz), 0.2, 1.3)); }
       let k = 0; PODS.forEach((s, i) => { for (const n of [0, 1]) { const u = ((t * 0.3 + i * 0.37 + n * 0.12) % 1) / 0.42, p = Track.point(s + n * 5 + (u - 0.5) * 11, 54 + i % 2 * 6 + n * 4), on = u < 1; dolphins.setMatrixAt(k, on ? pose(p.x, -1.6 + 18 * u * (1 - u), p.z, -1.15 + 2.3 * u, p.h, 0, 1.25) : none); foam.setMatrixAt(k, u < 1.5 && (u < 0.25 || u > 0.8) ? m.makeScale(1.6 + u, 1, 1.6 + u).setPosition(p.x, 0.1, p.z) : none); k++; } });
       { const w = race?.splash, u = w ? (now - w.time) / 1.05 : 2; dolphins.setMatrixAt(k, u >= 0 && u < 1 ? pose(w.x, -2 + 34 * u * (1 - u), w.z, -1.3 + 2.6 * u, Track.at(700).h, 0, 1.7) : none); for (let i = 0; i < 8; i++) { const a = i * 0.8, r = 1 + 5 * u; foam.setMatrixAt(k + i, u >= 0 && u < 1 ? m.makeScale(1.4 * (1 - u) + 0.1, 3 * (1 - u) + 0.1, 1.4 * (1 - u) + 0.1).setPosition(w.x + Math.cos(a) * r, 0.2 + 9 * u * (1 - u), w.z + Math.sin(a) * r) : none); } }
       for (let i = 0; i < 12; i++) { const flock = Math.floor(i / 6), n = i % 6, s = Track.mod((flock ? 1700 : 430) - (n % 2 ? 1 : 0) + t * (flock ? -7 : 9), 900) + (flock ? 1000 : 300), p = Track.point(Math.min(L - 1, s - Math.ceil(n / 2) * 4.5), (flock ? 62 : -34) + (n % 2 ? 1 : -1) * Math.ceil(n / 2) * 4), flap = Math.sin(t * 5 - n * 0.7) * smooth(0, 0.6, Math.sin(t * 0.7 + flock)); pelicans.setMatrixAt(i, pose(p.x, 13 + flock * 5 + Math.sin(t * 0.6 + i) + 0.5 * flap, p.z, 0, p.h + (flock ? Math.PI : 0), 0.25 * flap, 1.15)); }
@@ -490,12 +491,40 @@ World.sets.keys = renderer => {
         { const s = GLASS[0] + 50 + Track.mod(t * 6.5 + 170, GLASS[1] - GLASS[0] - 100), p = Track.point(s, 25 + 3 * Math.sin(t * 0.2)); giant.position.set(p.x, p.y + 6 + Math.sin(t * 0.4), p.z); giant.rotation.set(0.05 * Math.sin(t * 0.5), p.h + 0.08 * Math.sin(t * 1.1), 0.05 * Math.sin(t * 0.6)); }
         for (let i = 0; i < 40; i++) { const u = (t * 0.22 + bumps(i, 9)) % 1, c = Track.point(1830 + (i % 8) * 60, (i % 2 ? 1 : -1) * (16 + 3 * bumps(i, 2))); bubbles.setMatrixAt(i, pose(c.x + 0.5 * Math.sin(t * 3 + i), lerp(c.y - 1, -1, u), c.z + bumps(i, 4) * 3, 0, 0, 0, 0.12 + 0.22 * bumps(i, 5))); }
       }
-      let c = 0; for (const o of race?.traffic || []) {
-        if (!o.cow || Math.abs(o.x - f.x) + Math.abs(o.z - f.z) > 360) continue; const p = o.put(o, now, put), u = o.hop > 0 ? 1 - o.hop / Highway.HOP : 0, high = 4 * u * (1 - u), going = p.speed > 0;
-        crabs.setMatrixAt(c++, pose(p.x, p.y + 5 * high + (going ? 0.12 * Math.abs(Math.sin(now * 16 + o.id)) : 0), p.z, u * 6, p.h + Math.PI / 2, going ? 0.1 * Math.sin(now * 16 + o.id) : 0, o.soft ? 1.2 : 1.75));      // the big ones live in the mangroves
-      }
-      crabs.count = c;
+      herd(race, now, f);
       for (const [o, reach] of moving) { if (o.visible === false && !wet && (o === fish || o === turtles || o === rays || o === bubbles)) continue; o.instanceMatrix.needsUpdate = true; fit(o, reach); }
+    };
+  }
+  /* The crabs. Each is a shell with its eyes, two sets of legs that step in turn, and two claws with a finger that snaps. They keep facing
+     the race as they walk sideways, and at size 1 they fill the 3 by 2.2 m that keys-track.js says can be hit */
+  function addCrabs(many, pose) {
+    const RED = '#f4503a', DARK = '#d93a2c', PALE = '#ffd9b0', INK = '#241a2c', shell = new Batch().ball(RED, [0, 0.86, -0.2], [0.98, 0.5, 0.7], 14, 8).ball(PALE, [0, 0.68, -0.14], [0.86, 0.36, 0.68], 12, 6).box(INK, [0, 0.72, 0.53], [0.36, 0.07, 0.06]);
+    for (const [x, z, k] of [[0, -0.35, 0.24], [0.42, -0.1, 0.15], [-0.42, -0.1, 0.15], [0.45, -0.5, 0.12], [-0.45, -0.5, 0.12]]) shell.ball('#ff8a5c', [x, 0.86 + 0.5 * Math.sqrt(1 - (x / 0.98) ** 2 - ((z + 0.2) / 0.7) ** 2) - 0.02, z], [k, 0.06, k], 7, 4);
+    for (const e of [-1, 1]) { shell.cyl(RED, [e * 0.3, 1.36, 0.26], 0.08, 0.5, { sides: 6 }).ball('#ffffff', [e * 0.3, 1.68, 0.28], 0.25, 10, 7).ball(INK, [e * 0.28, 1.68, 0.47], [0.12, 0.16, 0.08], 8, 6).ball('#ffffff', [e * 0.28 + 0.04, 1.75, 0.54], 0.045, 5, 4).ball(DARK, [e * 0.31, 1.83, 0.27], [0.27, 0.12, 0.27], 8, 4, [0, 0, e * 0.25]).ball('#ff9c86', [e * 0.52, 0.82, 0.37], [0.13, 0.08, 0.06], 6, 4); }
+    const bone = (b, c, x0, y0, x1, y1, z, k, top) => b.cyl(c, [(x0 + x1) / 2, (y0 + y1) / 2, z], k, Math.hypot(x1 - x0, y1 - y0), { top, sides: 5, r: [0, 0, Math.atan2(x0 - x1, y1 - y0)] });
+    const legs = [new Batch(), new Batch()]; for (const e of [-1, 1]) [0.12, -0.3, -0.7].forEach((z, i) => { const b = legs[(i + (e > 0 ? 1 : 0)) % 2]; bone(b, DARK, e * 0.7, 0.72, e * 1.2, 0.98, z, 0.12, 0.9); bone(b, RED, e * 1.17, 1, e * 1.48, 0.02, z, 0.11, 0.3); });
+    // a claw points along +z from the shoulder, the finger from its joint on the claw
+    const claw = new Batch().ball(DARK, [0, 0, 0.12], [0.13, 0.13, 0.26], 7, 5).ball(RED, [0, 0.02, 0.5], [0.33, 0.27, 0.36], 10, 7).ball(RED, [0, -0.1, 0.86], [0.17, 0.12, 0.34], 8, 5).ball(PALE, [0, -0.1, 1.14], [0.08, 0.07, 0.1], 6, 4), finger = new Batch().ball('#ff6a4e', [0, 0.05, 0.24], [0.18, 0.13, 0.34], 8, 5).ball(PALE, [0, 0.02, 0.54], [0.08, 0.07, 0.1], 6, 4);
+    const N = 11, bodies = many(shell, N, 3), steps = legs.map(b => many(b, N, 3)), claws = many(claw, 2 * N, 3), fingers = many(finger, 2 * N, 3), all = [bodies, ...steps, claws, fingers], whole = new T.Matrix4(), part = new T.Matrix4(), JOINT = new T.Matrix4(); bodies.castShadow = claws.castShadow = true;
+    const set = (mesh, i, m) => mesh.setMatrixAt(i, part.multiplyMatrices(whole, m)), put = {};
+    return (race, now, f) => {
+      let n = 0;
+      for (const o of race?.traffic || []) {
+        if (o.kind !== 'crab' || n === N || Math.abs(o.x - f.x) + Math.abs(o.z - f.z) > 300) continue;
+        const p = o.put(o, now, put), { trip, rest, first } = o.home, t = Track.mod(now + first, trip + rest), going = t < trip, road = Track.at(p.s).h, way = Math.sin(p.h - road) > 0 ? -1 : 1, u = o.hop > 0 ? 1 - o.hop / Highway.HOP : 0;
+        let near = 0; for (const r of race.racers) near = Math.max(near, 1 - Math.hypot(r.x - p.x, r.z - p.z) / 26); const cross = clamp01(near * 3), wake = going ? 1 : smooth(trip + rest - 0.8, trip + rest, t) + 1 - smooth(trip, trip + 0.7, t), up = Math.max(cross, 0.55 * clamp01(wake));      // awake, and how high it holds its claws
+        const beat = now * o.pace * 3.4 / o.size + o.id * 2, walk = going && !u ? 1 : 0, high = 4 * u * (1 - u), flat = u ? smooth(0.12, 0, u) + smooth(0.9, 1, u) : 0, breath = Math.sin(now * 2.2 + o.id);
+        const low = (1 - clamp01(wake + cross)) * 0.26, y = p.y + 4.2 * high + (walk * 0.09 * Math.abs(Math.sin(beat)) - low) * o.size;
+        whole.copy(pose(p.x, y, p.z, -u * TAU, road + Math.PI + walk * 0.12 * Math.sin(beat * 0.5) + u * 2 * TAU * way, -way * walk * 0.07 + walk * 0.07 * Math.sin(beat), o.size)); if (u) whole.multiply(pose(0, 0, 0, 0, 0, 0).makeScale(1 + 0.25 * flat, 1 - 0.35 * flat, 1 + 0.25 * flat));
+        set(bodies, n, pose(0, 0.02 * breath, 0, 0, 0, 0));
+        steps.forEach((mesh, k) => { const a = beat + k * Math.PI; set(mesh, n, u ? pose(0, 0.1, 0, 0.35 * Math.sin(now * 34 + k * 3), 0.3 * Math.cos(now * 30 + k * 3), 0) : pose(way * walk * 0.2 * Math.cos(a), low + walk * 0.2 * Math.max(0, Math.sin(a)), 0, 0, 0, 0)); });
+        for (const e of [-1, 1]) {
+          const i = 2 * n + (e > 0 ? 1 : 0), clack = u ? 1 : cross > 0.1 ? Math.max(0, Math.sin(now * 13 + (e > 0 ? 1.6 : 0))) : Math.max(0, Math.sin(now * 2.4 + o.id + e) * 6 - 5), lift = u ? 0.6 + 0.5 * Math.sin(now * 28 + e) : 0.95 * up + 0.12 * up * Math.sin(now * 7 + e * 1.4);
+          const arm = pose(e * 0.86, 0.78, 0.02, -lift, e * (0.36 - 0.75 * (1 - Math.min(1, up * 2))), 0); set(claws, i, arm); arm.multiply(JOINT.makeRotationX(-0.12 - 0.6 * clack).setPosition(0, 0.1, 0.66)); set(fingers, i, arm);
+        }
+        n++;
+      }
+      for (const mesh of all) mesh.count = n * (mesh === claws || mesh === fingers ? 2 : 1);
     };
   }
   /* Waves on the beach, as far as Elements.shoreline says, and spray from wheels in the water */

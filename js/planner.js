@@ -14,13 +14,13 @@
   let cur = new Float64Array(MAXW * F), nxt = new Float64Array(MAXW * A * F);
   const from = new Uint8Array(MAXH * MAXW), did = new Uint8Array(MAXH * MAXW), kin = new Uint8Array(MAXW * A), act = new Uint8Array(MAXW * A), list = new Uint16Array(MAXW * A), keys = new Float64Array(MAXW);
   /* Open ground. What is under the wheels in the field, in squares of a metre by two: as Track.ground, or 3 for a pit that can be flown over
-     from its ramp. And the streets of a town: for every sample the gaps between its blocks, as [lo, hi, how each moves per metre, turn of each] */
+     from its ramp. And where a course has blocks: for every sample the gaps between them, as [lo, hi, how each moves per metre, turn of each] */
   function open(N, pts) {
-    const { alley, town, field } = Track; if (!alley && !town && !field) return null;
-    const under = (s, d) => (field.ramps.some(m => s > m.s + m.long - 1 && s < m.s + m.long + m.pit[0] + 2 && Math.abs(d - m.d) < m.wide + 1) ? 3 : Track.ground(s, d));
-    const soil = field && pts.map(p => (field.along(p.s) < 1 ? Uint8Array.from({ length: 128 }, (_, k) => under(p.s, k - 63.5)) : null));
-    const gaps = town && pts.map((p, i) => {
-      if (p.s > town.to) return null;
+    const { alley, blocks, lawns, field } = Track; if (!alley && !blocks && !field) return null;
+    const under = (s, d) => (field.along(s) < 1 && field.ramps.some(m => s > m.s + m.long - 1 && s < m.s + m.long + m.pit[0] + 2 && Math.abs(d - m.d) < m.wide + 1) ? 3 : Track.ground(s, d));
+    const soil = field && pts.map(p => (field.along(p.s) < 1 || lawns?.some(b => Track.edge(b, p.s)) ? Uint8Array.from({ length: 128 }, (_, k) => under(p.s, k - 63.5)) : null));
+    const gaps = blocks && pts.map((p, i) => {
+      if (i > N - 2 || !blocks.some(b => p.s > b.up[0][0] - 3 && p.s < b.up[b.up.length - 1][0] + 3)) return null;
       const list = [], next = pts[i + 1], slope = (a, b) => (Math.abs(b - a) < 2 * p.len ? (b - a) / p.len : 0); let d = -p.half + 0.5;
       while (d < p.half) {
         const w = { ...Track.sides({ i, s: p.s, d, half: p.half }) }, m = (w.lo + w.hi) / 2, n = Track.sides({ i: i + 1, s: next.s, d: m, half: next.half });
@@ -28,7 +28,7 @@
       }
       return Float64Array.from(list);
     });
-    return { soil, gaps, ...(alley ? beside(N, pts, alley, field) : {}) };
+    return { soil, gaps, sure: field?.sure ?? 47, ...(alley ? beside(N, pts, alley, field) : {}) };
   }
   /* Alleys: their walls beside every sample, and own(path, alleyway): the line by that path through the field, with or without the alleys */
   function beside(N, pts, alley, field) {
@@ -52,7 +52,7 @@
     const UX = new Float64Array(N), UZ = new Float64Array(N), LIMS = new Float64Array(N);
     for (let i = 0; i < N; i++) { const a = pts[i], b = pts[(i + 1) % N]; UX[i] = (b.x - a.x) / a.len; UZ[i] = (b.z - a.z) / a.len; LIMS[i] = a.half - EDGE; }
     const padAt = new Array(N).fill(null);
-    for (const p of pads) for (let i = 0; i < N; i++) if (Math.abs(pts[i].s - p.s) < 7) padAt[i] = { s: p.s, d: p.d, also: padAt[i] };
+    for (const p of pads) for (let i = 0; i < N; i++) if (Math.abs(pts[i].s - p.s) < 7) padAt[i] = { s: p.s, d: p.d, cos: Math.cos(p.turn), sin: Math.sin(p.turn), also: padAt[i] };
     // shortest line round the lap (string pulled tight between the rails), used to judge where a plan ends up
     const LINE = new Float64Array(N);
     for (const st of [16, 8, 4, 2, 1]) {
@@ -69,7 +69,8 @@
     return { UX, UZ, LIMS, LINE, padAt, OPEN: open(N, pts), PX: flat('x'), PZ: flat('z'), PS: flat('s'), PH: flat('h'), LEN: flat('len') };
   }
   Track.follow(t => { ({ pts, N, L } = t); ({ UX, UZ, LIMS, LINE, padAt, OPEN, PX, PZ, PS, PH, LEN } = known[t.id] ||= study(t)); });
-  const NONE = new Float64Array(8192), near = [], blocks = [], { TOP, PULL, DRAG, BOOST, BOOST_PULL, BOOST_ONE, BOOST_TWO, TURN, STIFF, GRIP, SLIDE, DRIFT_TURN, DRIFT_LEAN, DRIFT_STEER, DRIFT_MIN, DRIFT_END, DRIFT_FULL, DRIFT_LOOSE, DRIFT_ONE, DRIFT_TWO, GRASS, MUD, MUD_DRAG } = Race.K;
+  let near = [], blocks = [];                                      // what is around, for the plan being made
+  const NONE = new Float64Array(8192), { TOP, PULL, DRAG, BOOST, BOOST_PULL, BOOST_ONE, BOOST_TWO, TURN, STIFF, GRIP, SLIDE, DRIFT_TURN, DRIFT_LEAN, DRIFT_STEER, DRIFT_MIN, DRIFT_END, DRIFT_FULL, DRIFT_LOOSE, DRIFT_ONE, DRIFT_TWO, GRASS, MUD, MUD_DRAG } = Race.K;
   const c1 = (v, a, b) => (v < a ? a : v > b ? b : v);
   const wrap = a => (a > Math.PI ? a - 2 * Math.PI : a < -Math.PI ? a + 2 * Math.PI : a);
   const wantDrift = (mode, drift, charge) => mode > 0 && !(drift && charge > (mode === 1 ? DRIFT_ONE : DRIFT_TWO));
@@ -79,12 +80,12 @@
   function roll(q, o, a, ticks, dt, t0, st) {
     const want = STEER[(a / MODES) | 0], mode = a % MODES, base = TOP * st.speed, pull = PULL * st.accel;
     let x = q[o], z = q[o + 1], h = q[o + 2], vh = q[o + 3], v = q[o + 4], steer = q[o + 5], bo = q[o + 6], dr = q[o + 7], ch = q[o + 8], i = q[o + 9], s = q[o + 10], d = q[o + 11], pr = q[o + 12], pen = q[o + 13], differs = 0;
-    const kr = P.kr, soils = OPEN && OPEN.soil, gaps = OPEN && OPEN.gaps, back = OPEN && OPEN.back, nears = near.length, cars = blocks.length;
+    const kr = P.kr, sure = OPEN && OPEN.sure, soils = OPEN && OPEN.soil, gaps = OPEN && OPEN.gaps, back = OPEN && OPEN.back, nears = near.length, cars = blocks.length;
     for (let n = 0; n < ticks; n++) {
       const drift = wantDrift(mode, dr, ch); if (dr) differs |= ch > DRIFT_TWO ? 0 : ch > DRIFT_ONE ? 2 : 1;
       steer += c1(want - steer, -7 * dt, 7 * dt);
       let top = base, drag = DRAG; if (bo > 0) { bo -= dt; top *= BOOST; }
-      let soil = soils && soils[i] ? soils[i][c1(d + 64, 0, 127) | 0] : 0; if (soil === 3) soil = v > 47 ? 0 : 2; if (soil === 2 && !star) { top *= MUD; drag = MUD_DRAG; } else if (soil && bo <= 0 && !star) top *= GRASS;
+      let soil = soils && soils[i] ? soils[i][c1(d + 64, 0, 127) | 0] : 0; if (soil === 3) soil = v > sure ? 0 : 2; if (soil === 2 && !star) { top *= MUD; drag = MUD_DRAG; } else if (soil && bo <= 0 && !star) top *= GRASS;
       if (v > top) v = Math.max(top, v - drag * dt);
       else v = Math.min(top, v + (v < 0 ? 50 : bo > 0 ? BOOST_PULL : pull * (1.12 - v / top)) * dt);
       if (!dr && Math.abs(steer) > DRIFT_STEER && v > DRIFT_MIN) differs |= 1;
@@ -111,7 +112,7 @@
         else if (back.hi[i] > LIM) { mid = (back.hi[i] - LIM) / 2; LIM = (back.hi[i] + LIM) / 2; }
         ad = Math.abs(d - mid); lean = veer[i];
       }
-      if (gap) {                                                   // between the blocks of the town
+      if (gap) {                                                   // between the blocks
         pen += P.keep * Math.abs(d - line[i]) * dt;                // there's no putting off getting to the right street
         let k = 0, f1 = f, lo = gap[0] + gap[2] * f1, hi = gap[1] + gap[3] * f1;
         while (k + 6 < gap.length && d > (hi + gap[k + 6] + gap[k + 8] * f1) / 2) { k += 6; lo = gap[k] + gap[k + 2] * f1; hi = gap[k + 1] + gap[k + 3] * f1; }
@@ -128,7 +129,7 @@
           if (gap && over > 1.2) { pen += P.rail; v *= 0.4; }     // not along the wall of a block but into the front of it
         }
       }
-      for (let q1 = padAt[i]; q1; q1 = q1.also) if (Math.abs(d - q1.d) < 3.2 && Math.abs(s - q1.s) < 3.5) bo = Math.max(bo, 1);
+      for (let q1 = padAt[i]; q1; q1 = q1.also) { const pd = d - q1.d, ps = s - q1.s; if (Math.abs(pd * q1.cos - ps * q1.sin) < 3.2 && Math.abs(ps * q1.cos + pd * q1.sin) < 3.5) bo = Math.max(bo, 1); }
       if (nears || cars) {
         const t = t0 + n * dt, on = pr - q0;
         for (let k = 0; k < nears; k++) {
@@ -151,19 +152,19 @@
   }
   let q0 = 0;
 
-  function plan(race, r, prev) {
-    const st = r.stats, H = P.H, W = P.W;
-    near.length = 0;
+  /* Everything a plan depends on. follow: the line this racer keeps to; way: how a helper finds that line for itself */
+  function survey(race, r, prev) {
+    const near = [], blocks = []; let follow = null, way = null;
     for (const o of race.racers) if (o !== r) {
       let g = o.s - r.s; if (g > L / 2) g -= L; else if (g < -L / 2) g += L;
       if (g > -6 && g < 45) { const e = o.vh - pts[o.idx].h; near.push({ g, d: o.d, vs: o.v * Math.cos(e), vd: o.v * Math.sin(e) }); }
     }
-    blocks.length = 0;
     for (const o of race.traffic) {
       if (o.hop > 0) continue;
       let g = o.s - r.s; if (g > L / 2) g -= L; else if (g < -L / 2) g += L;
       const e = o.h - pts[o.i].h; if (g > -12 && g < 130) blocks.push({ g, d: o.d, vs: o.speed * Math.cos(e), vd: o.speed * Math.sin(e), hl: (o.cow ? o.wide : o.long) / 2 + 2.2, hw: (o.cow ? o.long : o.wide + (o.way ? Math.abs(Math.sin(e)) * (o.long - o.wide) : 0)) / 2 + 1.35 + P.wide });
     }
+    if (race.fires.length || race.items.length) for (const f of Race.burning(race, r)) blocks.push({ g: f.gap, d: f.d, vs: 0, vd: 0, hl: Race.K.NAPALM_R + 1.5, hw: Race.K.NAPALM_R + 1.3 });
     // bananas ahead stand still, rockets keep their speed; own fresh ones are harmless
     if (race.items && r.safe < 1 && !(r.star > 1)) for (const it of race.items) {
       if (it.kind === 'lob') continue;                           // overhead, and gone by the time we get there
@@ -172,13 +173,18 @@
       const e = it.h - pts[it.idx].h, v = it.kind === 'banana' ? 0 : Math.hypot(it.vx, it.vz);
       near.push({ g, d: it.d, vs: v * Math.cos(e), vd: v * Math.sin(e) });
     }
-    q0 = r.progress; star = r.star > 0;
-    line = LINE; veer = NONE; firm = null;
     if (OPEN && Ways.line(race, r, r.s) !== undefined) {
-      if (!OPEN.own) ({ line, veer, firm } = r.ai.planned ||= prepare(r.ai.line));
-      else if (r.ai.alley || Track.field) { const path = Track.field ? r.ai.way : 0; ({ line, veer, firm } = OPEN.ready[path * 2 + (r.ai.alley ? 1 : 0)] ||= prepare(OPEN.own(path, r.ai.alley))); }
+      if (!OPEN.own) { follow = r.ai.planned ||= prepare(r.ai.line); way = { own: r.ai.line }; }
+      else if (r.ai.alley || Track.field) { const path = Track.field ? r.ai.way : 0; way = { path, alley: !!r.ai.alley }; follow = shared(way); }
     }
-    cur.set([r.x, r.z, r.h, r.vh, r.v, r.steer, r.boost, r.drift, r.charge, r.idx, r.s, r.d, r.progress, 0, 0, 1]);
+    return { from: [r.x, r.z, r.h, r.vh, r.v, r.steer, r.boost, r.drift, r.charge, r.idx, r.s, r.d, r.progress, 0, 0, 1], star: r.star > 0, st: r.stats, W: P.W, near, blocks, prev, follow, way };
+  }
+  const shared = ({ path, alley }) => OPEN.ready[path * 2 + (alley ? 1 : 0)] ||= prepare(OPEN.own(path, alley));
+  function plan(q) {
+    const { st, W, prev } = q, H = P.H;
+    ({ near, blocks, star } = q); q0 = q.from[PR];
+    if (q.follow) ({ line, veer, firm } = q.follow); else { line = LINE; veer = NONE; firm = null; }
+    cur.set(q.from);
     let cn = 1, t = 0;
     for (let k = 0; k < H; k++) {
       const fine = k < 2, dt = fine ? DT : 2 * DT, ticks = fine ? P.T : P.T / 2;
@@ -215,14 +221,44 @@
     return best;
   }
 
+  /* In the real game a helper on another processor core does the planning (planner-helper.js), so that no picture has to wait for it. It is asked when a
+     new plan is due, and answers before the next picture or the one after. Until then the racer goes on with the next move of the plan it has.
+     Without a helper, as in the tests and in training, plans are made on the spot, and the same race always goes the same way */
+  const STRAIGHT = 2 * MODES, PATIENCE = 60;                         // an action: nothing to do but drive on; ticks without an answer before the helper is let go
+  let helper = null, hired = false, ticket = 0;
+  const asked = new Map(), told = new Float64Array(64).fill(-1); let lines = 0;
+  function dismiss() { helper?.terminate(); helper = null; asked.clear(); }
+  function hire() {
+    if (hired) return; hired = true;
+    try {
+      const all = [...document.scripts].map(s => s.src), own = all.filter(s => /\/js\/[\w-]+\.js/.test(s)), file = s => s.match(/([\w-]+)\.js/)[1], end = own.findIndex(s => file(s) === 'planner'); if (end < 0) return;
+      const worker = new Worker(own[end].replace('planner.js', 'planner-helper.js'));
+      worker.onerror = dismiss;
+      worker.onmessage = ({ data }) => {
+        if (data.ready) { helper = worker; helper.postMessage({ course: Track.id }); return; }
+        const r = asked.get(data.ticket); asked.delete(data.ticket);
+        if (r && r.ai.ticket === data.ticket) { r.ai.plan = data.plan; r.ai.ticket = 0; }
+      };
+      worker.postMessage({ scripts: own.slice(0, end + 1).filter(s => !/^(neural|brain)/.test(file(s))) });
+      Track.follow(t => { asked.clear(); told.fill(-1); helper?.postMessage({ course: t.id }); });
+    } catch { dismiss(); }                                         // a page without the file next to it, such as the one-file version
+  }
+  function ask(race, r) {
+    const { ai } = r, q = survey(race, r, ai.plan); q.follow = null;
+    if (q.way?.own) { ai.lineNo = ai.lineOf === ai.planned ? ai.lineNo : ++lines; ai.lineOf = ai.planned; q.way = { who: r.id, own: told[r.id] === ai.lineNo ? null : q.way.own }; told[r.id] = ai.lineNo; }      // a line of its own is sent once
+    ai.ticket = q.ticket = ++ticket; ai.since = ai.hn; asked.set(ticket, r); helper.postMessage(q);
+  }
+
   function think(race, r) {
     const ai = r.ai, input = r.input;
     const n = ai.hn || 0; ai.hn = n + 1;
-    if (n === 0 || (n + r.id) % P.T === 0) ai.plan = plan(race, r, n ? ai.plan : null);
-    const a = ai.plan[0];
+    if (helper && ai.ticket && n - ai.since > PATIENCE) dismiss();
+    if (!helper && ai.ticket) { ai.ticket = 0; ai.plan = plan(survey(race, r, ai.plan)); }
+    else if (n === 0 || (n + r.id) % P.T === 0) { if (!helper) ai.plan = plan(survey(race, r, n ? ai.plan : null)); else if (!ai.ticket) ask(race, r); }
+    const a = !ai.ticket ? ai.plan[0] : ai.plan ? ai.plan[1] : STRAIGHT;
     input.gas = true; input.brake = false;
     input.steer = STEER[(a / MODES) | 0];
     input.drift = wantDrift(a % MODES, r.drift, r.charge);
   }
-  globalThis.Planner = { think, P };
+  globalThis.Planner = { think, plan, prepare, shared, hire, get helped() { return !!helper; }, P };
 }

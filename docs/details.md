@@ -1,6 +1,6 @@
 # Sunway Racers in detail
 
-The characters, speed classes, tracks and rules of the game. To run it, and for the controls and the code, see the [README](../README.md).
+The characters, vehicles, speed classes, tracks and rules of the game. To run it, and for the controls and the code, see the [README](../README.md).
 
 ## Characters
 
@@ -26,6 +26,26 @@ Characters differ only in looks. Speed, acceleration, handling and weight come f
 | Rima | Rapper, never drops a beat or a gear |
 | Dezi | Metalhead, only has one volume |
 
+## Vehicles
+
+Nine karts and four bikes. The numbers are compared with the Go-Getter.
+
+| Vehicle | | Speed | Acceleration | Handling | Weight | Engine sound |
+| --- | --- | --- | --- | --- | --- | --- |
+| Go-Getter | Good at everything. A classic for a reason. | 100% | 100% | 100% | 100% | Hot hatch four |
+| Full Steam | Slow to leave the station, then clear the line. | 102% | 88% | 94% | 140% | Steam engine |
+| Mudbug | Big wheels, big bumps, hard to push around. | 99% | 95% | 95% | 140% | Muscle V8 |
+| Sky Dart | Slow to launch, then very hard to catch. | 104% | 88% | 97% | 100% | Grand Prix V10 |
+| Last Ride | Everybody gets one. This one has a V8. | 102.5% | 96% | 92% | 115% | Supercharged V8 |
+| Frontrunner | Everything a kart needs, and four exhausts. | 101% | 100% | 102% | 95% | Twin-rotor rotary |
+| Photo Finish | Built for 24 hours. Yours takes two minutes. | 103.5% | 92% | 98% | 95% | Flat-plane V8 |
+| Sunday Best | Polished every week since 1934. | 102% | 95% | 100% | 110% | Vintage straight-eight |
+| Big Block | All engine. The steering was extra. | 101.5% | 104% | 92% | 130% | Big block V8 |
+| Wasp | Light and nimble, with a sting in its tail. | 101% | 105% | 110% | 75% | Superbike four |
+| Long Haul | A laid-back cruiser with a mighty top speed. | 103% | 92% | 92% | 90% | Cruiser V-twin |
+| Afterglow | Gone before the light is. | 103.5% | 95% | 102% | 80% | Electric motor |
+| Noodle Runner | Thirty minutes or less. Usually less. | 99.5% | 110% | 108% | 75% | Two-stroke dirt bike |
+
 ## Speed classes
 
 | Class | Speed | Rivals |
@@ -33,7 +53,7 @@ Characters differ only in looks. Speed, acceleration, handling and weight come f
 | 50cc | 80% | Levels 15 to 50: careful in bends, few drifts, slow with items |
 | 100cc | 90% | Levels 45 to 80: drift more, with some mistakes |
 | 150cc | 100% | Level 100: always at their best |
-| n150cc | 100% | Driven by neural networks, one trained for each Classic and Prototype Cup track. A general network drives on Key Lime Causeway, and the 150cc driver on Columbia Cloudburst |
+| n150cc | 100% | Driven by neural networks, one trained for each Prototype Cup track, Pelican Coast and Sunway Loop. A general network drives on Key Lime Causeway, and the 150cc driver on Redwood Ramble and Columbia Cloudburst |
 
 In 50cc, 100cc and 150cc the rivals are the same driver, which plans about two seconds ahead several times a second. A level from 0 to 100 says how well it drives. No rival ever has a slower or faster kart than you could.
 
@@ -55,11 +75,13 @@ Every class has a **Spectate** button. Pick any track and watch nine of that cla
 
 A cup is one race on each of its tracks, in the order shown, against the same eight rivals throughout. From first to last, each race pays 15, 12, 10, 8, 6, 4, 3, 2 and 1 points. The most points after the last race wins the cup, and a tie goes to whoever did better in that race. If you replay a race, the new result counts.
 
+You can also race any one track by itself, without points.
+
 ### Classic Cup (two laps each)
 
 | Track | Lap | What to expect |
 | --- | --- | --- |
-| Redwood Ramble | 3.3 km | A town with blocks of houses to weave between, a two-way highway through redwoods, roadworks, and an open farm field with crossing cows |
+| Redwood Ramble | 3.3 km | The city of Marigold with its street grid, taxis and elevated railway, a two-way highway through redwoods, a roadblock and dirt road, three farms with cows, tractors and a combine, and a covered bridge |
 | Pelican Coast | 3.0 km | A seaside town at sunset, a cliff highway with slow traffic, tunnels, a bridge and a pier |
 | Sunway Loop | 1.7 km | A sunny island circuit with no traffic |
 
@@ -83,13 +105,23 @@ A cup is one race on each of its tracks, in the order shown, against the same ei
 
 Some tracks let you pick a route, and the rivals choose for themselves each lap:
 
-- **Redwood Ramble:** any street through the town, including a narrow alley with boost strips, and several dirt paths across the field. Grass slows you a little and mud slows you a lot. Ramps in the field launch you over muddy pits.
+- **Redwood Ramble:** left or right at each of the four city blocks, one of which is a park you can cut across on the grass. Then several dirt paths over the three farms, some through a barn or gates that burst open. Grass slows you a little and mud slows you a lot. Ramps launch you over muddy pits.
 - **Tokyo Afterglow:** a lantern lane beside the avenue.
 - **Frostfire Fjord:** a geyser can throw you onto a high road along the cliff.
 - **Gaslight Bayou:** the back row between the tombs, then two boardwalks through the swamp or the mud between them.
 - **Copperhead Canyon:** a wash under the railway, a crystal shaft beside the mine, and a jump across the canyon. Use a boost on the jump, or you may fall short.
-- **Key Lime Causeway:** the old railway bridge beside the highway, with no traffic but two missing spans to jump; surf, boardwalk or dunes along the beach; and a narrow boardwalk through the mangroves, where big crabs nap.
-- **Columbia Cloudburst:** a track through Fort Vancouver, the empty bike path down the middle of the I-205 bridge, the airport terminal and its teal carpet, and a boardwalk over the river. The left half of each highway is oncoming traffic. A plane on the ground knocks you into a hop. Planes and airport vehicles signal before they turn.
+- **Key Lime Causeway:** the old railway bridge beside the highway, with no traffic but two missing spans to jump; surf, boardwalk or dunes along the beach; and a narrow boardwalk through the mangroves, where big crabs nap. Hitting any crab, there or on the beach, spins you out.
+- **Columbia Cloudburst:** a track through Fort Vancouver, the empty bike path down the middle of the I-205 bridge, the airport terminal and its teal carpet, and a boardwalk over the river. The left half of each highway is oncoming traffic. A plane on the ground knocks you into a hop. Highway traffic comes and goes by ramps and changes lanes, and everything on wheels signals before it turns.
+
+### How a track describes its choices
+
+For anyone changing a track. The full explanation is at the top of `js/track.js` and `js/redwood-track.js`.
+
+- `blocks` are solid islands with a way round either side, such as city blocks and fenced fields.
+- `lawns` are grass inside the road, which slows karts down.
+- `field` is open ground with dirt paths, mud and ramps.
+- `routes` list the steps where a rival has a choice, and `js/ways.js` picks from them afresh each lap.
+- `untaught: true` means that no neural network knows the track, so n150cc uses the 150cc driver there.
 
 ## Power-ups
 
@@ -99,7 +131,7 @@ Drive through an item box to get one.
 | --- | --- |
 | Banana | Stays on the road and spins out whoever hits it |
 | Rocket | Flies along the road and bounces off the rails |
-| Red rocket | Arcs over the karts and explodes where it lands. Thrown behind, it goes up steeply and comes down just behind you. The blast can catch you too |
+| Red rocket | Arcs over the karts and explodes where it lands. Thrown behind, it goes up steeply and comes down just behind you. The blast can catch you too. It leaves a patch of fire for 1.25 seconds that spins out whoever drives through it, unless they have a shield or a star |
 | Shield | Sends rockets and cannonballs back for 8 seconds. Only from 1st to 3rd place |
 | Golden shield | Does the same, and also takes two bumps from karts or one from traffic. Only from 4th to 6th place |
 | Cannon | Four bouncing, exploding shots to fire within 10 seconds. Only from 4th to 6th place |

@@ -1,4 +1,4 @@
-const fs=require('fs'),vm=require('vm');const S=(__dirname+'/../../../js/');for(const f of ['track','tokyo-plan','iceland-track','bayou-track','canyon-track','keys-track','columbia-track','elements','ways','highway','traffic','race','planner','skill','tactics','coach','driver'])vm.runInThisContext(fs.readFileSync(S+f+'.js','utf8'),{filename:f});
+const fs=require('fs'),vm=require('vm');const S=(__dirname+'/../../../js/');for(const f of ['track','redwood-track','tokyo-plan','iceland-track','bayou-track','canyon-track','keys-track','columbia-track','elements','ways','highway','traffic','race','planner','skill','tactics','coach','driver'])vm.runInThisContext(fs.readFileSync(S+f+'.js','utf8'),{filename:f});
 const STATS=[[1,1,1,1],[.985,1.1,1.02,.9],[.99,.95,.95,1.4],[1.04,.88,.97,1],[1.01,1.05,1.1,.75],[1.03,.92,.92,.9]].map(a=>({speed:a[0],accel:a[1],handling:a[2],weight:a[3]}));
 const rng=s=>()=>{s|=0;s=s+0x6D2B79F5|0;let t=Math.imul(s^s>>>15,1|s);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296};
 Object.assign(Planner.P,JSON.parse(process.env.P||'{}'));const only=process.argv[2]?.split(',');const R=+process.env.R||3;

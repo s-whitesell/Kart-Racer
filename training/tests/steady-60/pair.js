@@ -1,0 +1,9 @@
+/* node pair.js <dirA> <dirB> <course>: the same race in both versions, stretch by stretch in turns; script time and draw calls */
+const { open } = require('./lib');
+(async () => { const [A, B, id] = process.argv.slice(2), V = await Promise.all([open(A), open(B)]);
+ for (const { page } of V) await page.evaluate(id => { const c = G.CUPS.find(c => c.tracks.some(t => t.id === id)); G.setCup(c); G.setMode(G.MODES[1]); const made = Race.create; let s = 777; Race.create = (g, r, o) => made(g, () => { s = (s * 16807) % 2147483647; return s / 2147483647; }, o);
+   reseed(5); G.setTeam(); Track.use(id); reseed(6); Sound.init(); G.startRace(c.tracks.findIndex(t => t.id === id)); G.race.player.auto = true; G.warm(); Planner.P.W = 8; const P = WebGL2RenderingContext.prototype; window.draws = 0; for (const k of ['drawElements', 'drawArrays', 'drawElementsInstanced', 'drawArraysInstanced']) P[k] = () => { draws++; };
+   let t = 1000, n = 0; window.go = k => { draws = 0; const a = realNow(); for (let i = 0; i < k; i++) { n++; t += 1000 / 60; reseed(1000 + n); setClock(t); G.frame(1 / 60, t / 1000); } return [(realNow() - a) / k, draws / k, G.race.player.x]; }; }, id);
+ for (const { page } of V) await page.evaluate(() => go(400)); const r = [], d = [[], []], m = [[], []]; let same = true;
+ for (let k = 0; k < 36; k++) { const o = k % 2 ? [1, 0] : [0, 1], x = []; for (const q of o) x[q] = await V[q].page.evaluate(() => go(80)); r.push(x[1][0] / x[0][0]); for (const q of [0, 1]) { m[q].push(x[q][0]); d[q].push(x[q][1]); } same &&= x[0][2] === x[1][2]; }
+ const med = a => [...a].sort((p, q) => p - q)[a.length >> 1]; console.log(id.padEnd(9), 'script', med(m[0]).toFixed(2), '->', med(m[1]).toFixed(2), 'ms, ratio', med(r).toFixed(3), 'draws', med(d[0]).toFixed(0), '->', med(d[1]).toFixed(0), 'same race', same, V.map(v => v.errors.length)); for (const v of V) await v.browser.close(); })();

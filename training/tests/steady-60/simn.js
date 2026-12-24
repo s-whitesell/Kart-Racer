@@ -14,6 +14,6 @@ const cp = require('child_process');
 if (process.argv[2] === '--one') { const [, , , dir, id, cfg] = process.argv; load(dir); console.log(JSON.stringify(cfg.split(',').map(c => { const [m, W] = c.split(':').map(Number); return run(dir, id, m, W, 41); }))); }
 else (async () => { const [A, B, ids = 'keys,columbia,tokyo,iceland,bayou,canyon,sunway,coast,redwood', cfg = '0:14,1:14,1:8,2:14'] = process.argv.slice(2); let bad = 0; const q = ids.split(',');
   const one = (d, id) => new Promise((ok, no) => cp.execFile(process.execPath, [__filename, '--one', d, id, cfg], { maxBuffer: 1e9 }, (e, out) => e ? no(e) : ok(JSON.parse(out))));
-  await Promise.all([0, 1].map(async () => { while (q.length) { const id = q.shift(), [a, b] = await Promise.all([one(A, id), one(B, id)]);
+  await Promise.all([0].map(async () => { while (q.length) { const id = q.shift(), [a, b] = await Promise.all([one(A, id), one(B, id)]);
     cfg.split(',').forEach((c, i) => { const at = a[i].hs.findIndex((h, k) => h !== b[i].hs[k]), ok = at < 0 && a[i].n === b[i].n; if (!ok) bad++; console.log(id.padEnd(9), 'mode:W', c, ok ? 'SAME' : 'DIFF at step ' + at, a[i].n, 'steps,', a[i].done, 'home', a[i].ms.toFixed(3), '->', b[i].ms.toFixed(3), 'ms/step'); }); } }));
   console.log(bad ? bad + ' DIFFERENT' : 'all the same'); })();

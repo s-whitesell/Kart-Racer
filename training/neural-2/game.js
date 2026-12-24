@@ -1,7 +1,7 @@
 // Loads the game headless. GAME=folder with the js files
 const fs = require('fs'), vm = require('vm'), path = require('path');
 const DIR = (process.env.GAME || path.join(__dirname, '../../js')) + '/';
-const FILES = ['track', 'tokyo-plan', 'iceland-track', 'bayou-track', 'canyon-track','keys-track','columbia-track','elements', 'ways', 'highway', 'traffic', 'race', 'neural', 'planner', 'skill', 'tactics', 'coach', 'driver'];
+const FILES = ['track', 'redwood-track', 'tokyo-plan', 'iceland-track', 'bayou-track', 'canyon-track','keys-track','columbia-track','elements', 'ways', 'highway', 'traffic', 'race', 'neural', 'planner', 'skill', 'tactics', 'coach', 'driver'];
 for (const f of FILES) if (fs.existsSync(DIR + f + '.js')) vm.runInThisContext(fs.readFileSync(DIR + f + '.js', 'utf8'), { filename: f + '.js' });
 const src = fs.readFileSync(DIR + 'vehicles.js', 'utf8');
 const RIDES = [];

@@ -19,19 +19,16 @@
       n.buffer = buf; n.loop = true; f.type = type; f.frequency.value = freq; f.Q.value = q; n.connect(f); f.connect(g); n.start(0, Math.random() * 3);
       return { f: f.frequency, g: g.gain };
     };
-    // The motor: two soft voices a hair apart, through a putter that is only there at low revs
-    const out = gain(master), putt = gain(out, 1), f = ctx.createBiquadFilter(), beatDepth = gain(putt.gain), beatOsc = ctx.createOscillator();
-    f.type = 'lowpass'; f.Q.value = 0.4; f.frequency.value = 300; f.connect(putt); beatOsc.type = 'sine'; beatOsc.frequency.value = 9; beatOsc.connect(beatDepth); beatOsc.start();
-    const waves = MOTORS.map(m => ctx.createPeriodicWave(new Float32Array(m.wave.length + 1), new Float32Array([0, ...m.wave])));
-    const voices = [0, 1].map(() => { const o = ctx.createOscillator(); o.setPeriodicWave(waves[0]); o.frequency.value = 50; o.connect(f); o.start(); return o; });
-    // Other racers: one soft voice each for the few that are nearest, placed left or right
-    const others = Array.from({ length: NEAR }, () => {
-      const o = ctx.createOscillator(), lp = ctx.createBiquadFilter(), g = gain(master), pan = ctx.createStereoPanner?.();
-      o.frequency.value = 60; lp.type = 'lowpass'; lp.Q.value = 0.3; o.connect(lp);
+    // The player's engine: its voice (js/engines.js) goes through a filter that opens with the gas
+    const out = gain(master), f = ctx.createBiquadFilter(); f.type = 'lowpass'; f.Q.value = 0.4; f.frequency.value = 1500; f.connect(out);
+    // Other racers: one lighter voice each for the few that are nearest, placed left or right. The same for traffic
+    const slots = n => Array.from({ length: n }, () => {
+      const lp = ctx.createBiquadFilter(), g = gain(master), pan = ctx.createStereoPanner?.();
+      lp.type = 'lowpass'; lp.Q.value = 0.3;
       if (pan) { lp.connect(pan); pan.connect(g); } else lp.connect(g);
-      o.start(); return { o, f: lp.frequency, g: g.gain, pan: pan?.pan, id: -1, free: 0 };
-    });
-    engine = { buf, voices, waves, others, motor: 0, states: new Map(), passing: hiss('bandpass', 300, 0.6), f: f.frequency, g: out.gain, putter: beatDepth.gain, puttRate: beatOsc.frequency,
+      return { in: lp, voice: null, f: lp.frequency, g: g.gain, pan: pan?.pan, id: null, free: 0 };
+    }), others = slots(NEAR), road = slots(3);
+    engine = { buf, in: f, voice: null, motor: '', others, traffic: road, states: new Map(), passing: hiss('bandpass', 300, 0.6), f: f.frequency, g: out.gain,
       wind: hiss('bandpass', 1100, 0.8), road: hiss('lowpass', 420, 0.3), skid: hiss('bandpass', 900, 2.2), jet: hiss('bandpass', 600, 0.7),
       t: 0, gear: 0, shift: 0, revs: 0, load: 0, settled: 0, wander: 0, aim: 0, pops: [] };
   }
@@ -43,16 +40,7 @@
     g.gain.setValueAtTime(0.0001, at); g.gain.exponentialRampToValueAtTime(vol, at + 0.012); g.gain.exponentialRampToValueAtTime(0.0001, at + len);
     o.connect(g); g.connect(to); o.start(at); o.stop(at + len + 0.02);
   }
-  /* One motor per vehicle, in garage order: its overtones, idle pitch, how far it climbs, how open it sounds, how much it putters
-     at low revs, how fast, and how far apart its two voices sit */
-  const MOTORS = [
-    { wave: [1, 0.55, 0.42, 0.2, 0.16, 0.08, 0.06, 0.03], hz: 50, climb: 1.35, open: 1, putt: 0.45, rate: 8, apart: 1.006 },          // Go-Getter: the all-rounder
-    { wave: [1, 0.12, 0.45, 0.05, 0.2, 0.02], hz: 68, climb: 1.1, open: 0.8, putt: 0.7, rate: 11, apart: 1.012 },                       // Bubble Tub: round and bubbly
-    { wave: [0.7, 1, 0.35, 0.5, 0.15, 0.2, 0.05, 0.1], hz: 36, climb: 1.2, open: 0.8, putt: 0.6, rate: 6, apart: 1.009 },              // Mudbug: a deep growl
-    { wave: [1, 0.7, 0.3, 0.35, 0.1, 0.05], hz: 60, climb: 1.75, open: 1.1, putt: 0.2, rate: 12, apart: 1.003 },                       // Sky Dart: smooth, and climbs the highest
-    { wave: [0.8, 0.45, 0.6, 0.3, 0.32, 0.2, 0.16, 0.1], hz: 76, climb: 1.4, open: 1.15, putt: 0.3, rate: 14, apart: 1.015 },          // Wasp: a buzz
-    { wave: [0.6, 1, 0.6, 0.3, 0.3, 0.12, 0.1, 0.05], hz: 32, climb: 1.05, open: 0.9, putt: 0.85, rate: 5, apart: 1.004 },             // Long Haul: a slow, loping V-twin
-  ];
+  const PLAYER = 5.6, RIVALS = 7, TRAFFIC = 8;                  // how loud the recorded engines are
   const NEAR = 4, EARSHOT = 42;                                // how many rivals can be heard at once, and from how far
   const fresh = () => ({ gear: 0, shift: 0, revs: 0 });
   /* Gear and revs for a racer; e keeps them from frame to frame */
@@ -65,52 +53,61 @@
     e.shift = Math.max(0, e.shift - dt);
     const low = e.gear ? GEARS[e.gear - 1] : 0, high = GEARS[e.gear];
     let revs = speed < 0.03 ? (gas ? 0.45 : 0) : (e.gear ? 0.42 : 0.12) + (e.gear ? 0.5 : 0.8) * Math.min(1.2, Math.max(-0.1, (speed - low) / (high - low)));
-    if (r.boost > 0) revs += 0.22;
+    if (r.boost > 0) revs += 0.08;
     if (r.drift) revs += 0.1 + 0.05 * Math.sin(wobble * 7);
     e.goal = gas ? revs : revs * 0.86; e.off = Math.abs(e.goal - e.revs);
     e.revs += (e.goal - e.revs) * Math.min(1, dt * 8);
     return speed;
   }
-  /* The field around the player. Together they never get louder than a fixed share, however many are close */
+  /* Give each of the sounds in `list` ({ id, engine, ... }) a voice of its own while it is among the nearest. sing(slot, q) sets how it sounds */
+  function share(slots, list, t, sing) {
+    for (const slot of slots) if (slot.id !== null) {
+      const q = list.find(n => n.id === slot.id && n.engine === slot.engine);
+      if (q) { q.taken = true; sing(slot, q); }
+      else { slot.id = null; slot.free = t + 0.3; slot.g.setTargetAtTime(0, t, 0.06); slot.voice.stop(t + 0.3); }
+    }
+    for (const q of list) if (!q.taken) {
+      const slot = slots.find(o => o.id === null && o.free <= t); if (!slot) break;
+      const bank = Engines.bank(ctx, q.engine); if (!bank) continue;
+      slot.id = q.id; slot.engine = q.engine; slot.voice = new Engines.Voice(ctx, bank, slot.in, true); sing(slot, q);
+    }
+  }
+  const quiet = (slots, t) => { for (const s of slots) if (s.id !== null) { s.id = null; s.free = t + 0.3; s.g.setTargetAtTime(0, t, 0.06); s.voice.stop(t + 0.3); } };
+  /* The field around the player, and the traffic. Neither gets louder than a fixed share, however many are close */
   function field(me, race, dt, t, behind) {
-    const e = engine, right = behind ? 1 : -1, cos = Math.cos(me.h) * right, sin = -Math.sin(me.h) * right, near = [];
-    const place = o => { const dx = o.x - me.x, dz = o.z - me.z, dist = Math.hypot(dx, dz); return { dist, pan: (dx * cos + dz * sin) / (dist + 5), dx, dz }; };
+    const e = engine, right = behind ? 1 : -1, cos = Math.cos(me.h) * right, sin = -Math.sin(me.h) * right, near = [], mx = Math.sin(me.vh) * me.v, mz = Math.cos(me.vh) * me.v;
+    // coming closer sounds higher, leaving lower
+    const place = (slot, q) => { const away = ((q.vx - mx) * q.dx + (q.vz - mz) * q.dz) / (q.dist + 1); slot.pan?.setTargetAtTime(0.8 * (q.dx * cos + q.dz * sin) / (q.dist + 5), t, 0.06); return 1 - Math.max(-30, Math.min(30, away)) / 200; };
     for (const r of race.racers) {
       if (r === me) continue;
       let st = e.states.get(r.id); if (!st) e.states.set(r.id, st = fresh());
       rev(st, r, dt, t + r.id);
-      const at = place(r); if (at.dist < EARSHOT) near.push({ r, st, ...at, loud: (1 - at.dist / EARSHOT) ** 1.6 });
+      const dx = r.x - me.x, dz = r.z - me.z, dist = Math.hypot(dx, dz);
+      if (dist < EARSHOT) near.push({ id: r.id, engine: Engines.of(r.vehicle), st, dx, dz, dist, vx: Math.sin(r.vh) * r.v, vz: Math.cos(r.vh) * r.v, loud: (1 - dist / EARSHOT) ** 1.6 });
     }
     near.sort((a, b) => a.dist - b.dist); near.length = Math.min(near.length, NEAR);
-    const share = 0.07 / Math.max(1.5, near.reduce((n, q) => n + q.loud, 0));
-    for (const slot of e.others) {
-      const q = near.find(n => n.r.id === slot.id);
-      if (q) { q.taken = true; sing(slot, q); }
-      else if (slot.id >= 0) { slot.id = -1; slot.free = t + 0.25; slot.g.setTargetAtTime(0, t, 0.05); }
-    }
-    for (const q of near) if (!q.taken) {
-      const slot = e.others.find(o => o.id < 0 && o.free <= t); if (!slot) break;
-      slot.id = q.r.id; slot.o.setPeriodicWave(e.waves[q.r.vehicle]); sing(slot, q);
-    }
-    function sing(slot, q) {
-      const m = MOTORS[q.r.vehicle], out = o => o.v * (Math.sin(o.vh) * q.dx + Math.cos(o.vh) * q.dz) / (q.dist + 1), away = out(q.r) - out(me);       // coming closer sounds higher, leaving lower
-      slot.o.frequency.setTargetAtTime(m.hz * (1 + m.climb * q.st.revs) * (1 - Math.max(-30, Math.min(30, away)) / 200) * (1 + (q.r.id - 4) * 0.004), t, 0.04);
-      slot.f.setTargetAtTime((220 + 420 * q.st.revs) * m.open * (0.6 + 0.4 * q.loud), t, 0.08);
-      slot.g.setTargetAtTime(share * q.loud * (q.st.shift ? 0.4 : 1), t, 0.08);
-      slot.pan?.setTargetAtTime(q.pan * 0.8, t, 0.06);
-    }
-    // Road traffic is just air: a soft rush as one goes by, deeper for a big one
+    const each = RIVALS * 0.07 / Math.max(1.5, near.reduce((n, q) => n + q.loud, 0));
+    share(e.others, near, t, (slot, q) => {
+      slot.voice.set(Math.min(1, q.st.revs), 1, t, place(slot, q) * (1 + (q.id - 4) * 0.004));
+      slot.f.setTargetAtTime((600 + 1700 * q.st.revs) * (0.4 + 0.6 * q.loud), t, 0.08);
+      slot.g.setTargetAtTime(each * q.loud * (q.st.shift ? 0.4 : 1), t, 0.08);
+    });
+    const cars = TrafficSound.heard(race, me).map(q => ({ ...q, id: q.key, engine: q.sound })), some = TRAFFIC * 0.05 / Math.max(1.2, cars.reduce((n, q) => n + q.loud, 0) * 0.8);
+    share(e.traffic, cars, t, (slot, q) => {
+      slot.voice.set(q.revs, 1, t, place(slot, q) * q.tune);
+      slot.f.setTargetAtTime(700 + 2600 * Math.min(1, q.loud), t, 0.08); slot.g.setTargetAtTime(some * q.loud, t, 0.08);
+    });
+    // Over that, a soft rush of air as one goes by, deeper for a big one
     let best = 0, big = 0;
     for (const car of race.traffic) if (!(car.toss > 0)) { const d = Math.hypot(car.x - me.x, car.z - me.z); if (d < 22 && 1 - d / 22 > best) { best = 1 - d / 22; big = car.long; } }
     const rush = Math.min(1, Math.abs(me.v) / 40);
-    e.passing.g.setTargetAtTime(0.1 * best * best * rush, t, 0.06); if (best) e.passing.f.setTargetAtTime(big > 10 ? 260 : 480, t, 0.05);
+    e.passing.g.setTargetAtTime(0.08 * best * best * rush, t, 0.06); if (best) e.passing.f.setTargetAtTime(big > 10 ? 260 : 480, t, 0.05);
   }
   const TOP = 45, GEARS = [0.2, 0.4, 0.62, 0.84, 1.35];      // the kart's own top speed, and the share of it where each gear ends
-  function pop(t) {                                            // a soft burble from the exhaust when the gas is let go
-    const n = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain();
-    n.buffer = engine.buf; f.type = 'lowpass'; f.frequency.value = 260 + Math.random() * 260;
-    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.1 + Math.random() * 0.08, t + 0.008); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.07);
-    n.connect(f); f.connect(g); g.connect(master); n.start(t, Math.random() * 3); n.stop(t + 0.08);
+  function pop(t) {                                            // the exhaust crackles when the gas is let go
+    const { buffer, pops } = engine.voice.bank, [start, length] = pops[Math.floor(Math.random() * pops.length)], n = ctx.createBufferSource(), g = ctx.createGain();
+    n.buffer = buffer; n.playbackRate.value = 0.85 + Math.random() * 0.35; g.gain.value = 0.08 + Math.random() * 0.12;
+    n.connect(g); g.connect(master); n.start(t, start, length);
   }
   const midi = n => 440 * 2 ** ((n - 69) / 12);
 
@@ -300,10 +297,11 @@
     engine(r, race, behind = false) {
       const e = engine; if (!e) return;
       const t = ctx.currentTime, to = (param, v, ease) => param.setTargetAtTime(v, t, ease);
-      if (!r) { for (const g of [e.g, e.wind.g, e.road.g, e.skid.g, e.jet.g, e.passing.g, ...e.others.map(o => o.g)]) to(g, 0, 0.06); e.pops = []; return; }
+      if (!r) { for (const g of [e.g, e.wind.g, e.road.g, e.skid.g, e.jet.g, e.passing.g]) to(g, 0, 0.06); quiet(e.others, t); quiet(e.traffic, t); e.pops = []; return; }
       const dt = Math.min(0.1, Math.max(0, t - e.t)); e.t = t;
-      const m = MOTORS[r.vehicle] || MOTORS[0], boosting = r.boost > 0, gas = r.input.gas || boosting, drifting = !!r.drift;
-      if (e.motor !== r.vehicle) { e.motor = r.vehicle; for (const o of e.voices) o.setPeriodicWave(e.waves[r.vehicle] || e.waves[0]); }
+      const boosting = r.boost > 0, gas = r.input.gas || boosting, drifting = !!r.drift;
+      const motor = Engines.of(r.vehicle), bank = Engines.bank(ctx, motor);
+      if (e.motor !== motor && bank) { e.voice?.stop(t); e.motor = motor; e.voice = new Engines.Voice(ctx, bank, e.in); }
       const last = e.revs, speed = rev(e, r, dt, t);
       if (e.changed) e.settled = 0;
       if (race) field(r, race, dt, t, behind);
@@ -313,20 +311,18 @@
       const lifted = !gas && e.load > 0.7 && last > 0.5;
       e.load += ((gas && !e.shift ? 1 : 0) - e.load) * Math.min(1, dt * (gas ? 9 : 6));
       if (lifted && !e.pops.length && t > (e.quiet || 0)) { let at = t + 0.12; e.quiet = t + 1.5; for (let n = 1 + Math.floor(Math.random() * 4); n--; at += 0.06 + Math.random() * 0.14) e.pops.push(at); }
-      while (e.pops.length && e.pops[0] <= t) { e.pops.shift(); if (!gas) pop(t); }
+      while (e.pops.length && e.pops[0] <= t) { e.pops.shift(); if (!gas && e.voice) pop(t); }
 
       const steady = gas && !boosting && !drifting && e.off < 0.05;
       e.settled = steady ? Math.min(1, e.settled + dt / 2.5) : Math.max(0, e.settled - dt * 3);
-      const calm = 1 - 0.68 * e.settled, now = Math.max(0, e.revs + e.wander);
+      const calm = 1 - 0.45 * e.settled, now = Math.max(0, e.revs + e.wander);
 
-      const hz = m.hz * (1 + m.climb * now);
-      e.voices.forEach((o, i) => to(o.frequency, hz * (i ? m.apart : 1), 0.03));
-      to(e.f, 190 + (260 + 620 * now) * m.open * (0.3 + 0.7 * e.load) * (0.55 + 0.45 * calm), 0.05);
-      to(e.g, (0.032 + 0.034 * e.load) * calm * (e.shift ? 0.45 : 1), 0.04);
-      to(e.putter, m.putt * Math.max(0, 1 - now * 1.9), 0.1); to(e.puttRate, m.rate * (1 + 1.8 * now), 0.1);
+      e.voice?.set(Math.min(1, e.revs) + e.wander * 0.3, e.load, t);
+      to(e.f, (1900 + 4600 * now) * (0.5 + 0.5 * e.load) * (0.5 + 0.5 * calm) * (boosting ? 0.75 : 1), 0.05);      // a boost is felt in the revs and the rush of air, not in the volume
+      to(e.g, PLAYER * (0.032 + 0.034 * e.load) * calm * (boosting ? 0.85 : 1) * (e.shift ? 0.45 : 1), 0.04);
       to(e.road.g, 0.035 * Math.min(1, speed) ** 1.5, 0.15); to(e.road.f, 260 + 340 * speed + 900 * Math.abs(e.wander), 0.3);
       to(e.skid.g, drifting ? 0.05 + 0.02 * Math.sin(t * 11) : 0, drifting ? 0.05 : 0.09); to(e.skid.f, 780 + 260 * Math.min(2, r.charge) + 90 * Math.sin(t * 5), 0.08);
-      to(e.jet.g, boosting ? 0.1 : 0, boosting ? 0.04 : 0.25); to(e.jet.f, boosting ? 1500 : 450, boosting ? 0.25 : 0.4);
+      to(e.jet.g, boosting ? 0.035 : 0, boosting ? 0.04 : 0.25); to(e.jet.f, boosting ? 950 : 450, boosting ? 0.25 : 0.4);
       to(e.wind.g, r.draft * 0.22, 0.08); to(e.wind.f, 700 + 1300 * r.draft, 0.1);
     },
     play(name) {
@@ -336,7 +332,7 @@
       else if (name === 'go') tone(880, t, 0.6, 'square', 0.16);
       else if (name === 'click') tone(660, t, 0.08, 'triangle', 0.2, 1.5);
       else if (name === 'hop') tone(300, t, 0.12, 'triangle', 0.18, 1.8);
-      else if (name === 'boost') tone(160, t, 0.5, 'sawtooth', 0.12, 5);
+      else if (name === 'boost') tone(160, t, 0.5, 'triangle', 0.13, 4);
       else if (name === 'bump') tone(130, t, 0.16, 'square', 0.16, 0.4);
       else if (name === 'lap') [72, 76, 79, 84].forEach((n, i) => tone(midi(n), t + i * 0.08, 0.18, 'square', 0.1));
       else if (name === 'box') [0, 1, 2, 3, 4, 5].forEach(i => tone(midi(76 + (i % 3) * 4), t + i * 0.14, 0.09, 'square', 0.07));
@@ -359,6 +355,12 @@
         n.buffer = engine.buf; f.type = 'lowpass'; f.frequency.setValueAtTime(1800, t); f.frequency.exponentialRampToValueAtTime(90, t + 0.5);
         g.gain.setValueAtTime(0.55, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.6);
         n.connect(f); f.connect(g); g.connect(master); n.start(t); n.stop(t + 0.65); tone(110, t, 0.35, 'square', 0.16, 0.35);
+      }
+      else if (name === 'burn') {                                  // napalm: a roar with a flutter in it
+        const n = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain(), LAST = 1.25;
+        n.buffer = engine.buf; n.loop = true; f.type = 'bandpass'; f.Q.value = 0.7; f.frequency.setValueAtTime(700, t); f.frequency.linearRampToValueAtTime(420, t + LAST);
+        g.gain.setValueAtTime(0.001, t); for (let k = 1; k <= 14; k++) g.gain.linearRampToValueAtTime((k % 2 ? 0.26 : 0.14) * (1 - k / 18), t + k * LAST / 15); g.gain.linearRampToValueAtTime(0.001, t + LAST);
+        n.connect(f); f.connect(g); g.connect(master); n.start(t); n.stop(t + LAST + 0.05);
       }
       else if (name === 'mud') { tone(150, t, 0.16, 'sine', 0.3, 0.4); tone(95, t + 0.07, 0.22, 'triangle', 0.22, 0.5); }
       else if (name === 'moo' && Track.id === 'iceland') for (let k = 0; k < 6; k++) tone(k % 2 ? 415 : 470, t + k * 0.07, 0.09, 'sawtooth', 0.09, 0.94);      // sheep
