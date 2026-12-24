@@ -95,7 +95,7 @@
   const MODES = [
     { name: '50cc', speed: 0.8, levels: [0.15, 0.5], range: [0, 0.6], color: '#1fa864', note: 'Relaxed rivals, gentle speed' },
     { name: '100cc', speed: 0.9, levels: [0.45, 0.8], range: [0.25, 0.85], color: '#1473e6', note: 'Steady rivals, brisk speed' },
-    { name: '150cc', speed: 1, levels: [1, 1], range: [0.5, 1], color: '#d4243a', note: 'Full speed, rivals at their best' },
+    { name: '150cc', speed: 1, levels: [0.7, 1], range: [0.5, 1], color: '#d4243a', note: 'Full speed, strong rivals' },
     { name: 'n150cc', speed: 1, mind: Neural.team(Brain2), levels: [1, 1], range: [0.5, 1], icon: NEURAL, color: '#7a2fd0', note: 'Full speed, neural network rivals' },
   ];
   let mode = MODES[0];
@@ -470,7 +470,7 @@
   let tapped = false, tapBack = false;
   const tapItem = () => { tapped = true; tapBack = keys.has('down') || keys.has('behind'); };       // remember the direction too, in case both are let go at once
   // A quick item press waits here for the next physics step
-  const keys = new Set(), MAP = { ArrowUp: 'up', KeyW: 'up', ArrowDown: 'down', KeyS: 'down', ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right', Space: 'drift', KeyQ: 'item', KeyE: 'behind', ShiftLeft: 'drift', ShiftRight: 'drift' };
+  const keys = new Set(), MAP = { ArrowUp: 'up', KeyW: 'up', ArrowDown: 'down', KeyS: 'down', ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right', Space: 'drift', KeyQ: 'item', KeyC: 'item', KeyE: 'behind', ShiftLeft: 'drift', ShiftRight: 'drift' };
   const touchy = matchMedia('(pointer: coarse)');
   addEventListener('keydown', e => {
     if (MAP[e.code] && (screen === 'race' || screen === 'paused')) keys.add(MAP[e.code]);     // keep tracking while paused
@@ -518,6 +518,8 @@
   view.addEventListener('pointerdown', e => { if (roaming() && e.pointerType !== 'mouse') { finger = { id: e.pointerId, x: e.clientX, y: e.clientY }; view.setPointerCapture(e.pointerId); } });
   view.addEventListener('dblclick', () => { if (roaming()) orbit.behind(); still = 0; });
   view.addEventListener('wheel', e => { if (roaming()) { orbit.zoom(e.deltaMode ? e.deltaY * 30 : e.deltaY); e.preventDefault(); } }, { passive: false });
+  /* Many keyboards cannot report Q, or E, while W and S are both down: it never reaches the browser. C and the mouse get through */
+  view.addEventListener('pointerdown', e => { if (screen === 'race' && e.pointerType === 'mouse' && e.button === 0) tapItem(); });
   function readInput() {
     const i = race.player.input;
     i.steer = (keys.has('left') ? 1 : 0) - (keys.has('right') ? 1 : 0);

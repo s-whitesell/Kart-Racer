@@ -52,7 +52,7 @@ Nine karts and four bikes. The numbers are compared with the Go-Getter.
 | --- | --- | --- |
 | 50cc | 80% | Levels 15 to 50: careful in bends, few drifts, slow with items |
 | 100cc | 90% | Levels 45 to 80: drift more, with some mistakes |
-| 150cc | 100% | Level 100: always at their best |
+| 150cc | 100% | Levels 70 to 100: strong, with few mistakes |
 | n150cc | 100% | Driven by neural networks, one trained for each Prototype Cup track and Sunway Loop. A general network drives on Key Lime Causeway, and the 150cc driver on Redwood Ramble, Pelican Coast and Columbia Cloudburst |
 
 In 50cc, 100cc and 150cc the rivals are the same driver, which plans about two seconds ahead several times a second. A level from 0 to 100 says how well it drives. No rival ever has a slower or faster kart than you could.
@@ -142,6 +142,10 @@ Drive through an item box to get one.
 When you hit somebody you hear it, and catching several racers with one power-up shows a count such as x2 or x3.
 
 A sign behind your kart warns you about shots coming from behind, and about star riders catching up.
+
+## Boost strips
+
+A strip launches you the way its arrows point. That works in reverse too: if you back onto a strip in the direction of its arrows, it launches you backwards, unless you are holding only the gas.
 
 ## Bumping
 

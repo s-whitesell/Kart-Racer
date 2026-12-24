@@ -75,7 +75,7 @@
       const jump = !r.flight && inGap(r.s, r.d);
       if (jump) {
         const room = jump.far - r.s, full = !jump.alley || r.boost > 0 || r.star > 0 || r.v > SURE; if (!jump.alley) r.v = Math.max(r.v, 24);
-        const time = Math.max(jump.alley ? 1.3 : 0.8, (room + (jump.alley ? 9 : 5)) / Math.max(12, r.v));
+        const time = Math.max(jump.alley ? 1.3 : 0.8, (room + (jump.alley ? 9 : 5)) / Math.max(12, Math.abs(r.v)));
         r.flight = jump; r.climb = full ? GRAVITY * time / 2 - (jump.alley ? jump.high / time : 0) : 8.5; r.y = r.py; r.drift = r.charge = 0; if (full) r.boost = Math.max(r.boost, time);
         if (r.isPlayer) race.events.push('hop');
       }
@@ -100,7 +100,7 @@
       const dx = r.x - p.x, dz = r.z - p.z, reach = p.r + 1.3, far = Math.hypot(dx, dz); if (far >= reach || far < 0.01) continue;
       const nx = dx / far, nz = dz / far, into = -(Math.sin(r.vh) * nx + Math.cos(r.vh) * nz) * r.v;
       r.x = p.x + nx * reach; r.z = p.z + nz * reach;
-      if (into > 3) { r.v *= 1 - 0.4 * into / Math.max(1, r.v); r.kx += nx * into * 0.35; r.kz += nz * into * 0.35; if (!r.bump) { r.bump = 0.3; if (r.isPlayer) race.events.push('bump'); } }
+      if (into > 3) { r.v *= 1 - 0.4 * into / Math.max(1, Math.abs(r.v)); r.kx += nx * into * 0.35; r.kz += nz * into * 0.35; if (!r.bump) { r.bump = 0.3; if (r.isPlayer) race.events.push('bump'); } }
     }
   }
 

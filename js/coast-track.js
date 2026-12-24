@@ -69,7 +69,7 @@
     function gaps(race, r, p) {
       const g = !r.flight && gapAt(r.s, r.d);
       if (g) {
-        const room = g.far - r.s, full = r.boost > 0 || r.star > 0 || r.v > JUMP, time = Math.max(0.9, (room + 6) / Math.max(12, r.v * race.pace));      // a kart covers v * pace metres a second
+        const room = g.far - r.s, full = r.boost > 0 || r.star > 0 || r.v > JUMP, time = Math.max(0.9, (room + 6) / Math.max(12, Math.abs(r.v) * race.pace));      // a kart covers v * pace metres a second
         r.flight = g; r.climb = full ? GRAVITY * time / 2 - g.high / time : 5; r.y = r.py; r.drift = r.charge = 0; if (full) r.boost = Math.max(r.boost, time); if (r.isPlayer) race.events.push('hop');
       }
       if (!r.flight) return;

@@ -26,8 +26,8 @@ You need an internet connection, because three.js (version 0.160.0) and the font
 | Steer | <kbd>←</kbd> <kbd>→</kbd> or <kbd>A</kbd> <kbd>D</kbd> |
 | Brake, reverse | <kbd>↓</kbd> or <kbd>S</kbd> |
 | Drift | Hold <kbd>Space</kbd> or <kbd>Shift</kbd> in a bend, and let go for a boost |
-| Use a power-up | <kbd>Q</kbd> |
-| Throw it behind you | <kbd>Q</kbd> while holding <kbd>↓</kbd> or <kbd>E</kbd> |
+| Use a power-up | <kbd>Q</kbd>, <kbd>C</kbd> or left click |
+| Throw it behind you | The same, while holding <kbd>↓</kbd> or <kbd>E</kbd> |
 | Look behind | <kbd>E</kbd> |
 | Pause, or switch between km/h and mi/h | <kbd>P</kbd> or <kbd>Esc</kbd> |
 | Mute | <kbd>M</kbd> |

@@ -77,7 +77,7 @@
         if (far >= reach || far < 0.01) continue;
         const nx = dx / far, nz = dz / far, into = -(Math.sin(r.vh) * nx + Math.cos(r.vh) * nz) * r.v;
         r.x = p.x + nx * reach; r.z = p.z + nz * reach;
-        if (into > 3) { r.v *= 1 - 0.4 * into / Math.max(1, r.v); r.kx += nx * into * 0.35; r.kz += nz * into * 0.35; if (!r.bump) { r.bump = 0.3; if (r.isPlayer) race.events.push('bump'); } }
+        if (into > 3) { r.v *= 1 - 0.4 * into / Math.max(1, Math.abs(r.v)); r.kx += nx * into * 0.35; r.kz += nz * into * 0.35; if (!r.bump) { r.bump = 0.3; if (r.isPlayer) race.events.push('bump'); } }
       }
     }
     me = null;

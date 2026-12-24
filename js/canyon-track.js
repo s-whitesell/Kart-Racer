@@ -76,7 +76,7 @@
     settle(race, r, p) {
       const over = r.d > 22 && r.s > JUMP.lip && r.s < JUMP.far;
       if (over && !r.leap) {                                       // off the end of the ramp. With a boost (or a star) it is always far enough
-        const room = JUMP.far - r.s, time = Math.max(1.5, (room + 9) / Math.max(12, r.v)), full = r.boost > 0 || r.star > 0 || r.v > 46;
+        const room = JUMP.far - r.s, time = Math.max(1.5, (room + 9) / Math.max(12, Math.abs(r.v))), full = r.boost > 0 || r.star > 0 || r.v > 46;
         r.leap = 1; r.rise = full ? FALL * time / 2 - JUMP.high / time : 9; r.y = r.py; r.drift = r.charge = 0;
         if (full) r.boost = Math.max(r.boost, time);
         if (r.isPlayer) race.events.push('hop');

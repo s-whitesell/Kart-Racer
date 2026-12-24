@@ -8,7 +8,7 @@
   /* Tuning (metres, seconds, m/s), exported as Race.K */
   const K = {
     // driving. The planning driver (planner.js) imagines its next seconds with these same numbers, so change them here and nowhere else
-    TOP: 45, PULL: 25, DRAG: 16, BOOST: 1.32, BOOST_PULL: 60, BOOST_ONE: 0.65, BOOST_TWO: 1.25,      // top speed and pull at 150cc, how fast extra speed fades; a boost: times top speed, its pull, seconds for a small and a big one
+    TOP: 45, PULL: 25, DRAG: 16, BOOST: 1.32, BOOST_PULL: 60, BOOST_LAUNCH: 130, BOOST_ONE: 0.65, BOOST_TWO: 1.25,      // top speed and pull at 150cc, how fast extra speed fades; a boost: times top speed, its pull, its pull out of reverse, seconds for a small and a big one
     TURN: 1.36, STIFF: 0.22, GRIP: 11, SLIDE: 5, DRIFT_TURN: 0.95, DRIFT_LEAN: 0.62, DRIFT_STEER: 0.25, DRIFT_MIN: 20, DRIFT_END: 16,       // steering, how much of it goes at speed, how fast the kart follows its nose without and with a drift; a drift: its turn, what steering adds, and what it takes to start and to keep
     DRAFT_NEAR: 2.5, DRAFT_FAR: 26, DRAFT_SIDE: 1.9, DRAFT_ANGLE: 0.4, DRAFT_MIN: 22, DRAFT_UP: 2.5, DRAFT_HOLD: 1.5, DRAFT_DOWN: 0.4, DRAFT_TOP: 0.12, DRAFT_PULL: 0.8,
     KNOCK: 1.15, KNOCK_MAX: 13, KNOCK_FADE: 6, SOLID: 6.5, STUN_MIN: 0.3, STUN_MAX: 0.8, STUN_REST: 0.9, STUN_STEER: 0.35, STUN_YAW: 0.55,
@@ -68,7 +68,7 @@
       const r = {
         ...e, stats: { ...e.stats, speed: e.stats.speed * speed, accel: e.stats.accel * speed }, id: i, x: p.x, z: p.z, y: pr.y, h: p.h, vh: p.h, v: 0, idx: pr.i, s: pr.s, d: pr.d,
         vy: 0, high: 0, leap: false, progress: pr.s - L,        // signed distance raced; negative until the start line is crossed
-        laps: 0, finishTime: null, steer: 0, boost: 0, drift: 0, charge: 0, hop: 0, bump: 0, thumps: [], paid: [], wrong: 0, help: false,
+        laps: 0, finishTime: null, steer: 0, boost: 0, rear: false, drift: 0, charge: 0, hop: 0, bump: 0, thumps: [], paid: [], wrong: 0, help: false,
         draft: 0, draftFrom: -1, draftHold: 0, kx: 0, kz: 0, stun: 0, steady: 0, yaw: 0, rail: 0,
         spin: 0, spinDir: 1, safe: 0, held: null, roll: 0, lucky: 1, star: 0, use: 0, starUse: 0, shield: 0, gold: false, guard: 0, guardFrom: null, guardRest: 0, shots: 0, cannon: 0, reload: 0, pressed: false, braking: false, aiming: false,
         input: { steer: 0, gas: false, brake: false, drift: false, item: false, back: false },
@@ -131,7 +131,7 @@
     race.log?.hit(r, what, by, use);
     credit(race, r, by, use);
     r.spin = K.SPIN; r.spinDir = race.rand() < 0.5 ? -1 : 1;
-    r.drift = r.charge = r.boost = r.stun = r.draft = r.draftHold = 0;
+    r.rear = false; r.drift = r.charge = r.boost = r.stun = r.draft = r.draftHold = 0;
     fx(race, 'spin', r, r.id, 1);
     if (r.isPlayer) race.events.push('spin');
   }
@@ -192,9 +192,11 @@
     r.muddy = r.soil === 2;
     if (r.wet && r.star <= 0 && r.boost <= 0) { top *= 0.74; drag = 36; }                      // axle-deep in a wave (elements.js)
     const pull = K.PULL * stats.accel * (1 + K.DRAFT_PULL * r.draft) * (r.star > 0 ? K.STAR_PULL : 1);
-    if (brake && r.boost <= 0) r.v += (r.v > 0 ? -46 : r.v > -13 ? -16 : 0) * DT;
+    if (r.rear && (driven(r) || r.boost <= 0 || input.gas && !input.brake)) r.rear = false;
+    if (r.rear) r.v = Math.max(-top, r.v - K.BOOST_LAUNCH * DT);                                  // launched backwards, for whoever reversed over a strip the way it points
+    else if (brake && r.boost <= 0) r.v += (r.v > 0 ? -46 : r.v > -13 ? -16 : r.v < -14 ? 24 : 0) * DT;
     else if (r.v > top) r.v = Math.max(top, r.v - drag * DT);
-    else if (input.gas || r.boost > 0) r.v = Math.min(top, r.v + (r.v < 0 ? 50 : (r.boost > 0 ? K.BOOST_PULL : pull * (1.12 - r.v / top))) * DT);
+    else if (input.gas || r.boost > 0) r.v = Math.min(top, r.v + (r.v < 0 ? (r.boost > 0 ? K.BOOST_LAUNCH : 50) : (r.boost > 0 ? K.BOOST_PULL : pull * (1.12 - r.v / top))) * DT);
     else r.v -= Math.sign(r.v) * Math.min(Math.abs(r.v), 9 * DT);
 
     // Drift: hold while turning, release for a boost
@@ -208,7 +210,7 @@
     }
     r.hop = Math.max(0, r.hop - DT); r.bump = Math.max(0, r.bump - DT);
 
-    const grip = clamp(Math.abs(r.v) / 12, 0, 1) * Math.sign(r.v), ease = 1 - K.STIFF * clamp(r.v / 60, 0, 1);
+    const grip = clamp(Math.abs(r.v) / 12, 0, 1) * Math.sign(r.v), ease = 1 - K.STIFF * clamp((r.v < -14 ? -r.v : r.v) / 60, 0, 1);
     const turn = r.drift ? r.drift * (K.DRIFT_TURN + K.DRIFT_LEAN * r.steer * r.drift) : r.steer * K.TURN;
     r.h = wrapAngle(r.h + (turn * stats.handling * ease * (r.stun > 0 ? K.STUN_STEER : 1) * (r.leap ? K.AIR_STEER : 1) + (r.stun > 0 ? r.yaw : 0)) * grip * DT);
     r.vh = wrapAngle(r.vh + wrapAngle(r.h - r.vh) * (r.drift ? K.SLIDE : K.GRIP) * (r.slick ? 0.3 : 1) * DT);
@@ -335,7 +337,7 @@
     /* Taken fast, a knoll throws the kart up a little, which is only for show. Off the end of a ramp it really flies: r.high is how far its wheels
        are off the ground, and until it is down again it can hardly be steered and nothing down there touches it */
     if (field && field.along(p.s) < 1) {
-      for (const m of field.ramps) { const lip = m.s + m.long; if (step > 0 && step < 3 && p.s > lip && p.s - step <= lip && Math.abs(p.d - m.d) < m.wide && r.v > 8) { r.vy = r.v * Math.cos(r.vh - at(p.s).h) * m.high / m.long; r.y = p.y + m.high; r.leap = true; if (r.isPlayer) race.events.push('hop'); } }
+      for (const m of field.ramps) { const lip = m.s + m.long; if (step > 0 && step < 3 && p.s > lip && p.s - step <= lip && Math.abs(p.d - m.d) < m.wide && Math.abs(r.v) > 8) { r.vy = r.v * Math.cos(r.vh - at(p.s).h) * m.high / m.long; r.y = p.y + m.high; r.leap = true; if (r.isPlayer) race.events.push('hop'); } }
       if (!r.leap) r.vy = (p.y - r.y) / DT > r.vy - K.FALLING * DT ? Math.min(12, (p.y - r.y) / DT) : r.vy - K.FALLING * DT; else r.vy -= K.FALLING * DT;
       r.y = Math.max(p.y, r.y + r.vy * DT); if (!r.leap && r.y - p.y > 2) { r.y = p.y + 2; r.vy = Math.min(r.vy, 0); }
       if (r.leap && r.y <= p.y) { r.leap = false; fx(race, 'thud', r, r.id, 1); }
@@ -351,6 +353,7 @@
     if (r.spin <= 0) for (const q of pads) if (Math.abs(p.s - q.s) < 5 && onPad(q, p.s - q.s, p.d - q.d)) {
       if (r.boost < 0.9 && r.isPlayer) race.events.push('boost');
       r.boost = Math.max(r.boost, 1);
+      r.rear = r.v < 0 && Math.cos(r.h - at(p.s).h - (q.turn || 0)) < 0;      // a strip launches along its arrows, also a kart that reverses onto it
     }
     // A rival facing backwards for a while slows down and swings round. A person only gets the message and may drive where they like
     if (r.wrong > 1.2 && driven(r)) r.help = true;
