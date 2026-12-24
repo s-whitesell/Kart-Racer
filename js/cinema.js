@@ -22,12 +22,13 @@
     const ray = new THREE.Raycaster(), from = new THREE.Vector3(), to = new THREE.Vector3(), aim = new THREE.Vector3(), spot = new THREE.Vector3();
     let shot = null, who = null, age = 0, turn = 0, side = 1, angle = 0, post = null, look = 0, bad = 0, checked = 0;
 
-    /* Anything solid between two places? */
-    function blocked(a, b) {
-      const dist = to.subVectors(b, a).length(); if (dist < 0.5) return false;
+    /* How far from one place towards another the first solid thing is; Infinity if nothing is in the way */
+    function hit(a, b) {
+      const dist = to.subVectors(b, a).length(); if (dist < 0.5) return Infinity;
       ray.set(a, to.divideScalar(dist)); ray.near = 0.2; ray.far = dist; ray.camera = camera;
-      return ray.intersectObject(solids(), true).some(h => h.object.visible && !h.object.isSprite);
+      return ray.intersectObject(solids(), true).find(h => h.object.visible && !h.object.isSprite)?.distance ?? Infinity;
     }
+    const blocked = (a, b) => hit(a, b) < Infinity;
     const body = (r, a) => ({ x: r.px + (r.x - r.px) * a, y: r.py + (r.y - r.py) * a, z: r.pz + (r.z - r.pz) * a });
     /* Keep a camera over the road, inside its edges */
     function stand(x, z, high, hint) {
@@ -89,7 +90,7 @@
       camera.fov = innerHeight > innerWidth ? Math.min(80, fov * 1.25) : fov; camera.updateProjectionMatrix();
       return who;
     }
-    return { update, start() { who = null; shot = null; turn = 0; }, get shot() { return shot; }, get who() { return who; } };
+    return { update, hit, start() { who = null; shot = null; turn = 0; }, get shot() { return shot; }, get who() { return who; } };
   }
   globalThis.Cinema = { create, SHOTS };
 }

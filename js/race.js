@@ -18,18 +18,23 @@
     TOSS: 2,                                                       // how long a vehicle hit by a star rider is off the road
     LOB: 0.7, LOB_AHEAD: 24, LOB_HIGH: 3, DROP: 0.3, DROP_BACK: 4, BANANA_R: 2.1, BANANA_BIKE: 1.7, FALL: 2, FALL_R: 1.5, FALL_BIKE: 1, BANANA_D: 13, BANANA_CAP: 24, LOW: 0.8, OWN_GRACE: 0.5, LOB_GRACE: 1.6,
     ROCKET: 82, ROCKET_R: 1.8, ROCKET_D: 14.3, ROCKET_LIFE: 10, ROCKET_START: 2.5,
-    ARC: Math.PI / 6, ARC_FAR: 88, ARC_BACK: 14, ARC_NEAR: 20, ARC_SPEED: 80, ARC_BACK_SPEED: 40, ARC_D: 11.5, BLAST: 7.5,
-    STAR: 7.5, STAR_TOP: 1.16, STAR_PULL: 1.8, STAR_KNOCK: 9, STAR_PLACE: 6, STAR_ODDS: 0.6,
-    SHIELD: 8, SHIELD_R: 2.7, RETURN_FLY: 0.9, RETURN_ROOM: 11,
+    ARC: Math.PI / 6, ARC_FAR: 88, ARC_BACK: 14, ARC_NEAR: 20, ARC_SPEED: 80, ARC_BACK_SPEED: 40, BACK_DELAY: 0.45, BACK_HIGH: 34, ARC_D: 11.5, BLAST: 7.5,
+    STAR: 7.5, STAR_TOP: 1.16, STAR_PULL: 1.8, STAR_KNOCK: 9, STAR_PLACE: 7,
+    SHIELD: 8, SHIELD_R: 2.7, GOLD_PLACE: 4, GUARD: 2, GUARD_REST: 0.6, GUARD_MIN: 2.5, GOLD_FADE: 1.5, GUARD_SLIDE: 16, RETURN_FLY: 0.9, RETURN_ROOM: 11,
     SHOTS: 4, CANNON: 10, RELOAD: 0.2, CANNON_PLACE: 4,            // the window opens on the first press; every press after that fires
     BALL_AHEAD: 34, BALL_BACK: 40, BALL_SIDE: 0.75, BALL_AIR: 1.8, BALL_R: 1.7, BALL_BIKE: 1.2, BALL_LOW: 2.7, BALL_BLAST: 3.2, BALL_KEEP: 0.92,
+    BODY_KART: [1.1, 0.75], BODY_BIKE: [0.9, 0.85],                // how vehicles meet each other: half as wide as the first number, with round ends centred this far ahead of and behind the middle
+    SHARE_MIN: 0.2, HIT: 0.35, HIT_REST: 0.9,                      // a solid hit: the least of it anybody takes, the speed it costs, and how long before the same two pay again
+    THUMP: 0.3, THUMP_MORE: 3,                                     // the same two show and sound a bump at most this often, unless the next blow is this much harder
     LONG: 0.6,                                                     // bananas and cannonballs meet a vehicle that is longer than it is wide: this far ahead of and behind its middle
     HOPS: [[0.75, 2.6], [0.55, 1.7], [0.42, 1]],                   // a cannonball's three arcs: seconds, height
   };
   /* What a box can hold for somebody in this place, with weights. 'lob' is the red rocket */
-  const odds = place => [['banana', 1], ['rocket', 1], ['lob', 1], ['shield', 1], ['cannon', place >= K.CANNON_PLACE ? 1 : 0], ['star', place >= K.STAR_PLACE ? K.STAR_ODDS : 0]];
+  /* From STAR_PLACE back every box is a gold one, and there is only ever a star in those */
+  const golds = (race, r) => standings(race).indexOf(r) + 1 >= K.STAR_PLACE;
+  const odds = place => place >= K.STAR_PLACE ? [['star', 1]] : [['banana', 1], ['rocket', 1], ['lob', 1], ['shield', place < K.GOLD_PLACE ? 1 : 0], ['golden', place >= K.GOLD_PLACE ? 1 : 0], ['cannon', place >= K.CANNON_PLACE ? 1 : 0]];
   function draw(race, r) {
-    const list = odds(standings(race).indexOf(r) + 1);
+    const list = odds(r.lucky);
     let left = race.rand() * list.reduce((sum, [, w]) => sum + w, 0);
     for (const [kind, w] of list) if (w && (left -= w) < 0) return kind;
     return 'banana';
@@ -59,9 +64,9 @@
       const r = {
         ...e, stats: { ...e.stats, speed: e.stats.speed * speed, accel: e.stats.accel * speed }, id: i, x: p.x, z: p.z, y: pr.y, h: p.h, vh: p.h, v: 0, idx: pr.i, s: pr.s, d: pr.d,
         vy: 0, high: 0, leap: false, progress: pr.s - L,        // signed distance raced; negative until the start line is crossed
-        laps: 0, finishTime: null, steer: 0, boost: 0, drift: 0, charge: 0, hop: 0, bump: 0, wrong: 0, help: false,
+        laps: 0, finishTime: null, steer: 0, boost: 0, drift: 0, charge: 0, hop: 0, bump: 0, thumps: [], paid: [], wrong: 0, help: false,
         draft: 0, draftFrom: -1, draftHold: 0, kx: 0, kz: 0, stun: 0, steady: 0, yaw: 0, rail: 0,
-        spin: 0, spinDir: 1, safe: 0, held: null, roll: 0, star: 0, shield: 0, shots: 0, cannon: 0, reload: 0, pressed: false, braking: false, aiming: false,
+        spin: 0, spinDir: 1, safe: 0, held: null, roll: 0, lucky: 1, star: 0, shield: 0, gold: false, guard: 0, guardFrom: null, guardRest: 0, shots: 0, cannon: 0, reload: 0, pressed: false, braking: false, aiming: false,
         input: { steer: 0, gas: false, brake: false, drift: false, item: false, back: false },
         ai: { mind: e.mind, tick: i },
       };
@@ -101,10 +106,11 @@
     if (r.steady > 0 || r.safe > 0 || r.spin > 0 || r.star > 0) return;
     r.stun = clamp(time, K.STUN_MIN, K.STUN_MAX); r.steady = r.stun + K.STUN_REST; r.yaw = yaw;
   }
-  function knock(r, x, z) {
+  function knock(r, x, z, share = 0.5) {                            // share: how much of a hit is theirs; the most it can shove them goes by that
     r.kx += x; r.kz += z;
     const k = Math.hypot(r.kx, r.kz);
-    if (k > K.KNOCK_MAX) { r.kx *= K.KNOCK_MAX / k; r.kz *= K.KNOCK_MAX / k; }
+    const most = K.KNOCK_MAX * 2 * share;
+    if (k > most) { r.kx *= most / k; r.kz *= most / k; }
   }
   const open = r => !r.fly && r.spin <= 0 && r.safe <= 0 && r.star <= 0;     // can be spun out right now
   function spinOut(race, r) {
@@ -113,6 +119,20 @@
     r.drift = r.charge = r.boost = r.stun = r.draft = r.draftHold = 0;
     fx(race, 'spin', r, r.id, 1);
     if (r.isPlayer) race.events.push('spin');
+  }
+
+  /* The golden shield also takes bumps: two from karts, or one from traffic, even with one kart's already taken. Then it flashes and goes,
+     still working until it has. Staying in touch with the same thing is one bump, however long it lasts. True if the racer is protected */
+  const golden = r => r.gold && r.shield > 0 && r.star <= 0;
+  function guard(race, r, from, cost) {
+    if (!golden(r)) return false;
+    const fresh = r.guardFrom !== from || r.guardRest <= 0;
+    r.guardFrom = from; r.guardRest = K.GUARD_REST;
+    if (!fresh) return true;
+    if (r.guard > 0 && (r.guard = Math.max(0, r.guard - cost)) === 0) r.shield = Math.min(r.shield, K.GOLD_FADE);
+    fx(race, 'guard', r, r.id, 1);
+    if (r.isPlayer) race.events.push('guard');
+    return true;
   }
 
   /* No control while spinning: the kart slides on along the road. Its heading stays drivable; only the renderer twirls it. */
@@ -181,18 +201,46 @@
     move(r);
   }
 
+  /* Where two vehicles are closest, going by their outlines: the way from a to b, and how deep they are into each other.
+     Each is a line along its nose with a radius around it. Null if they do not touch */
+  const contact = { nx: 0, nz: 0, over: 0, x: 0, z: 0 };
+  function touch(a, b) {
+    const [ra, la] = a.bike ? K.BODY_BIKE : K.BODY_KART, [rb, lb] = b.bike ? K.BODY_BIKE : K.BODY_KART;
+    const dx = b.x - a.x, dz = b.z - a.z, room = ra + rb;
+    if (dx * dx + dz * dz >= (room + la + lb) ** 2) return null;
+    const ax = Math.sin(a.h), az = Math.cos(a.h), bx = Math.sin(b.h), bz = Math.cos(b.h);
+    const dot = ax * bx + az * bz, along = dx * ax + dz * az, back = dx * bx + dz * bz, flat = 1 - dot * dot;
+    // t and u: the closest spots on the two lines. Side by side there are many, and the middle of the stretch they share is taken
+    let t = flat > 1e-4 ? clamp((along - back * dot) / flat, -la, la) : clamp((Math.max(-la, along - lb) + Math.min(la, along + lb)) / 2, -la, la);
+    const u = clamp(t * dot - back, -lb, lb);
+    t = clamp(along + u * dot, -la, la);
+    let nx = dx + bx * u - ax * t, nz = dz + bz * u - az * t, dist = Math.hypot(nx, nz);
+    const over = room - dist;
+    if (over <= 0) return null;
+    if (dist < 1e-3) { nx = dx; nz = dz; dist = Math.hypot(dx, dz) || 0.01; }      // right through each other: apart by their middles
+    contact.nx = nx /= dist; contact.nz = nz /= dist; contact.over = over;
+    contact.x = a.x + ax * t + nx * ra; contact.z = a.z + az * t + nz * ra;
+    return contact;
+  }
+
+  /* How hard a vehicle hits: its weight, and its speed squared. Of a bump, each takes the share that the other one brings,
+     so two alike are hit alike, and the heavier or faster one passes more of it on */
+  const force = r => r.stats.weight * Math.max(10, Math.abs(r.v)) ** 2;
+  const share = (a, b) => clamp(force(b) / (force(a) + force(b)), K.SHARE_MIN, 1 - K.SHARE_MIN);
+
   function collide(race) {
     const rs = race.racers;
     for (let i = 0; i < rs.length; i++) for (let j = i + 1; j < rs.length; j++) {
-      const a = rs[i], b = rs[j], dx = b.x - a.x, dz = b.z - a.z, dist = Math.hypot(dx, dz) || 0.01, over = 2 * RADIUS - dist;
-      if (over <= 0 || Math.abs(a.y - b.y) > 3) continue;       // one road may pass over another
-      const nx = dx / dist, nz = dz / dist, bowled = (a.star > 0) !== (b.star > 0), wa = bowled ? (a.star > 0 ? 0 : 1) : b.stats.weight / (a.stats.weight + b.stats.weight);
-      a.x -= nx * over * wa; a.z -= nz * over * wa; b.x += nx * over * (1 - wa); b.z += nz * over * (1 - wa);
+      const a = rs[i], b = rs[j];
+      if (Math.abs(a.y - b.y) > 3 || !touch(a, b)) continue;     // one road may pass over another
+      const { nx, nz, over, x, z } = contact, bowled = (a.star > 0) !== (b.star > 0), wa = bowled ? (a.star > 0 ? 0 : 1) : share(a, b);
+      const ga = golden(a), gb = golden(b), sep = bowled || ga === gb ? wa : ga ? 0 : 1;        // a golden shield is not pushed aside
+      a.x -= nx * over * sep; a.z -= nz * over * sep; b.x += nx * over * (1 - sep); b.z += nz * over * (1 - sep);
       if (bowled) {                                                // a star rider is not even slowed down
         const o = a.star > 0 ? b : a, way = o === b ? 1 : -1;
-        if (open(o)) {
+        if (open(o) && !guard(race, o, a === o ? b : a, 1)) {
           knock(o, nx * way * K.STAR_KNOCK, nz * way * K.STAR_KNOCK); spinOut(race, o);
-          fx(race, 'bump', { x: a.x + nx * RADIUS, y: a.y, z: a.z + nz * RADIUS }, o.id, 1);
+          fx(race, 'bump', { x, y: a.y, z }, o.id, 1);
           if (a.isPlayer || b.isPlayer) race.events.push('bump');
         }
         continue;
@@ -202,18 +250,26 @@
       const closing = Math.min(25, pa - pb);
       if (closing <= 0) continue;
       const wb = 1 - wa, solid = closing > K.SOLID, kick = closing * K.KNOCK * 2;
-      a.v -= closing * wa * 0.6 * (sa * nx + ca * nz); b.v += closing * wb * 0.6 * (sb * nx + cb * nz);
-      knock(a, -nx * kick * wa, -nz * kick * wa); knock(b, nx * kick * wb, nz * kick * wb);
+      if (closing > K.GUARD_MIN) { guard(race, a, b, 1); guard(race, b, a, 1); }
+      const na = sa * nx + ca * nz, nb = sb * nx + cb * nz, pass = solid && na * nb > 0 ? 0 : 0.6;      // in line they also pass speed on, except in a solid hit from behind, which would pay off for the one in front
+      if (!ga) { a.v -= closing * wa * pass * na * Math.abs(nb); knock(a, -nx * kick * wa, -nz * kick * wa, wa); }
+      if (!gb) { b.v += closing * wb * pass * nb * Math.abs(na); knock(b, nx * kick * wb, nz * kick * wb, wb); }
       if (solid) {
-        const hitter = pa + pb > 0 ? a : b;                        // whoever drove into it pays extra
-        if (hitter.v > 10) hitter.v = Math.max(10, hitter.v - closing * 0.35);
+        if (!(race.time - a.paid[b.id] < K.HIT_REST)) {            // both pay for it in speed
+          a.paid[b.id] = race.time;
+          for (const [r, part] of [[a, wa], [b, wb]]) if (r.v > 10 && r.safe <= 0 && !golden(r)) r.v = Math.max(10, r.v - closing * K.HIT * 2 * part);
+        }
         const time = K.STUN_MIN + (closing - K.SOLID) * 0.045;
-        a.drift = a.charge = b.drift = b.charge = 0;
+        if (!ga) a.drift = a.charge = 0;
+        if (!gb) b.drift = b.charge = 0;
         // each kart's nose is pushed away from the blow
-        stun(a, time * 2 * wa, -Math.sign(nx * ca - nz * sa) * K.STUN_YAW); stun(b, time * 2 * wb, Math.sign(nx * cb - nz * sb) * K.STUN_YAW);
+        if (!ga) stun(a, time * 2 * wa, -Math.sign(nx * ca - nz * sa) * K.STUN_YAW);
+        if (!gb) stun(b, time * 2 * wb, Math.sign(nx * cb - nz * sb) * K.STUN_YAW);
       }
-      if (closing > 2.5 && !a.bump && !b.bump) {
-        fx(race, 'bump', { x: a.x + nx * RADIUS, y: a.y, z: a.z + nz * RADIUS }, a.isPlayer ? a.id : b.isPlayer ? b.id : a.id, Math.min(1, closing / 14));
+      const last = a.thumps[b.id];
+      if (closing > 2.5 && (!last || race.time - last.time > K.THUMP || closing > last.closing + K.THUMP_MORE)) {
+        a.thumps[b.id] = { time: race.time, closing };
+        fx(race, 'bump', { x, y: a.y, z }, a.isPlayer ? a.id : b.isPlayer ? b.id : a.id, Math.min(1, closing / 14));
         if (a.isPlayer || b.isPlayer) race.events.push('bump');
       }
       a.bump = b.bump = 0.3;
@@ -301,7 +357,7 @@
         if (b.wait > 0 || dx * dx + dz * dz > K.BOX_R * K.BOX_R) continue;
         b.wait = K.BOX_WAIT;
         fx(race, 'boxpop', b, r.id, 1);
-        if (!r.held && r.roll <= 0) { r.roll = K.ROLL; if (r.isPlayer) race.events.push('box'); }
+        if (!r.held && r.roll <= 0) { r.roll = K.ROLL; r.lucky = standings(race).indexOf(r) + 1; if (r.isPlayer) race.events.push('box'); }
       }
       return;
     }
@@ -321,13 +377,15 @@
     const w = sides(land), d = clamp(land.d, w.lo + HALF - K.ARC_D, w.hi - HALF + K.ARC_D), q = point(land.s, d);
     return { x: q.x, z: q.z, y: land.y, s: land.s, d, idx: land.i };
   }
-  /* The red rocket: up at 30 degrees, over karts and rails, down on its landing spot. Nothing touches it on the way. */
+  const airtime = (far, back) => Math.max(0.3, far / (back ? K.ARC_BACK_SPEED : K.ARC_SPEED)) + (back ? K.BACK_DELAY : 0);
+  /* The red rocket: up at 30 degrees, over karts and rails, down on its landing spot. Nothing touches it on the way.
+     Thrown behind, it climbs steeply and takes that much longer to come down. */
   function lob(race, r, back) {
     const to = aim(r, back), way = back ? -1 : 1, x = r.x + Math.sin(r.h) * K.ROCKET_START * way, z = r.z + Math.cos(r.h) * K.ROCKET_START * way;
-    const far = Math.hypot(to.x - x, to.z - z), fly = Math.max(0.3, far / (back ? K.ARC_BACK_SPEED : K.ARC_SPEED));
+    const far = Math.hypot(to.x - x, to.z - z), fly = airtime(far, back);
     return {
       id: race.nextItem++, kind: 'lob', x, z, y: r.y, h: Math.atan2(to.x - x, to.z - z), vx: (to.x - x) / fly, vz: (to.z - z) / fly, air: 0.6, age: 0, owner: r.id,
-      life: Infinity, fly, idx: to.idx, s: to.s, d: to.d, ox: x, oz: z, hush: 0, from: { x, y: r.y, z, s: r.s, d: r.d }, to, high: far * Math.tan(K.ARC),       // s, d: where it will land
+      life: Infinity, fly, idx: to.idx, s: to.s, d: to.d, ox: x, oz: z, hush: 0, from: { x, y: r.y, z, s: r.s, d: r.d }, to, high: back ? K.BACK_HIGH : far * Math.tan(K.ARC),       // s, d: where it will land
     };
   }
   /* Everyone inside the blast spins, the thrower of a red rocket included; bananas there are blown away */
@@ -445,7 +503,8 @@
 
   /* Star, shield and cannon run out by themselves, spinning or not */
   function timers(r) {
-    r.star = Math.max(0, r.star - DT); r.shield = Math.max(0, r.shield - DT); r.reload = Math.max(0, r.reload - DT);
+    r.star = Math.max(0, r.star - DT); r.shield = Math.max(0, r.shield - DT); r.guardRest = Math.max(0, r.guardRest - DT); r.reload = Math.max(0, r.reload - DT);
+    if (r.shield <= 0) { r.gold = false; r.guard = 0; r.guardFrom = null; }
     if (r.cannon > 0 && (r.cannon -= DT) <= 0) { r.cannon = r.shots = 0; r.held = null; }
   }
   /* Items worked by the racer rather than thrown. True if the press has been dealt with */
@@ -458,7 +517,8 @@
     } else {
       if (kind === 'cannon') { r.cannon = K.CANNON; r.shots = K.SHOTS; r.reload = K.RELOAD; }
       else if (kind === 'star') { r.star = K.STAR; r.stun = 0; r.held = null; }
-      else if (kind === 'shield') { r.shield = K.SHIELD; r.held = null; }
+      else if (kind === 'golden') { r.shield = K.SHIELD; r.gold = true; r.guard = K.GUARD; r.guardFrom = null; r.held = null; }
+      else if (kind === 'shield') { r.shield = K.SHIELD; r.gold = r.guard > 0; r.held = null; }      // one more on top of a golden shield keeps it golden
       else return false;
       fx(race, kind, r, r.id, 1);
       if (r.isPlayer) race.events.push(kind);
@@ -508,7 +568,7 @@
       if (r.high > 1.2) return;                                    // clean over it
       startle(race, t.car);
       if (t.car.soft) { r.v *= r.star > 0 || r.boost > 0 ? 0.95 : 0.75; fx(race, 'bump', r, r.id, 0.5); if (r.isPlayer) race.events.push('bump'); return; }
-      if (!open(r)) return;
+      if (!open(r) || guard(race, r, t.car, K.GUARD)) return;
       fx(race, 'bump', { x: r.x - t.nx * RADIUS, y: r.y, z: r.z - t.nz * RADIUS }, r.id, 1);
       if (r.isPlayer) race.events.push('bump');
       spinOut(race, r); r.v = Math.min(r.v, 22);
@@ -518,6 +578,7 @@
     if (r.star > 0) { t.car.toss = K.TOSS; t.car.wreck = false; fx(race, 'bump', r, r.id, 1); if (r.isPlayer) race.events.push('bump'); return; }      // rainbow riders send it flying
     const { car, nx, nz, deep, side } = t, cos = Math.cos(car.h), sin = Math.sin(car.h);
     r.x += nx * deep; r.z += nz * deep;
+    if (r.spin <= 0 && r.safe <= 0 && guard(race, r, car, K.GUARD)) { r.x += cos * side * K.GUARD_SLIDE * DT; r.z -= sin * side * K.GUARD_SLIDE * DT; return; }      // glances off along its side at full speed
     const into = -((Math.sin(r.vh) * r.v + r.kx - car.vx) * nx + (Math.cos(r.vh) * r.v + r.kz - car.vz) * nz);
     if (r.spin <= 0 && r.safe <= 0) {
       knock(r, nx * 5 + cos * side * 7, nz * 5 - sin * side * 7);
@@ -676,5 +737,5 @@
     p.ai.mind = mind; race.over = false; race.running = true;
   }
 
-  globalThis.Race = { create, goOn, step, standings, board, aim, backward, odds, spinOut, knock, fx, LAPS, DT, K };
+  globalThis.Race = { create, goOn, step, airtime, standings, board, aim, backward, odds, golds, spinOut, knock, fx, LAPS, DT, K };
 }

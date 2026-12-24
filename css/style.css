@@ -45,7 +45,9 @@ h2{font-size:clamp(26px,5vmin,44px);line-height:1.05}
 #lapsign{position:absolute;left:16px;top:16px;background:var(--sign);color:#fff;border:3px solid #fff;box-shadow:0 0 0 3px var(--sign);border-radius:12px;padding:8px 16px 4px;width:150px}
 #lap{font-size:28px;line-height:1;display:block}
 time{font-variant-numeric:tabular-nums;font-weight:800;font-size:17px}
-#ranks{position:absolute;left:13px;top:108px;width:182px}
+/* The order of all nine is for watching only: a driver sees their own place */
+#ranks{display:none;position:absolute;left:13px;top:108px;width:182px}
+[data-spectate]:is([data-screen=watch],[data-screen=paused]) #ranks{display:block}
 #order{list-style:none;padding:0;display:grid;gap:3px}
 #order li{display:grid;grid-template-columns:23px 26px minmax(0,1fr) auto;gap:5px;align-items:center;background:rgba(255,255,255,.86);border-radius:8px;padding:1px 8px 1px 2px;font-size:13px;font-weight:800;line-height:1;height:27px}
 #order li.me{background:var(--yel)}
@@ -86,6 +88,11 @@ kbd{font:800 14px Overpass,sans-serif;background:#fff;color:var(--ink);text-shad
 #board img{width:38px;height:38px;object-fit:contain}
 #board strong{font-weight:800;display:block}#board small{font-size:13px;font-weight:600}
 #board span:last-child{font-variant-numeric:tabular-nums;font-weight:800;text-align:right;font-size:15px}
+#board b.gain{color:var(--yel);font-size:17px;padding:3px 0 0;min-width:1.9em;text-align:right}#board .me b.gain{color:var(--ink)}#board li.scored{grid-template-columns:48px 38px minmax(0,1fr) auto auto}
+#board li.scored>:last-child{min-width:2ch}#board .total{font:400 25px/1 "Lilita One",sans-serif!important;padding-top:3px}
+#tabs{display:grid;grid-template-columns:1fr 1fr;background:var(--deep);border-radius:12px;padding:4px}#tabs[hidden]{display:none}
+#tabs button{background:none;color:#fff;border:0;border-radius:9px;font-size:16px;font-weight:800;padding:8px 6px 6px}#tabs [aria-pressed=true]{background:#fff;color:var(--ink)}
+#resulthead .trophy{vertical-align:-.12em;margin-right:.25em}#resulthead .silver{fill:#dfe7ee}#resulthead .bronze{fill:#e39a5a}
 #result .row{gap:9px;align-items:center}#result .row button{padding-inline:12px;font-size:16px}#result .row .go{font-size:20px}
 /* Scoreboard put away: a bar at the bottom, and the live order at the side */
 [data-screen=result][data-watch] #hud{display:block;pointer-events:none}
@@ -93,7 +100,7 @@ kbd{font:800 14px Overpass,sans-serif;background:#fff;color:var(--ink);text-shad
 [data-watch] #ranks{top:16px;width:206px;display:block}
 [data-watch] #result{align-items:end!important;justify-items:center!important;pointer-events:none}
 [data-watch] #result .card{width:auto;padding:10px 16px;animation:none;pointer-events:auto}
-[data-watch] :is(#board,#resultnote,#resulthead){display:none}[data-watch] .row{margin:0}
+[data-watch] :is(#board,#tabs,#resultnote,#resulthead){display:none!important}[data-watch] .row{margin:0}
 .row{display:flex;gap:14px;justify-content:center;flex-wrap:wrap;margin-top:6px}.row .plain{color:var(--ink)}
 
 /* Touch driving */
@@ -117,13 +124,13 @@ kbd{font:800 14px Overpass,sans-serif;background:#fff;color:var(--ink);text-shad
   #keys{inset:58px 190px auto 160px;font-size:13px;line-height:1.9}#speed{display:none}
   #ranks{width:116px}#order li{grid-template-columns:20px 26px minmax(0,1fr);height:26px}#order li span{display:none}
   #lapsign{width:130px;padding:8px 12px 4px}#lap{font-size:23px}
-  #result .card{padding:14px 12px}#board li{grid-template-columns:38px 34px minmax(0,1fr) auto;gap:6px;padding:2px 10px 2px 8px;min-height:40px}#board b{font-size:18px}#board small{display:none}#board span:last-child{font-size:14px}
+  #result .card{padding:14px 12px}#board li,#board li.scored{grid-template-columns:38px 34px minmax(0,1fr) auto auto;gap:6px;padding:2px 10px 2px 8px;min-height:40px}#board b{font-size:18px}#board small{display:none}#board span:last-child{font-size:14px}
 }
 @media (max-height:680px){
-  #result{padding-block:9px!important}#result .card{gap:5px;padding:8px 16px}#resultnote,#board small{display:none}#board{gap:2px}#board li{min-height:27px;padding-block:0;font-size:14px}#board img{height:26px}#board b{font-size:17px;padding:2px 0 1px}.row{margin:0}#result h2{font-size:22px}#result button{padding-block:2px}
+  #result{padding-block:9px!important}#result .card{gap:5px;padding:8px 16px}#resultnote,#board small{display:none}#board{gap:2px}#board li{min-height:27px;padding-block:0;font-size:14px}#board img{height:26px}#board b{font-size:17px;padding:2px 0 1px}#board .total{font-size:19px!important}#board li.scored b.gain{font-size:15px}#tabs{padding:2px}#tabs button{padding:3px 6px 1px;font-size:14px}.row{margin:0}#result h2{font-size:22px}#result button{padding-block:2px}
 }
 @media (max-height:520px){
-  #ranks{display:none}#place{bottom:10px}#place b{font-size:72px}
+  #hud #ranks{display:none}[data-watch] #hud #ranks{display:block}#place{bottom:10px}#place b{font-size:72px}
   .tiles button{max-height:24vh}.six button{max-height:22vh}.side{gap:8px}#stats{padding:6px 14px;gap:2px 12px;font-size:13px}.go{font-size:20px;padding:4px 22px}
   .twelve button{max-height:20vh}.tiles{gap:7px}.pick{padding-block:10px!important}
 }
@@ -182,17 +189,23 @@ kbd{font:800 14px Overpass,sans-serif;background:#fff;color:var(--ink);text-shad
 [data-spectate] #cups .sign:hover{transform:none;border-color:#fff}
 #modes .spectate{grid-column:1/-1;padding:14px 20px 12px}#modes .spectate b{font-size:clamp(28px,5vmin,44px)}
 #star{display:none}
-[data-spectate] #star{display:grid;grid-template-columns:auto auto auto auto;gap:4px 12px;align-items:center;position:absolute;left:50%;bottom:max(14px,env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--sign);color:#fff;border:3px solid #fff;box-shadow:0 0 0 3px var(--sign);border-radius:16px;padding:8px 10px}
+[data-spectate] #star{display:grid;grid-template-columns:repeat(5,auto);gap:4px 12px;align-items:center;position:absolute;left:50%;bottom:max(14px,env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--sign);color:#fff;border:3px solid #fff;box-shadow:0 0 0 3px var(--sign);border-radius:16px;padding:8px 10px}
 #star button{width:52px;height:52px;border-radius:12px;background:#fff;color:var(--ink);border:3px solid var(--ink);font-size:20px;padding:0;touch-action:manipulation}
 #star button:hover{background:var(--yel)}
 #star img{width:54px;height:54px;object-fit:contain}
 #star div{display:grid;grid-template-columns:auto auto;gap:0 10px;align-items:center;justify-content:start;width:168px;line-height:1.1}
 #star b{font:400 32px/1 "Lilita One",sans-serif;color:var(--yel);grid-row:1/3;min-width:1.9em}
 #star strong{font-weight:900;font-size:18px}#star small{font-weight:600;font-size:13px}
-#star p{grid-column:1/-1;text-align:center;font-size:13px;font-weight:800;margin:0}#star kbd{font-size:12px;padding:3px 6px 1px;margin-left:4px}
+#star button svg{display:block;width:34px;height:28px;margin:auto}#star [aria-pressed=true]{background:var(--yel);box-shadow:0 0 0 3px var(--yel)}#star [aria-pressed=true] circle{fill:var(--red)}
+.look{display:block}[data-cine] .look,#keys.gone~#star p{display:none}[data-screen=watch]:not([data-cine]) #view{touch-action:none}
+#star p{grid-column:1/-1;width:0;min-width:100%;line-height:1.5;text-align:center;font-size:13px;font-weight:800;margin:0}#star kbd{font-size:12px;padding:3px 6px 1px;margin-left:4px}
 [data-spectate] :is(#item,#place,#speed,#keys,#touch){display:none!important}
 [data-spectate][data-screen=result] #hud{display:none}
 [data-screen=watch] #order{pointer-events:auto}[data-screen=watch] #order li{cursor:pointer}
 @media (pointer:coarse){#star p{display:none}}
-@media (max-width:600px){#modes .spectate{grid-column:auto}.stops button{font-size:12px;padding:4px 0}}
+@media (max-width:600px){[data-spectate] #star{column-gap:7px;padding:7px}#star button{width:46px;height:46px}#star img{width:40px;height:40px}#star div{width:118px;gap:0 6px}#star b{font-size:24px}#star strong{font-size:15px}#star small{font-size:11px}#modes .spectate{grid-column:auto}.stops button{font-size:12px;padding:4px 0}}
 @media (max-height:520px){.stops button{font-size:13px;padding:2px}#modes .spectate{padding:6px 12px}#modes .spectate b{font-size:26px}#star p{display:none}#star button{width:44px;height:44px}#star img{width:42px;height:42px}}
+@media (min-height:681px) and (max-height:800px){#result{padding-block:12px!important}#result .card{gap:7px;padding-block:12px}#board li{min-height:39px;padding-block:0}#board img{height:34px}#tabs button{padding-block:5px 3px}#result .row{margin:0}}
+#result .row button{padding-inline:10px}#result .row{gap:8px}
+@media (max-width:480px){#board li,#board li.scored{grid-template-columns:34px 28px minmax(0,1fr) auto auto;gap:5px;padding:2px 8px 2px 6px}#board img{width:28px}#board strong{font-size:15px}#board span:last-of-type:not(.total){font-size:13px}#board li.scored b.gain{font-size:15px;min-width:1.6em}}
+@media (max-height:440px){#result{padding-block:6px!important}#result .card{gap:4px;padding:5px 14px}#result h2{font-size:19px}#board{gap:1px}#board li{min-height:22px;font-size:13px}#board img{height:22px}#board b{font-size:15px;padding:1px 0 0}#board .total{font-size:17px!important;padding:0}#tabs{padding:1px}#tabs button{padding:3px 6px 1px;font-size:13px;line-height:1.3}#result .row{flex-wrap:nowrap;gap:7px}#result .row button{padding:3px 8px 1px;font-size:14px;line-height:1.5;border-width:3px}#result .row .go{font-size:16px}}

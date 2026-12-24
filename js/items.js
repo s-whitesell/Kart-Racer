@@ -94,18 +94,19 @@
   });
   /* A sign in a glass case: green far walls behind the arrow, clear front walls with white keylines and a moving glint */
   const glass = time => new T.ShaderMaterial({
-    transparent: true, depthWrite: false, side: T.DoubleSide, forceSinglePass: false, uniforms: { time },      // far walls first, then near
+    transparent: true, depthWrite: false, side: T.DoubleSide, forceSinglePass: false, uniforms: { time, gold: { value: 0 } },      // far walls first, then near
     vertexShader: `varying vec3 q, n, e;
       void main(){ q = position; vec4 p = modelViewMatrix * instanceMatrix * vec4(position, 1.);
         n = normalize(normalMatrix * mat3(instanceMatrix) * normal); e = -p.xyz; gl_Position = projectionMatrix * p; }`,
-    fragmentShader: `varying vec3 q, n, e; uniform float time;
+    fragmentShader: `varying vec3 q, n, e; uniform float time, gold;
       void main(){
         vec3 a = abs(q); vec2 f = a.x > a.y && a.x > a.z ? q.yz : a.y > a.z ? q.xz : q.xy;
         vec2 b = abs(f) - .47; float d = length(max(b, 0.)) + min(max(b.x, b.y), 0.) - .1, aa = fwidth(d) + .008;
         float line = 1. - smoothstep(.05 - aa, .05 + aa, abs(d)), outer = smoothstep(0., aa, d);
         float face = dot(normalize(n), normalize(e)), near = step(0., face); face = abs(face);
         vec3 col = mix(vec3(.0, .23, .07), vec3(.0, .5, .16), clamp(.5 + .5 * q.y, 0., 1.));
-        float alpha = max(mix(.86, .14, near), outer);
+        col = mix(col, vec3(1., .5, .02) * (.6 + .4 * q.y), gold);
+        float alpha = max(mix(.86, .14 + .3 * gold, near), outer);
         float glint = near * (1. - outer) * smoothstep(.09, .06, abs(fract((f.x + f.y) * .4 - time * .35) - .5));
         col = mix(col, vec3(1.), glint); alpha = max(alpha, glint * .4);
         col = mix(col, vec3(1.), line * near); alpha = max(alpha, line * near);
@@ -208,9 +209,9 @@
     const solid = (o, x, y, z, quat, sx, sy, sz) => { put(o, x, y, z, quat, sx, sy, sz); if (Math.hypot(x - camera.position.x, z - camera.position.z) < 58) put(o.userData.ink, x, y, z, quat, sx, sy, sz); };      // no outlines far away
 
     const arrows = pair(exitArrow(), 48), peels = pair(banana(), 48), rockets = pair(rocket(), 16), lobs = pair(rocket('#f0252f'), 12), pointers = pair(pointer(), 12);
-    const stars = pair(Powerups.star(), 16), shields = pair(Powerups.shield(), 16), irons = pair(Powerups.ball(), 32), barrels = pair(Powerups.barrel(), 16), mounts = pair(Powerups.mount(), 16);
+    const stars = pair(Powerups.star(), 64), shields = { shield: pair(Powerups.shield(), 16), golden: pair(Powerups.golden(), 16) }, irons = pair(Powerups.ball(), 32), barrels = pair(Powerups.barrel(), 16), mounts = pair(Powerups.mount(), 16);
     const silos = { rocket: pair(Powerups.silo(rocket()), 16), lob: pair(Powerups.silo(redRocket()), 16) };
-    const dome = new T.SphereGeometry(1, 40, 20), bubbles = pool(dome, Powerups.bubble(time), 16, false, 3), gear = new T.InstancedBufferAttribute(new Float32Array(32), 2), rainbow = Powerups.rainbow(time);
+    const dome = new T.SphereGeometry(1, 40, 20), bubbles = pool(dome, Powerups.bubble(time), 16, false, 3), gear = new T.InstancedBufferAttribute(new Float32Array(48), 3), rainbow = Powerups.rainbow(time);
     dome.setAttribute('gear', gear);
     const wall = new T.CylinderGeometry(1, 1, 1, 40, 1, true).translate(0, 0.5, 0), fence = pool(wall, fenceSkin(), 12, false, 1), glow = new T.InstancedBufferAttribute(new Float32Array(12), 1);
     wall.setAttribute('glow', glow);
@@ -323,6 +324,12 @@
         for (let i = 0; i < 12; i++) { const a = i * TAU / 12; spawn('card', x, y + 1.4, z, Math.sin(a) * 8, 4 + Math.random() * 4, Math.cos(a) * 8, 0.75, 0.42, RAINBOW[i % 6], 12, 1, STAR); }
       },
       shield(x, y, z) { spawn('card', x, y + 0.1, z, 0, 0, 0, 0.45, 4.4, ICE, 0, 0, RING); spray(8, 'spark', x, y + 0.6, z, 6, 9, 0.4, 0.22, ICE, 8); },
+      golden(x, y, z) { spawn('card', x, y + 0.1, z, 0, 0, 0, 0.5, 4.8, YELLOW, 0, 0, RING); spray(12, 'spark', x, y + 0.6, z, 7, 10, 0.45, 0.26, YELLOW, 8); },
+      guard(x, y, z) {                                              // a bump taken by the golden shield
+        spawn('card', x, y + 1.3, z, 0, 0, 0, 0.28, 2.7, YELLOW, 0, 0, BURST);
+        spawn('card', x, y + 0.1, z, 0, 0, 0, 0.4, 4.2, YELLOW, 0, 0, RING);
+        spray(12, 'chip', x, y + 1.2, z, 10, 8, 0.6, 0.24, YELLOW, 18);
+      },
       cannon(x, y, z) { spray(6, 'ball', x, y + 1.4, z, 3, 2, 0.4, 0.36, SMOKE, 0, 3); },
       fizzle(x, y, z) {
         spray(7, 'ball', x, y + 0.8, z, 2.6, 2.6, 0.6, 0.42, GREY, 0, 2.5);
@@ -358,7 +365,8 @@
     /* ---------- things on the road ---------- */
     const grown = new Float32Array(64).fill(1);
     const near = (x, z, far) => { const dx = x - camera.position.x, dz = z - camera.position.z, ahead = dx * look.x + dz * look.z; return ahead > -6 && dx * dx + dz * dz < far * far; };
-    function drawBoxes(list, dt, t) {
+    function drawBoxes(list, dt, t, gold) {
+      boxes.material.uniforms.gold.value = gold ? 1 : 0;
       for (let i = 0; i < Math.min(list.length, 48); i++) {
         const b = list[i];
         if (b.wait > 0) { grown[i] = 0; continue; }
@@ -368,7 +376,7 @@
         const y = b.y + 1.55 + (calm ? 0 : Math.sin(t * 2.4 + i * 0.9) * 0.16);
         card(BLOB, b.x, b.y + 0.05, b.z, onRoad(0), 1.4 * s, DARK[0], 0.42);
         put(boxes, b.x, y, b.z, headed(b.h + 0.35 + (calm ? 0 : t * 0.9 + i * 0.7), 0.1, 0.08), 1.25 * s);
-        solid(arrows, b.x, y, b.z, headed(Math.atan2(camera.position.x - b.x, camera.position.z - b.z) + (calm ? 0 : Math.sin(t * 1.7 + i) * 0.35)), 0.98 * s);
+        solid(gold ? stars : arrows, b.x, y, b.z, headed(Math.atan2(camera.position.x - b.x, camera.position.z - b.z) + (calm ? 0 : Math.sin(t * 1.7 + i) * 0.35)), 0.98 * s);
       }
     }
     /* Items move in fixed 60 Hz steps; each keeps a smoothed copy so they glide on any screen */
@@ -455,7 +463,7 @@
       const show = (o, s) => solid(o, spot.x, spot.y, spot.z, hold, s * pop);
       if (kind === 'banana') { fixed(view, 0, (view.top ??= headTop(view)) - 0.2, 0, r.id); show(peels, 0.6); }
       else if (kind === 'star') { fixed(view, 0, (view.top ??= headTop(view)) + 0.46 + bob, 0, calm ? 0 : t * 2.2); show(stars, 0.52); }
-      else if (kind === 'shield') { fixed(view, -RIGHT, 0.95 + bob, -0.5, calm ? 0.3 : Math.sin(t * 1.8 + r.id) * 0.5); show(shields, 0.52); }
+      else if (shields[kind]) { fixed(view, -RIGHT, 0.95 + bob, -0.5, calm ? 0.3 : Math.sin(t * 1.8 + r.id) * 0.5); show(shields[kind], 0.52); }
       else if (silos[kind]) { fixed(view, RIGHT, 0.32, -0.5); show(silos[kind], 0.95); }
       else if (kind === 'cannon') {
         // stowed muzzle up until it is activated, then it swings down to aim; backwards while its driver aims that way
@@ -480,8 +488,9 @@
       view.flash = Math.max(0, (view.flash || 0) - dt * 2.5);
       view.raised = clamp((view.raised || 0) + (r.shield > 0 ? dt : -dt) * 5, 0, 1);
       if (view.raised > 0) {
-        const s = 2.35 * (0.6 + 0.4 * view.raised) * (1 + 0.08 * view.flash), fade = r.shield > 0 && r.shield < 1.6 && !calm ? 0.6 + 0.4 * Math.cos(r.shield * 16) : 1;
-        const n = put(bubbles, p.x, p.y + 1.35, p.z, headed(0), s, s * 0.86, s); if (n >= 0) gear.setXY(n, view.raised * fade, view.flash);
+        const s = 2.35 * (0.6 + 0.4 * view.raised) * (1 + 0.08 * view.flash), fade = r.shield > 0 && r.shield < 1.6 ? calm ? 0.5 : 0.6 + 0.4 * Math.cos(r.shield * 16) : 1;
+        if (r.shield > 0) view.gilt = !r.gold ? 0 : r.guard === 1 ? 0.5 : 1;
+        const n = put(bubbles, p.x, p.y + 1.35, p.z, headed(0), s, s * 0.86, s); if (n >= 0) gear.setXYZ(n, view.raised * fade, view.flash, view.gilt);
       }
     }
 
@@ -521,7 +530,7 @@
       time.value = calm ? t * 0.3 : t;
       for (const o of pools) o.count = 0;
       camera.getWorldDirection(look); look.y = 0; look.normalize();
-      drawBoxes(race.boxes || [], dt, t);
+      { const me = race.player || race.eye; drawBoxes(race.boxes || [], dt, t, me && Race.golds(race, me)); }      // gold as seen from 7th place or lower
       drawItems(race.items || [], dt, t);
       drawAim(race.player, dt, t);
       const ready = race.racers.length === views.length;
@@ -529,7 +538,7 @@
         const power = f.type === 'bump' ? clamp(f.power ?? 0.5, 0, 1) : 0;
         START[f.type](f.x, f.y, f.z, power);
       }
-      if (ready) for (const f of race.fx || []) { if (f.type === 'shoot') views[f.id].kick = 1; else if (f.type === 'reflect') views[f.id].flash = 1; }
+      if (ready) for (const f of race.fx || []) { if (f.type === 'shoot') views[f.id].kick = 1; else if (f.type === 'reflect' || f.type === 'guard') views[f.id].flash = 1; }
       if (ready) race.racers.forEach((r, i) => {
         if (r.spin > 0 || r.safe > 0) drawRacer(r, views[i], t);
         if (r.draft > 0.04) drawWind(r, views[i], i, dt);
@@ -556,7 +565,7 @@
   function model(make, turn = [0, 0, 0]) { const g = new T.Group(), b = make().build({ shadow: false }); b.rotation.set(...turn); g.add(b); return g; }
 
   /* ---------- held-item window ---------- */
-  const NAMES = { banana: 'Banana', rocket: 'Blue rocket', lob: 'Red rocket', shield: 'Reflector shield', cannon: 'Cannon', star: 'Star' }, KINDS = Object.keys(NAMES), pictures = {};
+  const NAMES = { banana: 'Banana', rocket: 'Blue rocket', lob: 'Red rocket', shield: 'Reflector shield', golden: 'Golden shield', cannon: 'Cannon', star: 'Star' }, KINDS = Object.keys(NAMES), pictures = {};
   let shown = null, panel = null, button = null, fuse = 0;
   const ItemHud = {
     html: `<div class="slot"><svg class="none" viewBox="0 0 48 48" aria-hidden="true"><path d="M14 10h24v24l-8-8-14 14-8-8 14-14z"/></svg><i class="icon"></i><b class="shots" hidden></b><i class="fuse" hidden></i></div><kbd aria-hidden="true">Q</kbd>`,
@@ -565,12 +574,13 @@
         { kind: 'rocket', object: model(rocket, [-0.62, 1.05, 0]), y: 0.02, height: 2.4, angle: 0 },
         { kind: 'lob', object: model(redRocket, [-0.62, 1.05, 0]), y: 0.02, height: 2.4, angle: 0 },
         { kind: 'shield', object: model(Powerups.shield, [0, -0.4, 0]), y: 0, height: 2.5, angle: 0 },
+        { kind: 'golden', object: model(Powerups.golden, [0, -0.4, 0]), y: 0, height: 2.5, angle: 0 },
         { kind: 'cannon', object: model(Powerups.barrel, [-0.5, 1.0, 0]), y: 0.12, height: 2, angle: 0 },
         { kind: 'star', object: model(Powerups.star, [0, -0.35, 0]), y: 0.02, height: 2.3, angle: 0 }];
     },
     setIcons(urls) { Object.assign(pictures, urls); shown = null; },
     update(racer) {
-      const rolling = racer.roll > 0, kind = rolling ? KINDS[Math.floor(racer.roll * 11) % KINDS.length] : racer.held || '', state = (rolling ? 'roll ' : 'held ') + kind;
+      const rolling = racer.roll > 0, kind = rolling ? racer.lucky >= Race.K.STAR_PLACE ? 'star' : KINDS[Math.floor(racer.roll * 11) % KINDS.length] : racer.held || '', state = (rolling ? 'roll ' : 'held ') + kind;
       if (panel?.isConnected && racer.cannon !== fuse) {               // cannon out: balls left, and a bar for the time left
         const out = racer.cannon > 0, shots = panel.querySelector('.shots'), bar = panel.querySelector('.fuse');
         fuse = racer.cannon; shots.hidden = bar.hidden = !out; shots.textContent = racer.shots; bar.style.width = `${Math.round(racer.cannon / Race.K.CANNON * 100)}%`;

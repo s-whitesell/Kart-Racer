@@ -25,7 +25,7 @@
     drawMap();
   }
 
-  const effects = Effects.create(world.scene, camera), alert = Alert.create(world.scene), cinema = Cinema.create(camera, () => world.place, calm);
+  const effects = Effects.create(world.scene, camera), alert = Alert.create(world.scene), cinema = Cinema.create(camera, () => world.place, calm), orbit = Orbit.create(camera, cinema.hit, calm);
 
   /* ---------- pick-screen turntable and portraits ---------- */
   const stage = new THREE.Scene(), stageCam = new THREE.PerspectiveCamera(28, 1, 0.1, 60), turntable = new THREE.Group();
@@ -102,6 +102,8 @@
   /* Nine different characters: the player's pick plus eight rivals drawn from the rest of the cast (nine for the menu).
      The field stays at nine however large the cast: item odds depend on places */
   const FIELD = 9;
+  let team = [], sheets = [];                                  // the same nine drive the whole cup; sheets keeps each race's finishing order
+  function regroup() { const me = team.find(e => e.isPlayer), grid = shuffle(team.filter(e => e !== me)); if (me) grid.splice(7, 0, me); return grid; }
   function lineUp(player = -1, vehicle) {
     const rivals = shuffle(cast.map((_, i) => i).filter(i => i !== player)).slice(0, player < 0 ? FIELD : FIELD - 1);
     const garage = shuffle([0, 1, 2, 3, 4, 5, ...shuffle([0, 1, 2, 3, 4, 5]).slice(0, 3)]);
@@ -112,7 +114,7 @@
   }
 
   function toMenu() {
-    encore = 0; watching(false); spectate(false);
+    encore = 0; watching(false); clearTimeout(tally); spectate(false);
     Sound.engine(null); Sound.music(false);
     placeRacers(lineUp());                                  // on whichever track was raced last
     show('menu');
@@ -125,12 +127,12 @@
   }
 
   function startRace(at = 0) {
-    encore = 0; watching(false); Sound.music(false);
+    encore = 0; watching(false); clearTimeout(tally); Sound.music(false);
     leg = at; travel(cup.tracks[leg].id, lights);
   }
   function lights() {
-    placeRacers(spectating ? lineUp() : lineUp(chosen, ride));
-    if (spectating) { race.eye = race.racers[0]; cinema.start(); }
+    placeRacers(spectating ? lineUp() : regroup());
+    if (spectating) { race.eye = race.racers[0]; cinema.start(); orbit.start(); }
     const p = eye();
     count = calm ? 3.2 : 3.9; clock = performance.now(); spare = 0; camHead = p.h; shown = {}; keys.clear();
     $('order').innerHTML = race.racers.map(() => '<li><b></b><img alt=""><span></span><em></em></li>').join('');
@@ -144,19 +146,54 @@
   function finish() {
     const rows = race.result, me = rows.find(r => r.isPlayer) || rows.find(r => r.id === race.eye.id);
     Sound.engine(null); Sound.music(false); Sound.play('finish');
-    $('resulthead').textContent = spectating ? `${cast[rows[0].character].name} wins!` : me.place === 1 ? 'You won the race!' : `You finished ${me.place}${ORD(me.place)}`;
-    $('resultnote').textContent = spectating ? `Neural networks at ${mode.name}: ${Track.name}` : `${mode.name}, ${cup.name}, race ${leg + 1} of ${cup.tracks.length}: ${Track.name}. Positions as you crossed the line`;
-    $('next').textContent = leg + 1 < cup.tracks.length ? 'Next race' : spectating ? 'Choose a track' : 'Choose a cup'; $('watch').hidden = spectating;
-    $('board').innerHTML = rows.map(r => `<li class="${r === me ? 'me' : ''}"><b>${r.place}${ORD(r.place)}</b><img src="${faces[r.character]}" alt="">
-      <span><strong>${cast[r.character].name}${r.isPlayer ? ' (you)' : ''}</strong><small>${rides[r.vehicle].name}</small></span>
-      <span>${r.time != null ? clockText(r.time) : `${race.laps > 1 ? `Lap ${r.lap}, ` : ''}${Math.ceil(r.toGo)} m left`}</span></li>`).join('');
+    if (!spectating) sheets = [...sheets.slice(0, leg), rows.map(r => r.character)];      // a replay counts instead of the first try
+    raceBoard = () => {
+      $('resulthead').textContent = spectating ? `${cast[rows[0].character].name} wins!` : me.place === 1 ? 'You won the race!' : `You finished ${me.place}${ORD(me.place)}`;
+      $('resultnote').textContent = spectating ? `Neural networks at ${mode.name}: ${Track.name}` : `${mode.name}, ${cup.name}, race ${leg + 1} of ${cup.tracks.length}: ${Track.name}. Positions as you crossed the line`;
+      $('next').textContent = !spectating ? 'Cup standings' : leg + 1 < cup.tracks.length ? 'Next race' : 'Choose a track';
+      $('board').innerHTML = rows.map(r => `<li class="${r === me ? 'me ' : ''}${spectating ? '' : 'scored'}"><b>${r.place}${ORD(r.place)}</b><img src="${faces[r.character]}" alt="">
+        <span><strong>${cast[r.character].name}${r.isPlayer ? ' (you)' : ''}</strong><small>${rides[r.vehicle].name}</small></span>
+        <span>${r.time != null ? clockText(r.time) : `${race.laps > 1 ? `Lap ${r.lap}, ` : ''}${Math.ceil(r.toGo)} m left`}</span>${spectating ? '' : `<b class="gain">+${Points.worth(r.place)}</b>`}</li>`).join('');
+    };
+    $('watch').hidden = $('tabs').hidden = spectating; board('race'); if (!spectating) tally = setTimeout(() => board('cup'), 4000);
     confetti = 90; banner(''); if (race.player) { Race.goOn(race, mode.mind, mode.skill?.[1]); cinema.start(); } encore = 2;
     hud(true); show('result');
     boardAt = performance.now();
     $('resulthead').focus({ preventScroll: true });       // not the button: a held drift key would press it
   }
 
-  /* Spectating: nine neural racers, filmed by the race cameras, which stay with one of them */
+  /* The scoreboard has two sides: this race, then the cup, where the points just won are counted into the totals */
+  let raceBoard, tally = 0, side = 'race';
+  function board(which) {
+    clearTimeout(tally); side = which; boardAt = performance.now();
+    $('tabrace').setAttribute('aria-pressed', which === 'race'); $('tabcup').setAttribute('aria-pressed', which === 'cup');
+    if (which === 'race') return raceBoard();
+    const now = Points.standings(sheets), then = sheets.length > 1 ? Points.standings(sheets.slice(0, -1)) : now, me = now.find(r => r.character === chosen), done = sheets.length === cup.tracks.length;
+    const words = done ? me.place === 1 ? `You win the ${cup.name}!` : `${me.place}${ORD(me.place)} in the ${cup.name}` : `${cup.name} standings`;
+    $('resulthead').innerHTML = (done && me.place <= 3 ? TROPHY.replace('trophy', `trophy ${['gold', 'silver', 'bronze'][me.place - 1]}`) : '') + words;
+    $('resultnote').textContent = done ? me.place === 1 ? `Final standings after ${sheets.length} races` : `${cast[now[0].character].name} wins the cup. Final standings after ${sheets.length} races` : `After race ${sheets.length} of ${cup.tracks.length}. Next: ${cup.tracks[leg + 1].name}`;
+    $('next').textContent = done ? 'Choose a cup' : 'Next race';
+    if (done && me.place === 1) confetti = 180;
+    const row = (r, place, total) => `<li data-c="${r.character}" class="scored ${r === me ? 'me' : ''}"><b>${place}${ORD(place)}</b><img src="${faces[r.character]}" alt=""><span><strong>${cast[r.character].name}${r === me ? ' (you)' : ''}</strong></span><b class="gain">+${r.gain}</b><span class="total">${total}</span></li>`;
+    const settle = () => {                                       // into the new order, each row sliding from where it was
+      const was = {}; for (const li of $('board').children) was[li.dataset.c] = li.offsetTop;
+      $('board').innerHTML = now.map(r => row(r, r.place, r.total)).join('');
+      if (!calm) for (const li of $('board').children) { const by = (was[li.dataset.c] ?? li.offsetTop) - li.offsetTop; if (by) li.animate([{ transform: `translateY(${by}px)` }, { transform: 'none' }], { duration: 450, easing: 'ease-in-out' }); }
+    };
+    if (calm) return settle();
+    const order = then.map(r => now.find(n => n.character === r.character)), from = performance.now();
+    $('board').innerHTML = order.map((r, i) => row(r, i + 1, r.total - r.gain)).join('');
+    (function count() {                                          // everybody's points tick up together
+      const k = Math.floor((performance.now() - from - 600) / 60);
+      if (k >= Points.TABLE[0]) return settle();
+      if (k > 0) [...$('board').children].forEach((li, i) => { li.lastChild.textContent = order[i].total - order[i].gain + Math.min(k, order[i].gain); });
+      tally = setTimeout(count, 60);
+    })();
+  }
+
+  /* Spectating: nine neural racers. The camera stays with one of them, turned by the mouse, or the race cameras film them */
+  let cine = false;
+  function cinematic(on) { cine = on; document.body.toggleAttribute('data-cine', on); $('cine').setAttribute('aria-pressed', on); if (on) cinema.start(); else orbit.start(); }
   function spectate(on) { spectating = on; document.body.toggleAttribute('data-spectate', on); $('resume').textContent = on ? 'Keep watching' : 'Keep racing'; }
   function follow(r) { if (!r || r === race.eye) return; race.eye = r; Sound.play('click'); hud(true); }
   const neighbour = by => { const order = Race.standings(race), n = order.length; return order[(order.indexOf(race.eye) + by + n) % n]; };      // the next one up or down the order
@@ -355,6 +392,7 @@
     if (ms) bannerTimer = setTimeout(() => { b.textContent = ''; }, ms);
   }
   let hudAt = 0;
+  const drawLap = p => { $('lap').textContent = `Lap ${Math.min(race.laps, p.laps + 1)}/${race.laps}`; };
   function hud(force) {
     const p = eye(), order = Race.standings(race), place = order.indexOf(p) + 1;
     if (place !== shown.place) {
@@ -367,12 +405,12 @@
     drawMap();
     const now = performance.now();
     if (!force && now - hudAt < 200) return;
-    hudAt = now;
+    hudAt = now; if (screen === 'race') return drawLap(p);
     if (spectating) {
       const c = cast[p.character]; $('starplace').textContent = place + ORD(place); $('starname').textContent = c.name; $('starride').textContent = rides[p.vehicle].name;
       if ($('starface').dataset.of !== c.name) { $('starface').src = faces[p.character]; $('starface').dataset.of = c.name; }
     }
-    $('lap').textContent = `Lap ${Math.min(race.laps, p.laps + 1)}/${race.laps}`;
+    drawLap(p);
     [...$('order').children].forEach((li, i) => {
       const r = order[i], c = cast[r.character], key = `${r.id},${r.laps},${r.finishTime != null},${r === p}`;
       if (li.dataset.key === key) return;
@@ -394,6 +432,7 @@
     if (screen === 'race' && MAP[e.code]) e.preventDefault();
     else if (screen === 'watch' && /^(up|down|left|right)$/.test(MAP[e.code])) { e.preventDefault(); if (!e.repeat) follow(neighbour(/up|left/.test(MAP[e.code]) ? -1 : 1)); }
     else if (e.code === 'Escape' || e.code === 'KeyP') { if (screen === 'race' || screen === 'watch') pause(); else if (screen === 'paused') resume(); }
+    else if (e.code === 'KeyC' && screen === 'watch' && !e.repeat) cinematic(!cine);
     else if (e.code === 'KeyM' && (screen === 'race' || screen === 'watch' || screen === 'paused')) mute();
     else if ((screen === 'mode' || screen === 'cup') && e.code.startsWith('Arrow')) {
       const all = [...$(screen + 's').querySelectorAll('button')], to = all.indexOf(document.activeElement) + (/Left|Up/.test(e.code) ? -1 : 1);
@@ -421,6 +460,17 @@
     });
     for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) b.addEventListener(ev, off);
   });
+  /* A spectator turns the camera by just moving the mouse, or by dragging a finger, and zooms with the wheel */
+  let finger = null, still = 0;
+  const roaming = () => screen === 'watch' && !cine, view = $('view');
+  addEventListener('pointermove', e => {
+    if (!roaming() || e.target !== view) { still = 0; return; }
+    if (e.pointerType === 'mouse') { if ((still += Math.abs(e.movementX) + Math.abs(e.movementY)) > 10) orbit.turn(e.movementX, e.movementY); }      // a nudge of the table does not count
+    else if (finger?.id === e.pointerId) { orbit.turn((e.clientX - finger.x) * 1.6, (e.clientY - finger.y) * 1.6); finger.x = e.clientX; finger.y = e.clientY; }
+  });
+  view.addEventListener('pointerdown', e => { if (roaming() && e.pointerType !== 'mouse') { finger = { id: e.pointerId, x: e.clientX, y: e.clientY }; view.setPointerCapture(e.pointerId); } });
+  view.addEventListener('dblclick', () => { if (roaming()) orbit.behind(); still = 0; });
+  view.addEventListener('wheel', e => { if (roaming()) { orbit.zoom(e.deltaMode ? e.deltaY * 30 : e.deltaY); e.preventDefault(); } }, { passive: false });
   function readInput() {
     const i = race.player.input;
     i.steer = (keys.has('left') ? 1 : 0) - (keys.has('right') ? 1 : 0);
@@ -497,10 +547,12 @@
   $('charback').onclick = toCups;
   $('charok').onclick = () => { Sound.play('click'); toVehicles(); };
   $('vehback').onclick = toCharacters;
-  $('vehok').onclick = () => startRace(0);
-  $('next').onclick = () => { if (performance.now() - boardAt < 700) return; if (leg + 1 < cup.tracks.length) startRace(leg + 1); else { const on = spectating; toMenu(); spectate(on); toCups(); } };
+  $('vehok').onclick = () => { team = lineUp(chosen, ride); sheets = []; startRace(0); };
+  $('next').onclick = () => { if (performance.now() - boardAt < 700) return; if (!spectating && side === 'race') { watching(false); board('cup'); } else if (leg + 1 < cup.tracks.length) startRace(leg + 1); else { const on = spectating; toMenu(); spectate(on); toCups(); } };
   $('again').onclick = () => { if (performance.now() - boardAt > 700) startRace(leg); };
   $('watch').onclick = () => { if (performance.now() - boardAt > 700) watching(!document.body.hasAttribute('data-watch')); };
+  $('tabrace').onclick = () => board('race'); $('tabcup').onclick = () => board('cup');
+  $('cine').innerHTML = EYE.replace(' class="neural"', ' fill="#fff" stroke="#14233b" stroke-width="4"'); $('cine').onclick = () => { cinematic(!cine); Sound.play('click'); $('cine').blur(); };
   $('tomenu').onclick = toMenu;
   $('quit').onclick = toMenu;
   $('resume').onclick = resume;
@@ -550,14 +602,15 @@
     renderer.setScissorTest(false); renderer.setViewport(0, 0, innerWidth, innerHeight);
     const live = screen === 'race' || screen === 'watch' || screen === 'result' ? dt : 0;
     frameUp(screen === 'result');
-    let focus = race.player;
+    let focus = race.player; const filmed = spectating && (screen === 'watch' || screen === 'paused');
     if (screen === 'menu') {
       focus = Track.point(-14, 0);
       const sway = calm ? 0 : Math.sin(t * 0.25) * 0.3, back = innerWidth > innerHeight ? 17 : 27;
       camera.position.set(focus.x + Math.sin(focus.h + sway) * back, focus.y + 4.2, focus.z + Math.cos(focus.h + sway) * back);
       camera.lookAt(focus.x, focus.y + (innerWidth > innerHeight ? 2.6 : 3), focus.z);
       if (camera.fov !== 50) { camera.fov = 50; camera.updateProjectionMatrix(); }
-    } else if (screen === 'result' || screen === 'watch' || screen === 'paused' && spectating) focus = cinema.update(race, a, live);
+    } else if (screen === 'result' || filmed && cine) focus = cinema.update(race, a, live);
+    else if (filmed) focus = orbit.update(race.eye, a, live, Math.max(0, count - 3) / 0.9);
     else if (screen === 'race') chase(a, dt);
     views.forEach((v, i) => pose(v, race.racers[i], a, live));
     if (screen !== 'paused') { particles(dt); exhaust(dt); }

@@ -1,11 +1,11 @@
-/* Warning for whatever has been fired at the player from behind: which shots matter (no rendering), and the marker behind the kart */
+/* Warning for whatever has been fired at the player from behind, and for star riders catching up: which ones matter (no rendering), and the marker behind the kart */
 {
-  const ARC = Math.PI / 12, SOON = 2.6;                         // the marker keeps within 15 degrees either side of straight back; seconds ahead that count
+  const ARC = Math.PI / 12, SOON = 2.6, STAR = 3;                         // the marker keeps within 15 degrees either side of straight back; seconds ahead that count, for shots and for star riders
   const { mod } = Track, wrap = Track.wrapAngle;
   let L; Track.follow(t => { L = t.L; });
   const ahead = (s, from) => { const g = mod(s - from, L); return g > L / 2 ? g - L : g; };
 
-  /* Shots coming from behind that could reach the player: [{ id, kind, time, angle }], soonest first. time: seconds until it is there;
+  /* Shots and star riders coming from behind that could reach the player: [{ id, kind, time, angle }], soonest first. time: seconds until it is there;
      angle: where it comes from, measured from straight behind, positive to the left. seen: ids already warned about, which are let go less easily */
   function threats(race, me, seen = new Set()) {
     const list = [];
@@ -30,20 +30,29 @@
       if (time > SOON * slack || time > left + 0.15 || miss > (it.kind === 'ball' ? 5 : 4) * slack && dist > 16) continue;
       add(it, time, it.x, it.z);
     }
+    for (const o of race.racers) {                               // a star rider steers, so anywhere near this lane counts
+      if (o === me || !(o.star > 0)) continue;
+      const id = 'star' + o.id, known = seen.has(id), gap = -ahead(o.s, me.s), closing = o.v * Math.cos(wrap(o.vh - me.vh)) - me.v, dx = o.x - me.x, dz = o.z - me.z;
+      if (gap <= 0 || dx * sin + dz * cos > 0 || Math.abs(o.y - me.y) > 5 || Math.hypot(dx, dz) > gap + 20 || Math.abs(o.d - me.d) > (known ? 11 : 8)) continue;
+      const time = Math.max(0, gap - 2.7) / Math.max(1, closing);
+      if (closing < (known ? -2 : 0.5) || time > (known ? STAR + 0.8 : STAR) && gap > (known ? 14 : 10) || time > o.star && gap > 6) continue;
+      add({ id, kind: 'star' }, Math.min(time, STAR), o.x, o.z);
+    }
     return list.sort((a, b) => a.time - b.time);
   }
 
-  const RIM = { rocket: '#2f7bff', lob: '#ff3b30', ball: '#2b3040' };
-  function sign(color) {                                         // a road-sign triangle with the colour of what is coming
+  const RIM = { rocket: '#2f7bff', lob: '#ff3b30', ball: '#2b3040', star: '#b43cff' }, RAINBOW = ['#ff3b4a', '#ff9a1f', '#3ddc6a', '#35b8ff', '#b43cff'];
+  function sign(color, rainbow) {                                         // a road-sign triangle with the colour of what is coming
     const c = document.createElement('canvas'); c.width = c.height = 128;
     const g = c.getContext('2d'), tri = () => { g.beginPath(); g.moveTo(64, 18); g.lineTo(114, 106); g.lineTo(14, 106); g.closePath(); };
+    if (rainbow) { color = g.createLinearGradient(14, 0, 114, 0); RAINBOW.forEach((c, i) => color.addColorStop(i / 4, c)); }
     g.lineJoin = 'round'; tri(); g.lineWidth = 26; g.strokeStyle = '#ffffff'; g.stroke(); g.lineWidth = 17; g.strokeStyle = color; g.stroke(); g.fillStyle = '#ffd21f'; g.fill();
     g.strokeStyle = g.fillStyle = '#14233b'; g.lineCap = 'round'; g.lineWidth = 13; g.beginPath(); g.moveTo(64, 50); g.lineTo(64, 74); g.stroke(); g.beginPath(); g.arc(64, 94, 7.5, 0, 7); g.fill();
     const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
   }
   function create(scene) {
     const look = { depthTest: false, depthWrite: false, transparent: true, fog: false, toneMapped: false }, signs = {};
-    for (const k in RIM) signs[k] = sign(RIM[k]);
+    for (const k in RIM) signs[k] = sign(RIM[k], k === 'star');
     // a cursor-like dart, so that it is plain which end is the point
     const dart = g => { const s = new THREE.Shape(); s.moveTo(0, 1.45 + g * 3); s.lineTo(0.72 + g * 1.3, -0.6 - g * 1.4); s.lineTo(0, -0.12 - g); s.lineTo(-0.72 - g * 1.3, -0.6 - g * 1.4); s.closePath(); return new THREE.ShapeGeometry(s).rotateX(Math.PI / 2); };
     const inner = dart(0), outer = dart(0.1), marks = [0, 1].map(() => {

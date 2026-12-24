@@ -66,7 +66,7 @@
   function lobPlan(race, r) {
     const K = Race.K, tail = near.behind < 60;
     for (const back of tail ? [false, true] : [false]) {
-      const to = Race.aim(r, back), time = Math.max(0.3, Math.hypot(to.x - r.x, to.z - r.z) / (back ? K.ARC_BACK_SPEED : K.ARC_SPEED)), at = gapTo(r, to), room = K.BLAST - 2;
+      const to = Race.aim(r, back), time = Race.airtime(Math.hypot(to.x - r.x, to.z - r.z), back), at = gapTo(r, to), room = K.BLAST - 2;
       if (Math.abs(at - r.v * time) < K.BLAST + 2) continue;       // too close to where we will be ourselves
       const caught = o => Math.hypot(gapTo(r, o) + o.v * time - at, o.d - to.d);
       if (race.racers.some(o => o !== r && o.shield > time && caught(o) < K.BLAST)) continue;      // it would come back
@@ -119,9 +119,14 @@
     for (const o of race.racers) if (o !== r && (o.held === 'rocket' || o.held === 'lob' || o.held === 'cannon')) { const g = gapTo(r, o); if (g < -4 && g > -40) return 1; }
     return 0;
   }
+  /* A golden one is also worth raising when a star rider is bearing down */
+  function goldenPlan(race, r) {
+    for (const o of race.racers) if (o !== r && o.star > 0.5) { const g = gapTo(r, o); if (g < 0 && g > -30 && o.v > r.v && Math.abs(o.d - r.d) < 5) return 1; }
+    return shieldPlan(race, r);
+  }
   /* A star is speed: use it at once, but not on top of a boost or in the safe moment after a spin-out */
   function starPlan(race, r) { return r.boost > 0 || r.safe > 0.5 || r.v < 15 ? 0 : 1; }
-  const PLANS = { rocket: rocketPlan, lob: lobPlan, banana: bananaPlan, cannon: cannonPlan, shield: shieldPlan, star: starPlan };
+  const PLANS = { rocket: rocketPlan, lob: lobPlan, banana: bananaPlan, cannon: cannonPlan, shield: shieldPlan, golden: goldenPlan, star: starPlan };
 
   function useItem(race, r) {
     const { ai, input } = r;
@@ -141,7 +146,7 @@
     if (!plan && late && !out) plan = r.held === 'banana' ? -1 : near.ahead < near.behind * 2 ? 1 : -1;   // stop hoarding
     if (!plan) { ai.spotted = null; return; }
     ai.spotted ??= race.time;
-    if ((out || !late) && race.time - ai.spotted < ai.react * (out || r.held === 'shield' ? 0.5 : 1)) return;        // it has to stay a good idea for as long as it takes to react
+    if ((out || !late) && race.time - ai.spotted < ai.react * (out || r.held === 'shield' || r.held === 'golden' ? 0.5 : 1)) return;        // it has to stay a good idea for as long as it takes to react
     input.item = true; input.back = plan < 0; ai.spotted = null;
   }
 

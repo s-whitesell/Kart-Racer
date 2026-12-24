@@ -52,15 +52,16 @@
   <div id="speed"><b id="kmh">0</b> km/h</div>
   <div id="banner"></div>
   <p id="keys"><kbd>↑</kbd> go <kbd>←</kbd><kbd>→</kbd> steer <kbd>↓</kbd> brake <kbd>Space</kbd> hold in a bend to drift, release to boost <kbd>Q</kbd> use power-up, with <kbd>↓</kbd> or <kbd>E</kbd> to throw it behind <kbd>E</kbd> look behind</p>
-  <div id="star"><button id="ahead" aria-label="Follow the racer ahead">◀</button><img id="starface" alt=""><div><b id="starplace"></b><strong id="starname"></strong><small id="starride"></small></div><button id="behind" aria-label="Follow the racer behind">▶</button>
-    <p>Switch racer: <kbd>←</kbd><kbd>→</kbd> or <kbd>A</kbd><kbd>D</kbd></p></div>
+  <div id="star"><button id="ahead" aria-label="Follow the racer ahead">◀</button><img id="starface" alt=""><div><b id="starplace"></b><strong id="starname"></strong><small id="starride"></small></div><button id="behind" aria-label="Follow the racer behind">▶</button><button id="cine" aria-label="Cinematic camera" title="Cinematic camera (C)" aria-pressed="false"></button>
+    <p><span class="look">Move the mouse to look around, double-click to go back</span><kbd>A</kbd><kbd>D</kbd> switch racer <kbd>C</kbd> cinematic</p></div>
   <div id="touch"><div><button data-k="left" aria-label="Steer left">◀</button><button data-k="right" aria-label="Steer right">▶</button></div>
     <div><button data-k="item" aria-label="Use power-up">Item</button><button data-k="down">Brake</button><button data-k="drift" class="big">Drift</button><button data-k="behind" aria-label="Look behind">Rear</button></div></div>
 </section>
 
 <section id="paused"><div class="card"><h2>Paused</h2><button class="go" id="resume">Keep racing</button><button class="plain" id="quit">Quit to menu</button></div></section>
 
-<section id="result"><div class="card"><h2 id="resulthead" tabindex="-1"></h2><p id="resultnote"></p><ol id="board"></ol>
+<section id="result"><div class="card"><h2 id="resulthead" tabindex="-1"></h2><p id="resultnote"></p>
+  <div id="tabs" role="group" aria-label="Scoreboard"><button id="tabrace">This race</button><button id="tabcup">Cup standings</button></div><ol id="board"></ol>
   <div class="row"><button class="plain" id="watch">Watch race</button><button class="go" id="next">Next race</button><button class="plain" id="again">Replay</button><button class="plain" id="tomenu">Main menu</button></div></div></section>
 
 <script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js" onerror="document.getElementById('loadnote').textContent='The 3D engine could not load. Check your connection and reload the page.'"></script>
@@ -98,6 +99,8 @@
 <script src="js/alert.js"></script>
 <script src="js/pins.js"></script>
 <script src="js/cinema.js"></script>
+<script src="js/orbit.js"></script>
+<script src="js/points.js"></script>
 <script src="js/main.js"></script>
 </body>
 </html>
