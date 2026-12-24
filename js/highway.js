@@ -61,11 +61,11 @@
     const list = [];
     if (plan) for (const e of [-1, 1]) for (let i = 0; i < many(e); i++) {
       const kind = ORDER[(i * 3 + (e > 0 ? 5 : 0)) % ORDER.length], [long, wide] = Traffic.KINDS[kind], cycle = lines[e].total + GAP;
-      list.push({ id: list.length, kind, long, wide, way: e, lane: e * plan.lane, start: (i + 0.3 * rand()) * cycle / many(e), toss: 0, wreck: false });
+      list.push({ id: list.length, kind, long, wide, way: e, lane: e * plan.lane, start: (i + (plan.early || 0) + 0.3 * rand()) * cycle / many(e), toss: 0, wreck: false });
     }
-    herds.forEach(([s, count]) => {
-      const [long, wide] = Traffic.KINDS.cow, far = at(s).half + BACK, trip = 2 * far / WALK, rest = 9 + 7 * rand(), first = rand() * 2 * (trip + rest);
-      for (let i = 0; i < count; i++) list.push({ id: list.length, kind: 'cow', cow: true, long, wide, herd: { s: s + (i % 2 ? 2.6 : -1.4), far, trip, rest, first: first - i * (1.5 + rand()) }, toss: 0, hop: 0 });
+    herds.forEach(([s, count, lo = -at(s).half - BACK, hi = at(s).half + BACK]) => {          // from side to side of the road, or between two places on it
+      const [long, wide] = Traffic.KINDS.cow, far = (hi - lo) / 2, mid = (hi + lo) / 2, trip = 2 * far / WALK, rest = 9 + 7 * rand(), first = rand() * 2 * (trip + rest);
+      for (let i = 0; i < count; i++) list.push({ id: list.length, kind: 'cow', cow: true, long, wide, herd: { s: s + (i % 2 ? 2.6 : -1.4), mid, far, trip, rest, first: first - i * (1.5 + rand()) }, toss: 0, hop: 0 });
     });
     if (Track.hazards) list.push(...Track.hazards(rand));          // a course's own: anything with a path(car, time, out)
     return list;
@@ -75,8 +75,8 @@
     if (car.path) return car.path(car, time, out);
     if (car.put) return car.put(car, time, out);
     if (car.cow) {
-      const { s, far, trip, rest, first } = car.herd, half = trip + rest, u = mod(first + time, 2 * half), leg = u < half ? 1 : -1, t = u % half, going = t < trip, c = at(s);
-      const d = leg * (far - 2 * far * Math.min(1, t / trip)), turned = going ? 0 : smooth(Math.min(1, (t - trip) / 2.5));
+      const { s, mid, far, trip, rest, first } = car.herd, half = trip + rest, u = mod(first + time, 2 * half), leg = u < half ? 1 : -1, t = u % half, going = t < trip, c = at(s);
+      const d = mid + leg * (far - 2 * far * Math.min(1, t / trip)), turned = going ? 0 : smooth(Math.min(1, (t - trip) / 2.5));
       out.s = s; out.d = d; out.i = c.i; out.x = c.x + Math.cos(c.h) * d; out.z = c.z - Math.sin(c.h) * d; out.y = c.y + Track.rise(s, d);
       out.h = c.h - leg * Math.PI / 2 + turned * Math.PI; out.speed = going ? WALK : 0; out.flow = 0;
       out.vx = Math.sin(out.h) * out.speed; out.vz = Math.cos(out.h) * out.speed;

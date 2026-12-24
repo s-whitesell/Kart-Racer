@@ -2,7 +2,7 @@
    s = distance along the centre line from the start line; d = signed distance to the LEFT of it.
    Track is the course in use. Track.use(id) switches it for everybody; files that keep their own copies of its parts
    refresh them through Track.follow(). The road may be of any width: `half` (centre line to guardrail) comes with every place.
-   A course may also have a `town`, a wide stretch with blocks of houses standing in it and streets between them, and a `field`, open
+   A course may also have `blocks`, solid islands with a way round either side (houses with streets between them, fenced paddocks), and a `field`, open
    ground with dirt paths, knolls, mud and ramps. Both are measured by the same s and d as the road, so laps, places, items and the map need to know nothing about them; sides() says
    where the walls are and ground() what is under the wheels. */
 {
@@ -11,6 +11,7 @@
 
   const catmull = (a, b, c, d, t) => 0.5 * (2 * b + (c - a) * t + (2 * a - 5 * b + 4 * c - d) * t * t + (3 * b - a - 3 * c + d) * t * t * t);
   const wrapAngle = a => { while (a > Math.PI) a -= 2 * Math.PI; while (a < -Math.PI) a += 2 * Math.PI; return a; };
+  const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
   const mod = (a, m) => ((a % m) + m) % m;
 
   /* A loose loop through all the points */
@@ -73,7 +74,7 @@
     return { d, turn, wide, spans: list, span, from: list[0].from, to: list[list.length - 1].to, apart: i => d[i] - wide > pts[i].half + 0.4 };
   }
 
-  function build({ dense, height, half, pads, alley: only, alleys, town, field, lift, shelf, ...rest }) {
+  function build({ dense, height, half, pads, alley: only, alleys, blocks, lawns, boxes, field, lift, shelf, ...rest }) {
     const lanes = alleys || (only ? [only] : []);                   // a course may have several alleys, all equally wide; lift(s, d) raises or lowers the ground there
     let total = 0;
     const cum = [0];
@@ -133,7 +134,8 @@
 
     /* ----- open ground: height above the centre line, and what it is made of: 0 firm, 1 grass, 2 mud ----- */
     const wide = field && mod(field.to - field.from, L), along = s => mod(s - field.from, L) / wide, STEPS = 512;
-    const tables = field && field.trails.map(f => Float64Array.from({ length: STEPS + 2 }, (_, i) => (i >= STEPS ? 0 : f(i / STEPS, 1))));
+    const table = f => Float64Array.from({ length: STEPS + 2 }, (_, i) => (i >= STEPS ? 0 : f(i / STEPS, 1)));
+    let tables = field && Array.isArray(field.trails) && field.trails.map(table);
     const trail = (k, s) => { const u = along(s) * STEPS; if (!(u < STEPS)) return 0; const i = Math.floor(u), t = tables[k]; return t[i] + (t[i + 1] - t[i]) * (u - i); };
     /* A ramp with a pit behind it: { s, d, long, wide, high, pit: [long, half its width] }; s is its foot */
     const ramps = (field && field.ramps) || [];
@@ -156,7 +158,7 @@
       return y;
     }
     /* Metres from the edge of the nearest path, and of the nearest mud; negative inside */
-    const broad = s => { const u = along(s), t = Math.max(0, 1 - Math.min(u, 1 - u) * wide / 26); return field.path + 9 * t * t; };      // half as wide as the dirt road where they part and meet
+    const broad = field?.broad || (s => { const u = along(s), t = Math.max(0, 1 - Math.min(u, 1 - u) * wide / 26); return field.path + 9 * t * t; });      // half as wide as the dirt road where they part and meet
     function trailEdge(s, d) { let best = Infinity; for (let k = 0; k < tables.length; k++) { const slope = (trail(k, s + 2) - trail(k, s - 2)) / 4; best = Math.min(best, Math.abs(d - trail(k, s)) / Math.hypot(1, slope)); } return best - broad(s); }
     function pitEdge(s, d) {
       let best = Infinity;
@@ -164,17 +166,20 @@
       return best;
     }
     function mudEdge(s, d) { let best = pitEdge(s, d); for (const [ms, md, rs, rd] of field.mud) { const a = Math.atan2((d - md) / rd, (s - ms) / rs), q = Math.hypot((s - ms) / rs, (d - md) / rd); best = Math.min(best, (q - 1 - 0.1 * Math.sin(3 * a + ms) - 0.06 * Math.sin(5 * a)) * Math.min(rs, rd)); } return best; }
-    function ground(s, d) { return !field || !(along(s) < 1) ? 0 : mudEdge(s, d) < 0 ? 2 : trailEdge(s, d) < 0 ? 0 : 1; }
+    function ground(s, d) { return lawns && lawns.some(b => within(b, s, d)) ? 1 : !field || !(along(s) < 1) ? 0 : mudEdge(s, d) < 0 ? 2 : trailEdge(s, d) < 0 ? 0 : 1; }
 
     /* ----- the walls either side of a place d metres left of the centre: lo and hi, and how far each turns away from the road's direction ----- */
     const alley = lanes.length ? join(lanes.map(a => backstreet(a, { pts, N, project })), pts) : null, walls = { lo: 0, hi: 0, lt: 0, ht: 0 };
-    /* A block is [from, to, lo, hi]: pointed at both ends, so that the crossings between blocks can be taken at speed. Its edges at s */
-    const edge = (b, s) => { const half = (b[3] - b[2]) / 2, u = Math.min(s - b[0], b[1] - s) / half; return u <= 0 ? null : { mid: (b[2] + b[3]) / 2, half: half * Math.min(1, u), lean: u >= 1 ? 0 : s - b[0] < b[1] - s ? Math.PI / 4 : -Math.PI / 4 }; };
-    const blocksBy = town && pts.map(p => town.blocks.filter(b => p.s > b[0] - 5 && p.s < b[1] + 5));
+    /* A block is { up, down }: its left and right edges as [s, d] points, from the one point they share to the other. Its walls at s: lo and hi, and how far each turns away */
+    function reach(line, s) { let k = 1; while (k < line.length - 1 && line[k][0] < s) k++; const [a, p] = line[k - 1], [b, q] = line[k], slope = (q - p) / (b - a); return [p + slope * (s - a), slope]; }
+    const edge = (b, s) => { if (s <= b.up[0][0] || s >= b.up[b.up.length - 1][0]) return null; const [hi, up] = reach(b.up, s), [lo, down] = reach(b.down, s); return { lo, hi, mid: (lo + hi) / 2, up, down }; };
+    const within = (b, s, d) => { const e = edge(b, s); return !!e && d > e.lo && d < e.hi; };
+    const blocksBy = blocks && pts.map(p => blocks.filter(b => p.s > b.up[0][0] - 5 && p.s < b.up[b.up.length - 1][0] + 5));
+    const LEAN = 0.4;                                               // a wall that leans is met this much sooner per metre of lean, so that karts don't dip into it
     function sides(p) {                                            // p: { i, s, d, half } as from project()
       const w = walls, q = pts[p.i];
       w.hi = p.half; w.lo = -p.half; w.lt = w.ht = 0;
-      if (field || town) { const t = Math.atan((pts[(p.i + 1) % N].half - q.half) / q.len); w.ht = t; w.lt = -t; }
+      if (field || blocks) { const u = (pts[(p.i + 1) % N].half - q.half) / q.len, t = Math.atan(u); w.ht = t; w.lt = -t; if (blocks) { const room = LEAN * Math.min(1, Math.abs(u)); w.hi -= room; w.lo += room; } }
       if (alley && alley.d[p.i] === alley.d[p.i]) {
         const i = p.i, mid = alley.d[i], lo = mid - alley.wide, hi = mid + alley.wide;
         if (!alley.apart(i)) { if (hi > w.hi) { w.hi = hi; w.ht = alley.turn[i]; } }
@@ -184,75 +189,45 @@
         if (p.up ?? above(p.s, p.d)) { if (p.s >= shelf.from) w.lo = shelf.edge; }
         else { w.hi = Math.min(w.hi, foot(p.s)); if (p.s < shelf.from) w.ht = Math.atan((shelf.edge - shelf.half) / shelf.lead); }
       }
-      if (town) for (const b of blocksBy[p.i]) {
+      if (blocks) for (const b of blocksBy[p.i]) {
         const e = edge(b, p.s); if (!e) continue;
-        if (p.d > e.mid) { if (e.mid + e.half > w.lo) { w.lo = e.mid + e.half; w.lt = e.lean; } } else if (e.mid - e.half < w.hi) { w.hi = e.mid - e.half; w.ht = -e.lean; }
+        if (p.d > e.mid) { const at = e.hi + LEAN * Math.min(1, Math.abs(e.up)); if (at > w.lo) { w.lo = at; w.lt = Math.atan(e.up); } } else { const at = e.lo - LEAN * Math.min(1, Math.abs(e.down)); if (at < w.hi) { w.hi = at; w.ht = Math.atan(e.down); } }
       }
       return w;
     }
-    // where an alley, a path or a ramp has a boost strip, it lies in its middle
     const nearest = s => pts.reduce((b, p, i) => (Math.abs(p.s - s) < Math.abs(pts[b].s - s) ? i : b), 0);
-    const strips = [...pads, ...lanes.flatMap(a => a.pads.map(s => [s, alley.d[nearest(s)]])), ...(town ? town.pads : []), ...(field ? field.pads.map(([k, s]) => [s, trail(k, s)]) : []), ...ramps.map(m => [m.s + 8, m.d])];
-    /* Five item boxes in a row across the road; in the field they hang over the paths, in town over the streets */
-    const spread = [-10, -5, 0, 5, 10], boxesAt = s => (town && town.boxes[s] ? town.boxes[s] : field && along(s) < 1 ? [trail(2, s) - 2.6, trail(2, s) + 2.6, trail(1, s), trail(0, s) - 2.6, trail(0, s) + 2.6] : spread.map(d => d * at(s).half / HALF));
-    // Boost strips: where along the lap, and how far left of centre
-    return { zones: {}, traffic: null, cows: null, ...rest, alley: alley || null, town: town ? { ...town, edge } : null, field: field ? { ...field, ramps, hill, trail, trailEdge, mudEdge, pitEdge, along, broad } : null, sides, ground, rise, lift: lift || null, boxesAt, shelf: shelf ? { ...shelf, foot, beside, above } : null, pts, N, L, HALF, pads: strips.map(([s, d], i) => ({ s, d, ...point(s, d), aside: i >= pads.length })), at, point, project, wrapAngle, mod };
+    /* The shortest way from one place to another, `room` metres clear of the walls, as metres left of the centre line beside every sample. through: [s, d] points that say between which
+       walls it goes; keep: [from, to, lo, hi], stretches where it has to stay within those limits, to meet a ramp or miss some mud */
+    function taut(through, keep = [], room = 2.4) {
+      const from = nearest(through[0][0]), to = nearest(through[through.length - 1][0]), n = to - from + 1, line = new Float64Array(n), lo = new Float64Array(n), hi = new Float64Array(n);
+      for (let k = 0; k < n; k++) {
+        const i = from + k, { s, half } = pts[i], d = reach(through, s)[0], w = sides({ i, s, d, half }), gap = Math.min(room, (w.hi - w.lo) / 2 - 0.1); lo[k] = w.lo + gap; hi[k] = w.hi - gap;
+        for (const [a, b, l, h] of keep) if (s >= a && s <= b) { lo[k] = l; hi[k] = h; }
+        line[k] = clamp(d, lo[k], hi[k]);
+      }
+      lo[0] = hi[0] = line[0]; lo[n - 1] = hi[n - 1] = line[n - 1];
+      for (const st of [16, 8, 4, 2, 1]) {
+        const id = []; for (let k = 0; k < n - 1; k += st) id.push(k); id.push(n - 1);
+        for (let it = 0; it < 240; it++) for (let q = 1; q < id.length - 1; q++) {
+          const k = id[q], p = pts[from + k], a = pts[from + id[q - 1]], b = pts[from + id[q + 1]], da = line[id[q - 1]], db = line[id[q + 1]], nx = Math.cos(p.h), nz = -Math.sin(p.h);
+          const ax = a.x + Math.cos(a.h) * da, az = a.z - Math.sin(a.h) * da, ux = b.x + Math.cos(b.h) * db - ax, uz = b.z - Math.sin(b.h) * db - az;
+          line[k] = clamp(((ax - p.x) * uz - (az - p.z) * ux) / (nx * uz - nz * ux), lo[k], hi[k]);
+        }
+        for (let q = 1; q < id.length; q++) { const a = id[q - 1], b = id[q]; for (let k = a + 1; k < b; k++) line[k] = clamp(line[a] + (line[b] - line[a]) * (k - a) / (b - a), lo[k], hi[k]); }
+      }
+      return { from, line };
+    }
+    if (field && !tables) tables = field.trails({ taut, pts }).map(table);
+    // where an alley, a path or a ramp has a boost strip, it lies in its middle
+    const strips = [...pads, ...lanes.flatMap(a => a.pads.map(s => [s, alley.d[nearest(s)]])), ...(field ? field.pads.map(([k, s]) => [s, trail(k, s)]) : []), ...ramps.map(m => [m.s + 8, m.d])];
+    /* Five item boxes in a row across the road; in the field they hang over the paths; `boxes` places those of single rows */
+    const spread = [-10, -5, 0, 5, 10], boxesAt = s => (boxes && boxes[s] ? boxes[s] : field && along(s) < 1 ? [trail(2, s) - 2.6, trail(2, s) + 2.6, trail(1, s), trail(0, s) - 2.6, trail(0, s) + 2.6] : spread.map(d => d * at(s).half / HALF));
+    // Boost strips: where along the lap, how far left of centre, and how far they are turned to the left of the road's direction
+    return { zones: {}, traffic: null, cows: null, ...rest, alley: alley || null, blocks: blocks || null, lawns: lawns || null, edge, within, taut, field: field ? { ...field, trails: tables, ramps, hill, trail, trailEdge, mudEdge, pitEdge, along, broad } : null, sides, ground, rise, lift: lift || null, boxesAt, shelf: shelf ? { ...shelf, foot, beside, above } : null, pts, N, L, HALF, pads: strips.map(([s, d, turn = 0], i) => ({ s, d, turn, ...point(s, d), aside: i >= pads.length })), at, point, project, wrapAngle, mod };
   }
 
   /* ---------- the courses, in race order ---------- */
   const PLANS = {
-    /* A country lap: round the plaza of a small town, up a winding two-lane highway through the redwoods, down a dirt road among
-       cows and vineyards, and home. `detour` is where the highway is closed; `lanes` are the two-way traffic (highway.js), `cows` where cattle cross. */
-    redwood: () => build({
-      id: 'redwood', name: 'Redwood Ramble',
-      dense: streets([
-        [415.1, -330], [-180, -330, 60], [-262, -208, 60], [-398, -238, 55], [-446, -118, 60], [-328, -62, 50], [-345, 62, 50], [-482, 72, 50], [-505, 195, 58], [-392, 226, 55],
-        [-368, 412, 38], [-245, 392, 50], [-196, 282, 50], [-78, 284, 52], [-32, 392, 50], [120, 362, 260], [292, 205, 260], [446, 172, 72], [432, 20, 90], [360, -70, 80], [400, -190, 70], [500, -220, 50], [500, -330, 45],
-      ].map(([x, y, r]) => [-x, y, r])),
-      height: keyed([[0, 6], [560, 6.5], [700, 9], [860, 15], [1030, 23], [1190, 27], [1360, 36], [1520, 40], [1700, 43], [1850, 42], [1990, 34], [2100, 26], [2250, 15], [2400, 11.5], [2540, 13], [2670, 10], [2744, 13.5], [2874, 11], [2984, 12], [3144, 6.5], [3244, 6]]),
-      half: keyed([[0, 13], [8, 13], [70, 50], [530, 50], [594, 12], [1680, 12], [1750, 10.5], [2110, 10.5], [2184, 11], [2246, 50], [2574, 50], [2652, 12], [3244, 12], [3284, 13]]),
-      pads: [[795, 0], [1030, 4], [1138, -5], [1375, 0], [1775, -3.5], [1990, 4], [2110, 0], [2746, -4], [3004, 5], [3240, 3]],
-      rows: [124, 195, 215, 290, 386, 456, 660, 1262, 1875, 2420, 2704, 3114],
-      zones: { town: 590, detour: 1700, forest: 2130, dirt: [1700, 2676], bridge: [2724, 2772] },
-      // side roads: s where the bend starts, way it leaves (+1 onwards), how sharply, and metres of straight before the dark. `left` is where the oncoming side has its own
-      traffic: { lane: 5.5, speed: 19.6, slow: 12, fast: 590, count: 13, around: [[205, 262, -21.5], [306, 363, 21.5]], over: [[597, 527, 41]], ends: [{ s: 112, way: -1, angle: Math.PI / 2, radius: 7, out: 1.5, hide: 11, left: { s: 78, angle: 0.7, radius: 22, out: 30, hide: 13 } }, { s: 1592, way: 1, angle: 1.08, radius: 26, out: 34 }] },
-      cows: [[2196, 2], [2280, 3], [2422, 4], [2586, 3]],
-      // blocks of houses: from, to, and how far left of the middle they begin and end. Four rows of streets, and a plaza everybody has to go round
-      town: {
-        to: 600,
-        blocks: [[70, 141, 13, 33], [70, 141, -33, -13], [163, 226, 13, 33], [163, 226, -33, -13], [238, 330, -20, 20], [350, 421, -33, -13], [443, 506, -33, -13], [348, 502, 13, 20.5], [348, 502, 29.5, 37]],
-        plaza: 4, alley: [7, 8],
-        pads: [[104, 38.5], [192, 38.5], [104, -41.5], [372, 25], [428, 25], [484, 25], [408, 40.8], [392, -41.5], [472, -41.5], [408, 5]],
-        boxes: { 124: [35, 38.5, 42, 45.5, 48], 195: [-44, -39, 3, 8, -1], 215: [35, 38.5, 42, 45.5, 48], 290: [24, 29, 34, 39, 44], 386: [-1, 4, 9, 40.5, 46], 456: [39, 41.25, 43.5, 45.75, 48] },
-        // the street with the oncoming cars also has the most item boxes, so whoever comes along with empty hands is keener on it
-        keen: { L1: 1.8, L2: 1.8, left: 1.3, O: 2 },
-        // the lanes computer drivers keep to between one crossing and the next, [metres left of the middle, how much that varies], and
-        // how they go on from each: [lane, how often, from s, to s]
-        lanes: { start: [0, 0], R1: [-41.5, 3], M1: [5, 2.5], L1: [38.5, 2], R2: [-41.5, 3], M2: [5, 2.5], L2: [38.5, 2], right: [-36.5, 2.5], left: [30, 3], R3: [-41.5, 3], M3: [5, 2.5], A: [25, 1], O: [40, 0.6], R4: [-41.5, 3], M4: [5, 2.5], endR: [-4, 2], endM: [2, 2], endL: [-0.5, 1.2] },
-        next: {
-          start: [['R1', 3, -5, 81], ['M1', 3, 20, 80], ['L1', 3, -5, 81]],
-          R1: [['R2', 2, 120, 180], ['M2', 1, 108, 196]], M1: [['M2', 2, 120, 180], ['R2', 1, 108, 196], ['L2', 1, 110, 194]], L1: [['L2', 2, 120, 180], ['M2', 1, 110, 194]],
-          R2: [['right', 1, 205, 262]], M2: [['left', 3, 205, 262], ['right', 1, 200, 266]], L2: [['left', 1, 205, 262]],
-          left: [['A', 4, 304, 347], ['O', 3, 304, 347], ['M3', 3, 304, 362]], right: [['R3', 3, 306, 350], ['M3', 1, 303, 371]],
-          R3: [['R4', 2, 400, 460], ['M4', 1, 388, 476]], M3: [['M4', 3, 400, 460], ['R4', 1, 388, 476]],
-          R4: [['endR', 1, 489, 569]], M4: [['endM', 1, 500, 566]], A: [['endL', 1, 499, 569]], O: [['endL', 1, 498, 572]],
-        },
-      },
-      field: {
-        from: 2190, to: 2655, path: 4.6,
-        // paths from one end of the field (0) to the other (1), metres left of the middle; the racers use the first three
-        // The last three go round the ramps of the first three
-        trails: [
-          [[0, 0], [0.15, 27], [0.30, 34], [0.52, 34], [0.68, 22], [0.84, 22], [1, 0]], [[0, 0], [0.2, 2], [0.35, 10], [0.5, -4], [0.62, 3], [0.84, 3], [1, 0]], [[0, 0], [0.15, -24], [0.32, -20], [0.48, -33], [0.72, -33], [0.86, -18], [1, 0]],
-          [[0, 0], [0.15, 27], [0.28, 32], [0.38, 17], [0.45, 17], [0.56, 33], [0.68, 22], [0.84, 22], [1, 0]], [[0, 0], [0.2, 2], [0.35, 10], [0.5, -4], [0.6, 2], [0.71, -14], [0.79, -14], [0.9, 2], [1, 0]], [[0, 0], [0.15, -24], [0.32, -20], [0.46, -32], [0.58, -16], [0.65, -16], [0.76, -33], [0.86, -18], [1, 0]],
-        ].map(keyed),
-        ramps: [[2350, 34], [2508, 3], [2444, -33]].map(([s, d]) => ({ s, d, long: 14, wide: 5, high: 2.8, pit: [30, 11] })),
-        pads: [[0, 2550], [2, 2300], [1, 2400]],
-        // s, d and how far they reach: knolls with their height, mud along and across
-        knolls: [[2310, -14, 17, 3.3], [2350, -4, 16, 2.9], [2392, 14, 14, 3.2], [2436, 4, 17, 3.5], [2484, 24, 16, 3.2], [2548, -26, 15, 3], [2592, 30, 15, 2.8]],
-        mud: [[2300, 12, 9, 5], [2326, 20, 8, 4], [2404, -12, 11, 7], [2456, 14, 9, 5], [2478, 42, 9, 5], [2594, -26, 9, 5]],
-      },
-    }),
     /* A lap of a seaside town and the cliffs beyond it. `zones` names what the road runs through, `highway` is where the traffic lives. */
     coast: () => build({
       id: 'coast', name: 'Pelican Coast',
@@ -310,6 +285,6 @@
     follow(f) { followers.push(f); f(Track); },
   };
   const always = new Set(Object.keys(Track));
-  [['redwood', 'Redwood Ramble'], ['coast', 'Pelican Coast'], ['sunway', 'Sunway Loop']].forEach(([id, name], order) => Track.add({ id, name, cup: 'classic', order, plan: PLANS[id] }));
+  [['coast', 'Pelican Coast', 1], ['sunway', 'Sunway Loop', 2]].forEach(([id, name, order]) => Track.add({ id, name, cup: 'classic', order, plan: PLANS[id] }));
   Track.use(list[0].id);
 }

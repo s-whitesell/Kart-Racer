@@ -375,17 +375,20 @@
     const broad = Track.pts.filter(p => p.half > Track.HALF + 2);              // a highway shows as a wider road
     if (broad.length && !Track.field) for (const [wide, color] of [[15, '#14233b'], [9.5, '#ffffff']]) { g.beginPath(); broad.forEach((p, i) => g[i ? 'lineTo' : 'moveTo'](...mapFit(p))); g.lineWidth = wide; g.strokeStyle = color; g.stroke(); }
     if (Track.zones.dirt) { const [a, b] = Track.zones.dirt; g.beginPath(); Track.pts.filter(p => p.s >= a && p.s <= b).forEach((p, i) => g[i ? 'lineTo' : 'moveTo'](...mapFit(p))); g.lineWidth = 6.5; g.strokeStyle = '#d9a066'; g.stroke(); }      // a dirt road
-    if (Track.field || Track.town || Track.alley) {                              // open ground with its paths, and the back streets
-      const path = (list, close) => { g.beginPath(); list.forEach((p, i) => g[i ? 'lineTo' : 'moveTo'](...mapFit(p))); if (close) g.closePath(); }, { field, town, alley } = Track;
+    if (Track.field || Track.blocks || Track.alley) {                              // open ground with its paths, and the back streets
+      const path = (list, close) => { g.beginPath(); list.forEach((p, i) => g[i ? 'lineTo' : 'moveTo'](...mapFit(p))); if (close) g.closePath(); }, { field, blocks, city, alley } = Track;
       if (field) {
         const run = Track.pts.filter(p => field.along(p.s) < 1), rim = e => run.map(p => Track.point(p.s, e * p.half)); path([...rim(1), ...rim(-1).reverse()], true); g.lineWidth = 5.5; g.strokeStyle = '#14233b'; g.stroke(); g.fillStyle = field.colors?.[0] || '#8ccb55'; g.fill();
         for (const k of field.trails.keys()) { path(run.map(p => Track.point(p.s, field.trail(k, p.s)))); g.lineWidth = 2.6; g.strokeStyle = field.colors?.[1] || '#a8733a'; g.stroke(); }
       }
       if (alley) for (const span of alley.spans) { path(Track.pts.flatMap((p, i) => p.s < span.from || p.s > span.to ? [] : (alley.d[i] === alley.d[i] ? [Track.point(p.s, Math.max(alley.d[i], alley.d[i] * 1.7 - 5))] : []))); g.lineWidth = 6; g.strokeStyle = '#14233b'; g.stroke(); g.lineWidth = 2.6; g.strokeStyle = '#ffd21f'; g.stroke(); path(Track.pts.filter(p => p.s > span.from - 8 && p.s < span.to + 8)); g.lineWidth = 6.5; g.strokeStyle = '#ffffff'; g.stroke(); }
-      if (town) {
-        const run = Track.pts.filter(p => p.s < town.to), rim = e => run.map(p => Track.point(p.s, e * p.half)); path([...rim(1), ...rim(-1).reverse()], true); g.lineWidth = 5.5; g.strokeStyle = '#14233b'; g.stroke(); g.fillStyle = '#ffffff'; g.fill();
-        g.fillStyle = '#5b6f8f'; for (const [a, b, lo, hi] of town.blocks) { const m = (lo + hi) / 2, w = (hi - lo) / 2; path([[a, m], [a + w, hi], [b - w, hi], [b, m], [b - w, lo], [a + w, lo]].map(q => Track.point(...q)), true); g.fill(); }
-        const [w, e] = town.alley.map(k => town.blocks[k]); path([w[0], w[1]].map(s => Track.point(s, (w[3] + e[2]) / 2))); g.lineWidth = 2; g.strokeStyle = '#ffb400'; g.stroke();
+      if (city) {                                            // a grid of streets
+        const run = Track.pts.filter(p => p.s < Track.zones.town), rim = e => run.map(p => Track.point(p.s, e * p.half)); path([...rim(1), ...rim(-1).reverse()], true); g.lineWidth = 5.5; g.strokeStyle = '#14233b'; g.stroke(); g.fillStyle = '#ffffff'; g.fill();
+      }
+      if (blocks) {                                          // houses, parks and paddocks that the race goes round
+        const inside = ({ up, down }) => [...up, ...[...down].reverse()].map(([s, d]) => Track.point(s, Math.max(-Track.at(s).half, Math.min(Track.at(s).half, d))));
+        for (const b of Track.lawns || []) { path(inside(b), true); g.fillStyle = '#8ccb55'; g.fill(); }
+        for (const b of blocks) if (b.kind !== 'grove' && b.kind !== 'fountain') { path(inside(b), true); g.fillStyle = b.up[0][0] < Track.zones.town ? '#5b6f8f' : '#4f8f3c'; g.fill(); }
       }
     }
   }

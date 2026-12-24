@@ -179,7 +179,7 @@ World.sets.columbia = renderer => {
         gl_FragColor = vec4(col, 1. - smoothstep(-aa, aa, edge));
         #include <colorspace_fragment>
       }` });
-    stripMesh(o => Track.pads.forEach(p => { const n = o.pos.length; strip(o, p.s - 3.5, p.s + 3.5, () => [p.d + 3.4, p.d - 3.4], 0.06, 3, (f, s, t) => [f, t]); for (let k = 0, q = n; q < o.pos.length; q += 3, k++) { const s = Math.min(p.s + 3.5, p.s - 3.5 + Math.floor(k / 4) * 7 / Math.max(1, (o.pos.length - n) / 12 - 1)); o.pos[q + 1] += Track.rise(s, p.d); } }), glow);
+    stripMesh(o => Track.pads.forEach(p => { const n = o.pos.length; strip(o, p.s - 3.5, p.s + 3.5, () => [p.d + 3.4, p.d - 3.4], Track.rise(p.s, p.d) > 0.3 ? 0.2 : 0.06, 3, (f, s, t) => [f, t]); for (let k = 0, q = n; q < o.pos.length; q += 3, k++) { const s = Math.min(p.s + 3.5, p.s - 3.5 + Math.floor(k / 4) * 7 / Math.max(1, (o.pos.length - n) / 12 - 1)); o.pos[q + 1] += Track.rise(s, p.d); } }), glow);
   }
   /* The side ways: boards through the fort and along the river, carpet through the terminal */
   const lanes = alley.spans.map(a => { const list = []; pts.forEach((p, i) => { if (a.d[i] === a.d[i]) { const q = Track.point(p.s, a.d[i]); list.push({ x: q.x, z: q.z, y: p.y, h: p.h + a.turn[i], s: p.s, i, apart: alley.apart(i) }); } }); return list; });

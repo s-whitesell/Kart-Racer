@@ -291,6 +291,9 @@
     }
   }
 
+  /* Some boost strips lie at an angle to the road */
+  const onPad = ({ turn }, s, d) => (turn ? Math.abs(d * Math.cos(turn) - s * Math.sin(turn)) < 3.4 && Math.abs(s * Math.cos(turn) + d * Math.sin(turn)) < 3.5 : Math.abs(d) < 3.4 && Math.abs(s) < 3.5);
+
   function settle(race, r) {
     let p = project(r.x, r.z, r.idx); p.up = !!r.up;
     const wall = sides(p), hi = wall.hi - EDGE, lo = wall.lo + EDGE;
@@ -345,7 +348,7 @@
       if (r.isPlayer) race.events.push('lap');
       if (laps === race.laps && r.finishTime == null) r.finishTime = race.time + DT * clamp((race.laps * L - before) / step, 0, 1);
     }
-    if (r.spin <= 0) for (const q of pads) if (Math.abs(p.d - q.d) < 3.4 && Math.abs(p.s - q.s) < 3.5) {
+    if (r.spin <= 0) for (const q of pads) if (Math.abs(p.s - q.s) < 5 && onPad(q, p.s - q.s, p.d - q.d)) {
       if (r.boost < 0.9 && r.isPlayer) race.events.push('boost');
       r.boost = Math.max(r.boost, 1);
     }

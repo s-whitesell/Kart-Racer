@@ -4,10 +4,10 @@
 {
   // sound, pitch, how loud, from how far (m), top speed (m/s) for its revs
   const KINDS = {
-    hatch: ['car', 1.15, 0.8, 50, 26], wagon: ['car', 1, 0.8, 50, 26], follow: ['car', 1, 0.8, 50, 14],
+    hatch: ['car', 1.15, 0.8, 50, 26], wagon: ['car', 1, 0.8, 50, 26], follow: ['car', 1, 0.8, 50, 14], taxi: ['car', 0.92, 0.8, 50, 20],
     pickup: ['van', 0.9, 0.9, 55, 26], van: ['van', 1, 0.9, 55, 26], camper: ['van', 0.85, 0.9, 55, 26], ices: ['van', 1.15, 0.9, 55, 26],
     bus: ['truck', 1.25, 1.1, 65, 26], truck: ['truck', 1, 1.2, 70, 26], semi: ['truck', 0.95, 1.2, 75, 26], fuel: ['truck', 1.35, 1, 60, 12],
-    hay: ['tractor', 1, 1.1, 65, 22], float: ['tractor', 1.15, 0.8, 50, 18], tug: ['tractor', 1.3, 0.9, 50, 12],
+    hay: ['tractor', 1, 1.1, 65, 22], float: ['tractor', 1.15, 0.8, 50, 18], tug: ['tractor', 1.3, 0.9, 50, 12], tractor: ['tractor', 1.05, 1.2, 70, 16], combine: ['tractor', 0.72, 1.4, 85, 7],
     tram: ['tram', 1, 1.1, 60, 18],
   };
   const MOST = 3;                                              // how many are heard at once
@@ -46,6 +46,7 @@
       const metro = Track.hazard, c = Track.at(Track.zones.rail), { way, head, tail } = metro.train(race.time), mine = ((me.x - c.x) * Math.cos(c.h) - (me.z - c.z) * Math.sin(c.h)) * way, d = way * Math.max(tail, Math.min(head, mine));
       if (Math.abs(d) < metro.FAR) add('metro', 'road-tram', { x: c.x + Math.cos(c.h) * d, y: c.y, z: c.z - Math.sin(c.h) * d, vx: Math.cos(c.h) * way * 27, vz: -Math.sin(c.h) * way * 27 }, 1.5, METRO, 0.9, 0.85);
     }
+    if (Track.id === 'redwood') { const p = Track.city.train?.(race.time); if (p) add('train', 'road-tram', p, 1.4, METRO, 0.8, 0.85); }
     for (const [i, b] of (race.afloat || []).entries()) add('boat' + i, 'road-boat', b, 0.9, BOAT, b.revs);      // kept up to date by the course's scenery
     list.sort((a, b) => b.loud - a.loud); list.length = Math.min(list.length, MOST);
     return list;

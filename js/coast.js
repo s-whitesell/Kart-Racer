@@ -681,13 +681,17 @@
     bus(P, c) { P.box(c, [0, 2.4, 0], [3.8, 3.5, 12.9], 0.45).box('#fff6e4', [0, 1.7, 0], [3.88, 0.5, 12.95], 0.1).box('#8fd3e8', [0, 3.1, 0], [3.9, 1.1, 11.4], 0.1).box('#8fd3e8', [0, 2.9, -6.35], [2.8, 1.2, 0.3], 0.1).box('#8fd3e8', [0, 2.7, 6.4], [3.2, 1.7, 0.3], 0.1).box('#fff6e4', [0, 4.25, 0], [3.2, 0.4, 10], 0.15); return [1.45, 4.2, -4.2, 0.72]; },
     truck(P, c) { P.box('#fff0d8', [0, 2.85, -1.8], [3.95, 4.1, 9.7], 0.2).box(c, [0, 3, -1.8], [4.02, 0.9, 9.76], 0.1).box(c, [0, 2, 4.9], [3.6, 2.8, 3.4], 0.4).box('#8fd3e8', [0, 2.7, 6.5], [2.9, 1, 0.3], 0.1).box('#5d5670', [0, 0.9, -0.5], [3.2, 0.6, 12], 0.1).box('#d9c4b4', [0, 2.9, -6.7], [3.5, 3.5, 0.12], 0.05).box('#5d5670', [0, 2.9, -6.78], [0.14, 3.5, 0.08], 0.03); return [1.5, 4.8, -4.8, 0.78]; },
     ices(P, c) { P.box('#fff6e4', [0, 2.3, -0.7], [3.4, 2.9, 6.1], 0.3).box(c, [0, 1.3, 0], [3.5, 1, 7.7], 0.25).box('#fff6e4', [0, 1.9, 2.9], [3, 1.6, 1.8], 0.4).box('#8fd3e8', [0, 2.3, 3.7], [2.5, 0.8, 0.3], 0.1); P.cone('#d9a05a', [0, 4.3, -0.8], 0.7, 1.7, [Math.PI, 0, 0]).ball('#ff9fc4', [0, 5.35, -0.8], 0.85).ball('#fff6e4', [0, 6.1, -0.8], 0.55).ball('#ff4b3e', [0, 6.7, -0.8], 0.2); return [1.2, 2.4, -2.4, 0.62]; },
+    taxi(P, c) { P.box(c, [0, 0.95, 0], [2.8, 0.95, 6], 0.3).box(c, [0, 1.75, -0.3], [2.4, 0.9, 3.1], 0.3).box('#5f8fa8', [0, 1.72, -0.3], [2.46, 0.6, 2.6], 0.1).box('#fff6e4', [0, 2.35, -0.3], [1.3, 0.36, 0.5], 0.08); for (let i = 0; i < 6; i++) P.box(i % 2 ? '#26242c' : '#fff6e4', [0, 1.12, -2 + i * 0.7], [2.86, 0.24, 0.7], 0.02); return [1.05, 1.9, -1.9, 0.56]; },
+    van(P, c) { P.box(c, [0, 1.9, -0.6], [3, 2.6, 5.8], 0.3).box(c, [0, 1.3, 2.6], [2.9, 1.3, 1.8], 0.3).box('#8fd3e8', [0, 2.35, 2.3], [2.6, 0.9, 0.5], 0.1).box('#e8574a', [0, 1.7, -0.8], [3.06, 0.6, 5], 0.05); return [1.1, 2.2, -2.2, 0.6]; },
     hay(P, c) { P.box(c, [0, 1.15, 0], [3.1, 1, 7.4], 0.3).box(c, [0, 1.9, 0.9], [2.8, 1.6, 2.3], 0.4).box('#8fd3e8', [0, 2.15, 1.95], [2.4, 0.8, 0.35], 0.1).box('#8fd3e8', [0, 2.15, 0.9], [2.86, 0.7, 1.5], 0.1).box('#8a5a3c', [0, 1.75, -2], [3.15, 0.35, 3.3], 0.1); for (const [x, y, z] of [[-0.72, 2.4, -1.2], [0.72, 2.4, -1.2], [-0.72, 2.4, -2.8], [0.72, 2.4, -2.8], [0, 3.35, -2]]) P.box('#e8c55a', [x, y, z], [1.36, 0.95, 1.5], 0.18).box('#c9713a', [x, y, z], [1.4, 0.99, 0.12], 0.02); return [1.1, 2.3, -2.3, 0.64]; },
   };
-  function addTraffic(group, course = Track, reach = 420) {
-    const PAINTS = { hay: ['#4f8fc0', '#d9583f'], wagon: ['#3fb6c9', '#e8574a', '#7fb069'], camper: ['#ff8a4c', '#2fa59a', '#e0568f'], bus: ['#ffc233', '#d8455a'], truck: ['#3b6fd0', '#e8574a'], ices: ['#ff86b3'] };
+  /* more: a course's own vehicles, { kind: { paints, lamps: [out, up, forward] of its turn signals, make(parts, paint) draws all of it, wheels too } } */
+  function addTraffic(group, course = Track, reach = 420, more = {}) {
+    const PAINTS = { hay: ['#4f8fc0', '#d9583f'], wagon: ['#3fb6c9', '#e8574a', '#7fb069'], camper: ['#ff8a4c', '#2fa59a', '#e0568f'], bus: ['#ffc233', '#d8455a'], truck: ['#3b6fd0', '#e8574a'], ices: ['#ff86b3'], taxi: ['#ffc62e'], van: ['#fff6e4', '#3fb6c9'] }, blink = new T.MeshBasicMaterial({ color: '#ffa21f' });
     const models = {}, shown = [], where = {};
-    for (const kind in MODELS) models[kind] = PAINTS[kind].map(c => {
+    for (const kind in { ...MODELS, ...more }) models[kind] = (more[kind]?.paints || PAINTS[kind]).map(c => {
       const P = new Kit.Parts(), rounded = P.box; P.box = (c, p, size, round, r) => round > 0.12 ? rounded.call(P, c, p, size, round, r) : P.add(new T.BoxGeometry(...size), c, p, r);     // only the big shapes need soft edges
+      if (more[kind]) { more[kind].make(P, c); return P.build(); }
       const [track, front, rear, r] = MODELS[kind](P, c), [long, wide] = Traffic.KINDS[kind];
       for (const z of [front, rear]) for (const e of [-1, 1]) P.cyl('#2a2748', [e * track, r, z], r, r, 0.6, [0, 0, Math.PI / 2], 14).cyl('#fff0d8', [e * (track + 0.28), r, z], r * 0.5, r * 0.5, 0.12, [0, 0, Math.PI / 2], 10);
       P.box('#b9a7ad', [0, 0.72, -long / 2 + 0.1], [wide * 0.92, 0.36, 0.4], 0.1).box('#b9a7ad', [0, 0.72, long / 2 - 0.1], [wide * 0.92, 0.36, 0.4], 0.1);
@@ -698,10 +702,10 @@
       const list = (race?.traffic || []).filter(car => !car.cow);
       list.forEach((car, i) => {
         let o = shown[i];
-        if (!o || o.userData.kind !== car.kind) { if (o) group.remove(o); const set = models[car.kind]; o = shown[i] = set[i % set.length].clone(); o.userData.kind = car.kind; o.rotation.order = 'YXZ'; group.add(o); }
+        if (!o || o.userData.kind !== car.kind) { if (o) group.remove(o); const set = models[car.kind]; o = shown[i] = set[i % set.length].clone(); o.userData.kind = car.kind; o.rotation.order = 'YXZ'; group.add(o); if (more[car.kind]) { const [x, y, z] = more[car.kind].lamps; o.userData.lamps = [1, -1].map(e => { const m = new T.Mesh(unitBall(7, 5), blink); m.position.set(e * x, y, z); m.scale.setScalar(0.24); m.visible = false; m.userData.lamp = e; o.add(m); return m; }); } }
         const p = Traffic.put(car, Math.max(0, race.time + lag / 60), where), blown = car.toss > 0 && car.wreck ? Math.min(1, (Race.K.WRECK - car.toss) / Traffic.gone) : 0, u = car.toss > 0 && !car.wreck ? 1 - car.toss / Race.K.TOSS : 0, slope = Math.atan2(course.at(p.s + 3).y - course.at(p.s - 3).y, 6) * (p.flow < 0 ? -1 : 1);
         const away = focus ? Math.hypot(p.x - focus.x, p.z - focus.z) : 0;
-        o.visible = away < reach && blown < 1; for (const m of o.children) if (m.userData.outline) m.visible = away < 75; else m.castShadow = away < 70;
+        o.visible = away < reach && blown < 1; for (const m of o.children) if (m.userData.outline) m.visible = away < 75; else if (m.userData.lamp) m.visible = away < 160 && p.sign === m.userData.lamp && race.time * 1.5 % 1 < 0.55; else m.castShadow = away < 70;
         o.position.set(p.x, p.y + 34 * u * (1 - u), p.z); o.rotation.set(-slope - u * TAU * 2, p.h, 0);      // sent flying by a star rider: up, over and back in lane
         // blown up: thrown off the road on the spot, tumbling, shrinking to nothing
         if (blown > 0 && o.userData.from) { const f = o.userData.from; o.position.set(f.x, f.y + 46 * blown * (1 - blown * 0.8), f.z); o.rotation.set(-blown * 7, f.h + blown * 5, blown * 4); }

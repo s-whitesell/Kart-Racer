@@ -1,0 +1,5 @@
+/* draw calls and triangles every 40 m of the lap, from behind a kart */
+const { open } = require('./lib');
+(async () => { for (const dir of process.argv.slice(2)) { const { browser, page } = await open(dir, 320, 180); const r = await page.evaluate(() => { const o = []; for (let s = 10; s < Track.L; s += 40) { const q = shot({ s, q: 0 }); o.push([s, q.calls, q.tris]); } return o; });
+  const zone = (a, b) => { const l = r.filter(x => x[0] >= a && x[0] < b); return `${a}-${b}: calls ${Math.round(l.reduce((t, x) => t + x[1], 0) / l.length)} max ${Math.max(...l.map(x => x[1]))} | ktris ${Math.round(l.reduce((t, x) => t + x[2], 0) / l.length / 1000)} max ${Math.round(Math.max(...l.map(x => x[2])) / 1000)}`; };
+  console.log(dir); const Z = await page.evaluate(() => [Track.zones.town, Track.zones.detour, Track.field.from, Track.field.to, Track.L]); let a = 0; for (const b of Z) { console.log(' ', zone(Math.round(a), Math.round(b))); a = b; } console.log('  lap', zone(0, 99999)); await browser.close(); } })();

@@ -7,7 +7,7 @@
   let plan, L, at;
   Track.follow(t => { L = t.L; at = t.at; plan = t.traffic; });
 
-  const KINDS = { wagon: [6.6, 3.1], camper: [7, 3.4], bus: [13, 3.9], truck: [13.5, 4], ices: [7.8, 3.5], hay: [7.6, 3.3], cow: [3.2, 1.7] };     // length, width
+  const KINDS = { wagon: [6.6, 3.1], camper: [7, 3.4], bus: [13, 3.9], truck: [13.5, 4], ices: [7.8, 3.5], hay: [7.6, 3.3], taxi: [6, 2.8], van: [7.2, 3.1], tractor: [5, 3], trailer: [5, 3], combine: [8.6, 6.4], cow: [3.2, 1.7] };     // length, width
   const ORDER = ['camper', 'truck', 'wagon', 'bus', 'ices', 'wagon', 'truck', 'camper', 'wagon', 'bus'], PACE = [10.6, 9.4, 10, 9, 10.3, 9.7];
   const smooth = t => t * t * (3 - 2 * t), slope = t => 6 * t * (1 - t);
 

@@ -53,7 +53,7 @@ Nine karts and four bikes. The numbers are compared with the Go-Getter.
 | 50cc | 80% | Levels 15 to 50: careful in bends, few drifts, slow with items |
 | 100cc | 90% | Levels 45 to 80: drift more, with some mistakes |
 | 150cc | 100% | Level 100: always at their best |
-| n150cc | 100% | Driven by neural networks, one trained for each Classic and Prototype Cup track. A general network drives on Key Lime Causeway, and the 150cc driver on Columbia Cloudburst |
+| n150cc | 100% | Driven by neural networks, one trained for each Prototype Cup track, Pelican Coast and Sunway Loop. A general network drives on Key Lime Causeway, and the 150cc driver on Redwood Ramble and Columbia Cloudburst |
 
 In 50cc, 100cc and 150cc the rivals are the same driver, which plans about two seconds ahead several times a second. A level from 0 to 100 says how well it drives. No rival ever has a slower or faster kart than you could.
 
@@ -81,7 +81,7 @@ You can also race any one track by itself, without points.
 
 | Track | Lap | What to expect |
 | --- | --- | --- |
-| Redwood Ramble | 3.3 km | A town with blocks of houses to weave between, a two-way highway through redwoods, roadworks, and an open farm field with crossing cows |
+| Redwood Ramble | 3.3 km | The city of Marigold with its street grid, taxis and elevated railway, a two-way highway through redwoods, a roadblock and dirt road, three farms with cows, tractors and a combine, and a covered bridge |
 | Pelican Coast | 3.0 km | A seaside town at sunset, a cliff highway with slow traffic, tunnels, a bridge and a pier |
 | Sunway Loop | 1.7 km | A sunny island circuit with no traffic |
 
@@ -105,13 +105,23 @@ You can also race any one track by itself, without points.
 
 Some tracks let you pick a route, and the rivals choose for themselves each lap:
 
-- **Redwood Ramble:** any street through the town, including a narrow alley with boost strips, and several dirt paths across the field. Grass slows you a little and mud slows you a lot. Ramps in the field launch you over muddy pits.
+- **Redwood Ramble:** left or right at each of the four city blocks, one of which is a park you can cut across on the grass. Then several dirt paths over the three farms, some through a barn or gates that burst open. Grass slows you a little and mud slows you a lot. Ramps launch you over muddy pits.
 - **Tokyo Afterglow:** a lantern lane beside the avenue.
 - **Frostfire Fjord:** a geyser can throw you onto a high road along the cliff.
 - **Gaslight Bayou:** the back row between the tombs, then two boardwalks through the swamp or the mud between them.
 - **Copperhead Canyon:** a wash under the railway, a crystal shaft beside the mine, and a jump across the canyon. Use a boost on the jump, or you may fall short.
 - **Key Lime Causeway:** the old railway bridge beside the highway, with no traffic but two missing spans to jump; surf, boardwalk or dunes along the beach; and a narrow boardwalk through the mangroves, where big crabs nap. Hitting any crab, there or on the beach, spins you out.
 - **Columbia Cloudburst:** a track through Fort Vancouver, the empty bike path down the middle of the I-205 bridge, the airport terminal and its teal carpet, and a boardwalk over the river. The left half of each highway is oncoming traffic. A plane on the ground knocks you into a hop. Highway traffic comes and goes by ramps and changes lanes, and everything on wheels signals before it turns.
+
+### How a track describes its choices
+
+For anyone changing a track. The full explanation is at the top of `js/track.js` and `js/redwood-track.js`.
+
+- `blocks` are solid islands with a way round either side, such as city blocks and fenced fields.
+- `lawns` are grass inside the road, which slows karts down.
+- `field` is open ground with dirt paths, mud and ramps.
+- `routes` list the steps where a rival has a choice, and `js/ways.js` picks from them afresh each lap.
+- `untaught: true` means that no neural network knows the track, so n150cc uses the 150cc driver there.
 
 ## Power-ups
 
