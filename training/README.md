@@ -6,7 +6,7 @@ The rest of this folder is about the first one, a small network (64 inputs, 48 h
 
 ## Which file is which
 - `js/brain.js` is `runs/rA.best.json`, rounded to 3 decimals. The saved runs keep 4 decimals, which is the most precise copy there is.
-- `js/brain-early.js` is `runs/z.json`: `runs/eA.best.json` with the senses it was never trained on switched off by `zero.js`. The game no longer loads it.
+- `js/brain-early.js` is `runs/z.json`: `runs/eA.best.json` with the senses it was never trained on switched off by `zero.js`. Neither file is in the game any more (see [Older drivers](#older-drivers)).
 
 ## How it was trained
 1. `bc.js` teaches a new network to copy a hand-written planner (`hand.js`). Results: `runs/bc*`, `runs/tr*`.

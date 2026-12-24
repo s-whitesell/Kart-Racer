@@ -65,13 +65,13 @@ Characters differ only in looks. Speed, acceleration, handling and weight come f
 | 150cc | 100% | Level 100: always at their best |
 | n150cc | 100% | Driven by neural networks, one trained for each track |
 
-### Spectate
-
 In 50cc, 100cc and 150cc the rivals are the same driver, which plans about two seconds ahead several times a second. A level from 0 to 100 says how well it drives. No rival ever has a slower or faster kart than you could.
 
 **Rivals mode** is a checkbox under the classes. With it on, the game judges your driving as you race, and the rivals' levels move to match, within 0 to 60 in 50cc, 25 to 85 in 100cc and 50 to 100 in 150cc and n150cc. They also drive a little better when they are behind their place in the race, and worse when they are too far ahead, until the last fifth. Press <kbd>L</kbd> in a race to see everybody's level.
 
-**Spectate** is in the same menu. Pick any track and watch nine neural network drivers race at n150cc.
+### Spectate
+
+Every class has a **Spectate** button. Pick any track and watch nine of that class's rivals race.
 
 | Action | Keys |
 | --- | --- |
@@ -126,6 +126,8 @@ Drive through an item box to get one.
 | Cannon | Four bouncing, exploding shots to fire within 10 seconds. Only from 4th to 6th place |
 | Star | More speed and protection from spin-outs for 7.5 seconds, and you knock other karts aside. From 7th place back, the boxes turn gold and always hold one |
 
+When you hit somebody you hear it, and catching several racers with one power-up shows a count such as x2 or x3.
+
 A sign behind your kart warns you about shots coming from behind, and about star riders catching up.
 
 ## Bumping
@@ -157,9 +159,10 @@ When two karts collide, the lighter or slower one takes more of the hit. Speed c
 | `items.js`, `powerups.js` | Power-up models and visual effects |
 | `alert.js`, `pins.js` | Warnings about shots and star riders from behind, and faces on the minimap |
 | `points.js` | Cup points and standings |
+| `hits.js` | The x2 or x3 shown when one power-up catches several racers |
 | `cinema.js`, `orbit.js` | The cameras that film a race by themselves, and the one a spectator turns |
 | `audio.js` | Sound effects and music, all generated in code |
 
-Each n150cc network has 282 inputs, hidden layers of 128 and 96, and 3 outputs (steer, drift, brake). It does all the driving with the same controls as a player, with no extra speed and no catch-up. `ways.js` picks its route and `tactics.js` uses its power-ups.
+Each n150cc network has 282 inputs, hidden layers of 128 and 96, and 3 outputs (steer, drift, brake). It does all the driving with the same controls as a player, and no extra speed. `ways.js` picks its route and `tactics.js` uses its power-ups.
 
 [`training/`](training/README.md) has the code that trained the networks, the final weights, and the game's tests.

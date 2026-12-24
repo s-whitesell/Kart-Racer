@@ -69,7 +69,7 @@
         vy: 0, high: 0, leap: false, progress: pr.s - L,        // signed distance raced; negative until the start line is crossed
         laps: 0, finishTime: null, steer: 0, boost: 0, drift: 0, charge: 0, hop: 0, bump: 0, thumps: [], paid: [], wrong: 0, help: false,
         draft: 0, draftFrom: -1, draftHold: 0, kx: 0, kz: 0, stun: 0, steady: 0, yaw: 0, rail: 0,
-        spin: 0, spinDir: 1, safe: 0, held: null, roll: 0, lucky: 1, star: 0, shield: 0, gold: false, guard: 0, guardFrom: null, guardRest: 0, shots: 0, cannon: 0, reload: 0, pressed: false, braking: false, aiming: false,
+        spin: 0, spinDir: 1, safe: 0, held: null, roll: 0, lucky: 1, star: 0, use: 0, starUse: 0, shield: 0, gold: false, guard: 0, guardFrom: null, guardRest: 0, shots: 0, cannon: 0, reload: 0, pressed: false, braking: false, aiming: false,
         input: { steer: 0, gas: false, brake: false, drift: false, item: false, back: false },
         ai: { mind: e.mind, level: e.level ?? 1, tick: i },       // mind: a neural network, or nothing for the planning driver; level: skill.js
       };
@@ -78,7 +78,7 @@
     });
     return {
       racers, laps, pace: speed, time: 0, running: false, over: false, result: null, player: racers.find(r => r.isPlayer), rand, events: [],
-      traffic: Traffic.create(rand), boxes: items ? BOXES.map(b => ({ ...b })) : [], items: [], fires: [], honks: [], nextItem: 0, fx: [],
+      traffic: Traffic.create(rand), boxes: items ? BOXES.map(b => ({ ...b })) : [], items: [], fires: [], honks: [], nextItem: 0, nextUse: 1, caught: {}, combo: 0, fx: [],
     };
   }
 
@@ -116,8 +116,17 @@
     if (k > most) { r.kx *= most / k; r.kz *= most / k; }
   }
   const open = r => !r.fly && r.spin <= 0 && r.safe <= 0 && r.star <= 0;     // can be spun out right now
-  function spinOut(race, r) {
+  /* by, use: whose power-up it was, and which go with it. The player's own hits are counted per go: race.combo is how many racers
+     this one has caught so far, told by the events 'hit1', 'hit2'… (only the highest of a tick) */
+  function credit(race, r, by, use) {
+    if (by === r.id || !race.racers[by]?.isPlayer) return;
+    const list = race.caught[use] ??= []; if (!list.includes(r.id)) list.push(r.id);
+    race.combo = list.length;
+    race.events = race.events.filter(e => !e.startsWith('hit')); race.events.push(`hit${race.combo}`);
+  }
+  function spinOut(race, r, by = -1, use = 0) {
     if (!open(r)) return;
+    credit(race, r, by, use);
     r.spin = K.SPIN; r.spinDir = race.rand() < 0.5 ? -1 : 1;
     r.drift = r.charge = r.boost = r.stun = r.draft = r.draftHold = 0;
     fx(race, 'spin', r, r.id, 1);
@@ -241,7 +250,7 @@
       if (bowled) {                                                // a star rider is not even slowed down
         const o = a.star > 0 ? b : a, way = o === b ? 1 : -1;
         if (open(o) && !guard(race, o, a === o ? b : a, 1)) {
-          knock(o, nx * way * K.STAR_KNOCK, nz * way * K.STAR_KNOCK); spinOut(race, o);
+          knock(o, nx * way * K.STAR_KNOCK, nz * way * K.STAR_KNOCK); spinOut(race, o, a === o ? b.id : a.id, (a === o ? b : a).starUse);
           fx(race, 'bump', { x, y: a.y, z }, o.id, 1);
           if (a.isPlayer || b.isPlayer) race.events.push('bump');
         }
@@ -386,7 +395,7 @@
     const to = aim(r, back), way = back ? -1 : 1, x = r.x + Math.sin(r.h) * K.ROCKET_START * way, z = r.z + Math.cos(r.h) * K.ROCKET_START * way;
     const far = Math.hypot(to.x - x, to.z - z), fly = airtime(far, back);
     return {
-      id: race.nextItem++, kind: 'lob', x, z, y: r.y, h: Math.atan2(to.x - x, to.z - z), vx: (to.x - x) / fly, vz: (to.z - z) / fly, air: 0.6, age: 0, owner: r.id,
+      id: race.nextItem++, use: race.nextUse++, kind: 'lob', x, z, y: r.y, h: Math.atan2(to.x - x, to.z - z), vx: (to.x - x) / fly, vz: (to.z - z) / fly, air: 0.6, age: 0, owner: r.id,
       life: Infinity, fly, idx: to.idx, s: to.s, d: to.d, ox: x, oz: z, hush: 0, from: { x, y: r.y, z, s: r.s, d: r.d }, to, high: back ? K.BACK_HIGH : far * Math.tan(K.ARC),       // s, d: where it will land
     };
   }
@@ -396,7 +405,7 @@
     fx(race, ball ? 'ballblast' : 'blast', it, -1, 1);
     if (p && Math.abs(p.x - it.x) + Math.abs(p.z - it.z) < 110) race.events.push('boom');
     race.items = race.items.filter(o => o !== it);
-    const fire = { x: it.x, z: it.z, reach, ball, owner: it.owner, left: K.FIRE };
+    const fire = { x: it.x, z: it.z, reach, ball, owner: it.owner, use: it.use, left: K.FIRE };
     scorch(race, fire);
     if (!ball) race.fires.push(fire);
   }
@@ -411,7 +420,7 @@
       const dx = r.x - it.x, dz = r.z - it.z, dist = Math.hypot(dx, dz) || 0.01, own = r.id === it.owner;
       if (Math.abs(r.y - it.y) > 6 || dist > reach + RADIUS || (own ? ball : r.shield > 0)) continue;
       if (open(r)) knock(r, dx / dist * 6, dz / dist * 6);
-      spinOut(race, r);
+      spinOut(race, r, it.owner, it.use);
     }
     if (race.traffic.length) for (const car of Traffic.within(race, it, reach)) wreck(race, car);
     race.items = race.items.filter(o => {
@@ -453,7 +462,7 @@
     const thrower = race.racers[it.owner];
     fx(race, 'reflect', { x: (r.x + it.x) / 2, y: r.y, z: (r.z + it.z) / 2 }, r.id, 1);
     if (r.isPlayer || thrower.isPlayer) race.events.push('reflect');
-    it.owner = r.id; it.age = 0; it.ox = it.x; it.oz = it.z;
+    it.owner = r.id; it.use = race.nextUse++; it.age = 0; it.ox = it.x; it.oz = it.z;
     if (it.kind === 'lob') { lobBack(it, r, thrower); return; }
     it.h = wrapAngle(it.h + Math.PI);
     let speed = K.ROCKET;
@@ -480,7 +489,7 @@
   function fire(race, r, back) {
     const way = back ? -1 : 1, sin = Math.sin(r.h), cos = Math.cos(r.h), h = back ? wrapAngle(r.h + Math.PI) : r.h;
     const speed = back ? K.BALL_BACK : Math.max(0, r.v) + K.BALL_AHEAD, x = r.x + sin * 1.6 * way - cos * K.BALL_SIDE, z = r.z + cos * 1.6 * way + sin * K.BALL_SIDE;
-    const it = { id: race.nextItem++, kind: 'ball', x, y: r.y, z, h, vx: Math.sin(h) * speed, vz: Math.cos(h) * speed, air: K.BALL_AIR, age: 0, owner: r.id, life: Infinity, idx: r.idx, s: 0, d: 0, ox: x, oz: z, hush: 0 };
+    const it = { id: race.nextItem++, use: r.use, kind: 'ball', x, y: r.y, z, h, vx: Math.sin(h) * speed, vz: Math.cos(h) * speed, air: K.BALL_AIR, age: 0, owner: r.id, life: Infinity, idx: r.idx, s: 0, d: 0, ox: x, oz: z, hush: 0 };
     hop(it, 0, K.BALL_AIR); place(it, K.ROCKET_D);
     race.items.push(it);
     fx(race, 'shoot', { x, y: r.y, z }, r.id, 1);
@@ -517,8 +526,8 @@
       fire(race, r, back); r.reload = K.RELOAD;
       if (--r.shots <= 0) { r.cannon = r.shots = 0; r.held = null; }
     } else {
-      if (kind === 'cannon') { r.cannon = K.CANNON; r.shots = K.SHOTS; r.reload = K.RELOAD; }
-      else if (kind === 'star') { r.star = K.STAR; r.stun = 0; r.held = null; }
+      if (kind === 'cannon') { r.cannon = K.CANNON; r.shots = K.SHOTS; r.reload = K.RELOAD; r.use = race.nextUse++; }
+      else if (kind === 'star') { r.star = K.STAR; r.starUse = race.nextUse++; r.stun = 0; r.held = null; }
       else if (kind === 'golden') { r.shield = K.SHIELD; r.gold = true; r.guard = K.GUARD; r.guardFrom = null; r.held = null; }
       else if (kind === 'shield') { r.shield = K.SHIELD; r.gold = r.guard > 0; r.held = null; }      // one more on top of a golden shield keeps it golden
       else return false;
@@ -538,7 +547,7 @@
     if (kind === 'lob') { race.items.push(lob(race, r, back)); thrown(race, r); return; }
     const sin = Math.sin(r.h), cos = Math.cos(r.h), ahead = (rocket ? K.ROCKET_START : 1.8) * way;
     const it = {
-      id: race.nextItem++, kind, x: r.x + sin * ahead, y: r.y, z: r.z + cos * ahead, h: back ? wrapAngle(r.h + Math.PI) : r.h, vx: 0, vz: 0,
+      id: race.nextItem++, use: race.nextUse++, kind, x: r.x + sin * ahead, y: r.y, z: r.z + cos * ahead, h: back ? wrapAngle(r.h + Math.PI) : r.h, vx: 0, vz: 0,
       air: rocket ? 0.6 : 1, age: 0, owner: r.id, life: rocket ? K.ROCKET_LIFE : Infinity, fly: 0, idx: r.idx, s: 0, d: 0, ox: 0, oz: 0, hush: 0,
     };
     // Rockets have one speed over the ground; a banana leaves with the kart's speed added, so it always lands well ahead
@@ -668,7 +677,7 @@
       if (hit) {
         items.splice(k--, 1);
         if (rocket) { if (open(hit)) knock(hit, it.vx * 0.07, it.vz * 0.07); boom(race, it, hit.id); } else fx(race, 'splat', it, hit.id, 1);
-        spinOut(race, hit);
+        spinOut(race, hit, it.owner, it.use);
         continue;
       }
       const car = rocket && race.traffic.length && Traffic.touching(race, it, 0.6)?.car;

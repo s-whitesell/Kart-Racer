@@ -349,6 +349,10 @@
       else if (name === 'reflect') { tone(1500, t, 0.3, 'triangle', 0.2, 0.6); tone(2250, t, 0.22, 'sine', 0.12, 0.7); }
       else if (name === 'cannon') { tone(180, t, 0.09, 'square', 0.13); tone(240, t + 0.12, 0.12, 'square', 0.13); }
       else if (name === 'shoot') { tone(170, t, 0.28, 'sawtooth', 0.2, 0.3); tone(90, t, 0.22, 'square', 0.18, 0.5); }
+      else if (name.startsWith('hit')) {                           // a bright two-note chime, higher for every further racer caught
+        const up = Math.min(5, +name.slice(3)) * 3, n = 81 + up;
+        tone(midi(n), t, 0.09, 'square', 0.13); tone(midi(n + 7), t + 0.07, 0.32, 'square', 0.13); tone(midi(n + 19), t + 0.07, 0.4, 'sine', 0.16);
+      }
       else if (name === 'spin') tone(900, t, 0.8, 'triangle', 0.2, 0.25);
       else if (name === 'boom') {
         const n = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain();

@@ -25,7 +25,7 @@
     drawMap();
   }
 
-  const effects = Effects.create(world.scene, camera), alert = Alert.create(world.scene), cinema = Cinema.create(camera, () => world.place, calm), orbit = Orbit.create(camera, cinema.hit, calm);
+  const effects = Effects.create(world.scene, camera), alert = Alert.create(world.scene), hits = Hits.create($('hud')), cinema = Cinema.create(camera, () => world.place, calm), orbit = Orbit.create(camera, cinema.hit, calm);
 
   /* ---------- pick-screen turntable and portraits ---------- */
   const stage = new THREE.Scene(), stageCam = new THREE.PerspectiveCamera(28, 1, 0.1, 60), turntable = new THREE.Group();
@@ -81,7 +81,7 @@
       return v;
     });
     views.forEach((v, i) => pose(v, race.racers[i], 1, 0));
-    clearPuffs(); effects.reset(); shake = 0; tapped = false;
+    clearPuffs(); effects.reset(); hits.clear(); shake = 0; tapped = false;
   }
   const flameShape = new THREE.ConeGeometry(0.17, 0.95, 10).rotateX(-Math.PI / 2).translate(0, 0, -0.45);
   const flameSkin = new THREE.MeshBasicMaterial({ color: '#ffb020' });
@@ -96,7 +96,6 @@
     { name: '150cc', speed: 1, levels: [1, 1], range: [0.5, 1], color: '#d4243a', note: 'Full speed, rivals at their best' },
     { name: 'n150cc', speed: 1, mind: Neural.team(Brain2), levels: [1, 1], range: [0.5, 1], icon: NEURAL, color: '#7a2fd0', note: 'Full speed, neural network rivals' },
   ];
-  const NEURAL_CLASS = MODES[3];
   let mode = MODES[0];
   /* Rivals mode, the checkbox under the classes. What the coach makes of the player is kept for each class by itself, from race to race and between visits */
   const store = { get(k) { try { return localStorage.getItem(k); } catch { return null; } }, set(k, v) { try { localStorage.setItem(k, v); } catch { /* storage may be off */ } } };
@@ -167,7 +166,7 @@
     if (!spectating) sheets = [...sheets.slice(0, leg), rows.map(r => r.character)];      // a replay counts instead of the first try
     raceBoard = () => {
       $('resulthead').textContent = spectating ? `${cast[rows[0].character].name} wins!` : me.place === 1 ? 'You won the race!' : `You finished ${me.place}${ORD(me.place)}`;
-      $('resultnote').textContent = spectating ? `Neural networks at ${mode.name}: ${Track.name}` : `${mode.name}, ${cup.name}, race ${leg + 1} of ${cup.tracks.length}: ${Track.name}. Positions as you crossed the line`;
+      $('resultnote').textContent = spectating ? `${mode.name}: ${Track.name}` : `${mode.name}, ${cup.name}, race ${leg + 1} of ${cup.tracks.length}: ${Track.name}. Positions as you crossed the line`;
       $('next').textContent = !spectating ? 'Cup standings' : leg + 1 < cup.tracks.length ? 'Next race' : 'Choose a track';
       $('board').innerHTML = rows.map(r => `<li class="${r === me ? 'me ' : ''}${spectating ? '' : 'scored'}"><b>${r.place}${ORD(r.place)}</b><img src="${faces[r.character]}" alt="">
         <span><strong>${cast[r.character].name}${r.isPlayer ? ' (you)' : ''}</strong><small>${rides[r.vehicle].name}</small></span>
@@ -210,7 +209,7 @@
     })();
   }
 
-  /* Spectating: nine neural racers. The camera stays with one of them, turned by the mouse, or the race cameras film them */
+  /* Spectating: nine of the class's rivals, at their fixed levels. The camera stays with one of them, turned by the mouse, or the race cameras film them */
   let cine = false;
   function cinematic(on) { cine = on; document.body.toggleAttribute('data-cine', on); $('cine').setAttribute('aria-pressed', on); if (on) cinema.start(); else orbit.start(); }
   function spectate(on) { spectating = on; document.body.toggleAttribute('data-spectate', on); $('resume').textContent = on ? 'Keep watching' : 'Keep racing'; }
@@ -530,11 +529,11 @@
     $('stats').innerHTML = bar('Top speed', v.stats.speed, 0.985, 1.04) + bar('Acceleration', v.stats.accel, 0.88, 1.1) + bar('Handling', v.stats.handling, 0.92, 1.1) + bar('Weight', v.stats.weight, 0.75, 1.4);
   }
   const EYE = '<svg class="neural" viewBox="0 0 48 40" aria-hidden="true"><path d="M3 20C10 9 17 5 24 5s14 4 21 15C38 31 31 35 24 35S10 31 3 20z"/><circle cx="24" cy="20" r="8" fill="#7a2fd0"/></svg>';
-  $('modes').innerHTML = MODES.map(m => `<button style="--c:${m.color}"><b>${m.icon || ''}${m.name}</b><span>${m.note}</span></button>`).join('');
-  $('modes').insertAdjacentHTML('beforeend', `<button class="spectate" style="--c:#14233b"><b>${EYE}Spectate</b><span>Watch the neural networks race at n150cc</span></button>`);
-  [...$('modes').children].forEach((b, i) => { b.onclick = () => { spectate(i === MODES.length); mode = MODES[i] || NEURAL_CLASS; Sound.play('click'); toCups(); }; });
+  /* Every class can be driven or just watched */
+  $('modes').innerHTML = MODES.map(m => `<div style="--c:${m.color}"><button class="drive"><b>${m.icon || ''}${m.name}</b><span>${m.note}</span></button><button class="spectate" aria-label="Spectate ${m.name}">${EYE}Spectate</button></div>`).join('');
+  [...$('modes').children].forEach((box, i) => [...box.children].forEach((b, watch) => { b.onclick = () => { spectate(!!watch); mode = MODES[i]; Sound.play('click'); toCups(); }; }));
   $('adapt').checked = adapting; $('adapt').onchange = e => { adapting = e.target.checked; store.set('sunway-rivals', adapting ? 'on' : 'off'); Sound.play('click'); };
-  function toModes() { show('mode'); $('modes').children[spectating ? MODES.length : MODES.indexOf(mode)].focus(); }
+  function toModes() { show('mode'); $('modes').children[MODES.indexOf(mode)].children[+spectating].focus(); }
   /* Each cup shows its tracks, drawn as on the minimap */
   function outline(id) {
     const { pts } = Track.course(id), xs = pts.map(p => -p.x), ys = pts.map(p => -p.z), x = Math.min(...xs), y = Math.min(...ys), w = Math.max(...xs) - x, h = Math.max(...ys) - y, k = 84 / Math.max(w, h);
@@ -545,7 +544,7 @@
   /* A driver picks a whole cup, a spectator any one track */
   const signs = tag => CUPS.map(c => `<${spectating ? 'div' : 'button'} class="sign" style="--c:${c.color}"><b>${TROPHY}${c.name}</b><span class="stops">${c.tracks.map(t => `<${tag}>${outlines[t.id] ||= outline(t.id)}${t.name}</${tag}>`).join('')}</span></${spectating ? 'div' : 'button'}>`).join(''), outlines = {};
   function toCups() {
-    $('cuphead').textContent = spectating ? 'Choose a track to watch' : 'Choose your cup';
+    $('cuphead').textContent = spectating ? `Watch ${mode.name}: choose a track` : 'Choose your cup';
     $('cups').innerHTML = signs(spectating ? 'button' : 'span');
     [...$('cups').children].forEach((sign, i) => {
       if (!spectating) sign.onclick = () => { cup = CUPS[i]; Sound.play('click'); toCharacters(); };
@@ -598,6 +597,7 @@
     while (spare >= Race.DT) { spare -= Race.DT; if (Race.step(race)) { race.events.length = 0; finish(); return 1; } tapped = race.player.input.item = false; }
     for (const h of race.honks.splice(0)) Sound.horn(h, race.player, keys.has('behind'));
     for (const e of race.events.splice(0)) {
+      if (e.startsWith('hit')) hits.show(race.combo);
       Sound.play(e);
       shake = Math.max(shake, { bump: 0.35, spin: 0.7, boom: 0.6 }[e] || 0);
       if (e === 'lap') banner(race.player.laps === race.laps - 1 ? 'FINAL LAP' : `LAP ${race.player.laps + 1}`, 1600);
@@ -636,7 +636,7 @@
     views.forEach((v, i) => pose(v, race.racers[i], a, live));
     if (screen !== 'paused') { particles(dt); exhaust(dt); }
     world.update(t, focus, race, a - 1);
-    if (screen === 'race' && race.player) { const i = race.racers.indexOf(race.player); Sound.alarm(alert.update(race, race.player, views[i].root.position, dt, t, race.running, calm)); if (keys.has('behind')) alert.blind(); }      // looking back shows the shot itself
+    if (screen === 'race' && race.player) { const i = race.racers.indexOf(race.player); const alarm = alert.update(race, race.player, views[i].root.position, dt, t, race.running, calm); Sound.alarm(alarm); hits.update(camera, views[i].root.position, dt, alarm != null && !keys.has('behind')); if (keys.has('behind')) alert.blind(); }      // looking back shows the shot itself
     else if (screen !== 'paused') alert.hide();
     if (screen !== 'paused') { effects.update(race, views, live, t); race.fx.length = 0; }
     renderer.render(world.scene, camera);
