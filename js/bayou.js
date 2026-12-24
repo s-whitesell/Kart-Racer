@@ -393,8 +393,10 @@ World.sets.bayou = renderer => {
   }
   const BUBBLES = 40, bubbles = new T.InstancedMesh(new T.SphereGeometry(1, 8, 6), new T.MeshBasicMaterial({ color: '#d8ffe0', transparent: true, opacity: 0.75 }), BUBBLES), m4 = new T.Matrix4(), none = new T.Matrix4().makeScale(0, 0, 0); bubbles.frustumCulled = false; group.add(bubbles);
   const BEADN = 14, beads = new T.InstancedMesh(new T.OctahedronGeometry(0.24, 1), new T.MeshBasicMaterial(), BEADN * 8), ring = new T.InstancedMesh(new T.RingGeometry(1.7, 2.5, 28).rotateX(-Math.PI / 2), new T.MeshBasicMaterial({ color: '#ffd24a', transparent: true, opacity: 0.75, depthWrite: false, ...decal }), 8); for (let i = 0; i < BEADN * 8; i++) beads.setColorAt(i, tint.set(['#ffd24a', '#c07aff', '#4fe08a'][i % 3])); beads.frustumCulled = ring.frustumCulled = false; group.add(beads, ring);
+  /* A tram shows one big light in front, a float its two; both have two red ones behind and one above */
+  const lights = World.tools.addLights(group, 120), { head, tail } = World.tools.LIGHT, LAMPS = { tram: [[0, 2, 6.4, head], [1.2, 1.5, -6.3, tail], [-1.2, 1.5, -6.3, tail], [0, 4, -6.35, tail]], float: [[1.7, 0.95, 5.85, head], [-1.7, 0.95, 5.85, head], [1.8, 0.95, -5.85, tail], [-1.8, 0.95, -5.85, tail], [0, 2.1, -5.9, tail]] };
   function movers(race, lag, focus, t) {
-    const list = race?.traffic || [], now = race ? Math.max(0, race.time + lag / 60) : 0; let nb = 0, nf = 0;
+    const list = race?.traffic || [], now = race ? Math.max(0, race.time + lag / 60) : 0; let nb = 0, nf = 0; lights.start();
     list.forEach((car, i) => {
       if (!car.put) return; const key = car.kind + (car.theme || '') + (car.id % 15); let o = live[i]; if (!o || o.userData.key !== key) { if (o) group.remove(o); o = live[i] = hulls[key] ||= model(car); o.userData.key = key; o.rotation.order = 'YXZ'; group.add(o); }
       const p = Traffic.put(car, now, where), lurker = car.kind === 'lurker'; if (lurker) { const q = Track.point(car.home.s, car.home.d); p.x = q.x; p.z = q.z; }
@@ -409,12 +411,13 @@ World.sets.bayou = renderer => {
       }
       const blown = car.toss > 0 && car.wreck ? Math.min(1, (Race.K.WRECK - car.toss) / Traffic.gone) : 0, u = car.toss > 0 && !car.wreck ? 1 - car.toss / Race.K.TOSS : 0; if (blown >= 1) o.visible = false;
       o.position.set(p.x, p.y + 34 * u * (1 - u) + 24 * blown * (1 - blown) + (car.kind === 'float' ? 0.06 * Math.sin(t * 5 + i) : 0), p.z); o.rotation.set(-slope - u * TAU * 2, p.h + blown * 5, car.kind === 'float' ? 0.02 * Math.sin(t * 2.5 + i) : 0); o.scale.setScalar(1 - blown ** 3 || 0.001);
+      if (o.visible && !(car.toss > 0)) lights.car(LAMPS[car.kind], p, away);
       if (car.kind === 'float' && nf < 8) {
         const back = Bayou.BEADS.back, on = car.toss <= 0 && away < 220; const cx = p.x - Math.sin(p.h) * back, cz = p.z - Math.cos(p.h) * back, k = 1 + 0.12 * Math.sin(t * 6); ring.setMatrixAt(nf, on ? m4.makeScale(k, 1, k).setPosition(cx, p.y + 0.07, cz) : none);
         for (let j = 0; j < BEADN; j++) { const w = (t * 0.9 + j / BEADN) % 1, side = ((j * 7) % 5 - 2) * 0.75, z = lerp(4.8, back + ((j * 3) % 5 - 2) * 0.6, w), y = 4 + 5 * w * (1 - w) * 2 - 3.8 * w; beads.setMatrixAt(nf * BEADN + j, on ? m4.makeRotationY(t * 5 + j).setPosition(p.x - Math.sin(p.h) * z + Math.cos(p.h) * side * (0.5 + w), p.y + y, p.z - Math.cos(p.h) * z - Math.sin(p.h) * side * (0.5 + w)) : none); } nf++;
       }
     });
-    for (let i = list.length; i < live.length; i++) if (live[i]) live[i].visible = false;
+    lights.done(); for (let i = list.length; i < live.length; i++) if (live[i]) live[i].visible = false;
     for (; nb < BUBBLES; nb++) bubbles.setMatrixAt(nb, none); for (; nf < 8; nf++) { ring.setMatrixAt(nf, none); for (let j = 0; j < BEADN; j++) beads.setMatrixAt(nf * BEADN + j, none); }
     bubbles.instanceMatrix.needsUpdate = beads.instanceMatrix.needsUpdate = ring.instanceMatrix.needsUpdate = true;
   }

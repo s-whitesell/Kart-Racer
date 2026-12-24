@@ -451,24 +451,18 @@ World.sets.columbia = renderer => {
     const gear = Q.build(); g.add(gear); g.userData.gear = gear; return g;
   }
   const LAMPS = 260, beam = new T.InstancedMesh(new T.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), new T.MeshBasicMaterial({ map: texture(canvas(64, 64, g => { const c = g.createRadialGradient(32, 32, 0, 32, 32, 32); c.addColorStop(0, 'rgba(255,255,255,1)'); c.addColorStop(0.4, 'rgba(255,255,255,.42)'); c.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = c; g.fillRect(0, 0, 64, 64); }), renderer), transparent: true, opacity: 0.5, depthWrite: false, blending: T.AdditiveBlending, fog: false, ...decal }), LAMPS); beam.frustumCulled = false; beam.raycast = () => {}; group.add(beam);
-  const FLASHES = 160, flashAt = new T.BufferAttribute(new Float32Array(FLASHES * 4), 4).setUsage(T.DynamicDrawUsage), flashes = (() => {       // [x, y, z, size]
-    const g = new T.BufferGeometry(); g.setAttribute('position', flashAt);
-    const o = new T.Points(g, new T.ShaderMaterial({ uniforms: { screen }, transparent: true, depthWrite: false,
-      vertexShader: 'uniform float screen; attribute vec4 position4; void main(){ vec4 p = modelViewMatrix * vec4(position4.xyz, 1.); p.xyz *= 1. - .5 / max(1., -p.z); gl_PointSize = clamp(position4.w * screen * 1.3 / max(-p.z, 1.), 7. * screen / 540., screen * .4); gl_Position = projectionMatrix * p; }',
-      fragmentShader: 'void main(){ float r = length(gl_PointCoord - .5) * 2., a = pow(max(0., 1. - r), 2.); if (a < .004) discard; float core = smoothstep(.42, .26, r); gl_FragColor = vec4(mix(vec3(1., .42, .02), vec3(1., .74, .22), smoothstep(.24, .05, r)), max(core, a * .85)); }' }));
-    g.setAttribute('position4', flashAt); o.frustumCulled = false; o.raycast = () => {}; group.add(o); return o;
-  })();
+  const lights = World.tools.addLights(group, 560), TURN = World.tools.LIGHT.turn, spots = {};
   const live = [], where = {}, m4 = new T.Matrix4(), v3 = new T.Vector3(), quat = new T.Quaternion(), eul = new T.Euler(0, 0, 0, 'YXZ'), size = new T.Vector3(), WARM = col('#ffe2a0'), RED = col('#ff3028'), STROBE = col('#ffffff'), AMBER = col('#ff9a2f'); for (let i = 0; i < LAMPS; i++) beam.setColorAt(i, WHITE);
   function movers(race, lag, focus, t) {
-    const list = race?.traffic || [], now = race ? Math.max(0, race.time + lag / 60) : 0; let n = 0, lit = 0;
-    const beat = t % 0.72 < 0.42, flash = (car, p, up, away) => { if (!beat || !p.sign || away > 260) return; const s = Math.sin(p.h), c = Math.cos(p.h), big = car.kind === 'plane'; for (const e of [1, -1]) if (p.sign === e || p.sign === 2) { for (const [x, y, z] of BLINK[car.kind]) if (lit < FLASHES) flashAt.setXYZW(lit++, p.x + c * x * e + s * z, p.y + y + up, p.z - s * x * e + c * z, big ? 3.6 : 2.2); if (away < 120) { const out = big ? 9 : car.wide / 2 + 1; light(p.x + c * out * e, p.y + 0.12, p.z - s * out * e, p.h, big ? 9 : 3.4, big ? 8 : car.long + 1.5, AMBER); } } };
+    const list = race?.traffic || [], now = race ? Math.max(0, race.time + lag / 60) : 0; let n = 0; lights.start();
+    const beat = t % 0.72 < 0.42, flash = (car, p, up, away) => { if (!beat || !p.sign || away > 260) return; const s = Math.sin(p.h), c = Math.cos(p.h), big = car.kind === 'plane'; for (const e of [1, -1]) if (p.sign === e || p.sign === 2) { for (const [x, y, z] of BLINK[car.kind]) lights.lamp(p.x + c * x * e + s * z, p.y + y + up, p.z - s * x * e + c * z, big ? 3.6 : 2.7, 0, 0, TURN); if (away < 120) { const out = big ? 9 : car.wide / 2 + 1; light(p.x + c * out * e, p.y + 0.12, p.z - s * out * e, p.h, big ? 9 : 3.4, big ? 8 : car.long + 1.5, AMBER); } } };
     const light = (x, y, z, h, w, long, c, pitch = 0) => { if (n >= LAMPS) return; beam.setMatrixAt(n, m4.compose(v3.set(x, y, z), quat.setFromEuler(eul.set(pitch, h, 0)), size.set(w, 1, long))); beam.setColorAt(n++, c); };
     list.forEach((car, i) => {
       if (!car.put) return; const set = PAINT[car.kind], key = car.kind === 'plane' ? 'plane' + car.livery : car.kind + (set ? car.id % set.length : car.kind === 'cart' ? car.id % 3 : '');
       let o = live[i]; if (!o || o.userData.key !== key) { if (o) group.remove(o); const src = models[key] ||= car.kind === 'plane' ? plane(car.livery) : vehicle(car.kind, set && set[car.id % set.length], car.id % 3); o = live[i] = car.kind === 'plane' ? src : src.clone(); o.userData = { ...src.userData, key, meshes: [] }; o.traverse(m => m.isMesh && o.userData.meshes.push(m)); o.rotation.order = 'YXZ'; group.add(o); }
       const p = Traffic.put(car, now, where), away = focus ? Math.hypot(p.x - focus.x, p.z - focus.z) : 0, jet = car.kind === 'plane', blown = car.toss > 0 && car.wreck ? Math.min(1, (Race.K.WRECK - car.toss) / Traffic.gone) : 0, u = car.toss > 0 && !car.wreck ? 1 - car.toss / Race.K.TOSS : 0;
       o.visible = away < (jet ? 700 : 360) && blown < 1; if (!o.visible) return; const detail = away < (jet ? 110 : 62); if (o.userData.detail !== detail) { o.userData.detail = detail; for (const m of o.userData.meshes) if (m.userData.outline) m.visible = detail; else m.castShadow = detail; }
-      if (jet && p.air < 1) flash(car, p, u > 0 ? 26 * u * (1 - u) : 0, away); else if (LAMPED[car.kind] && !(car.toss > 0)) flash(car, p, 0, away);
+      if (jet && p.air < 1) flash(car, p, u > 0 ? 26 * u * (1 - u) : 0, away); else if (LAMPED[car.kind] && !(car.toss > 0)) { flash(car, p, 0, away); lights.car(spots[car.kind] ||= lights.fit(o, car.long, car.wide, car.kind === 'cart'), p, away, beat ? p.sign : 0); }
       if (jet) {                                                   // whatever hits it on the ground makes it hop
         const hop = u > 0 ? 26 * u * (1 - u) : 0, bank = p.air > 1 ? -Math.max(-0.42, Math.min(0.42, p.turn * 1.2)) : 0, flare = p.air > 1 ? -p.climb * 0.7 - 0.05 : 0; o.position.set(p.x, p.y + hop, p.z); o.rotation.set(flare, p.h, bank + (hop ? 0.16 * Math.sin(u * 25) : 0)); o.userData.gear.visible = p.air < 26;
         const s = Math.sin(p.h), c = Math.cos(p.h); if (Math.sin(t * 5 + i * 2) > 0.75) { light(p.x - s * 1, p.y + 7.2 + hop, p.z - c * 1, p.h, 5, 5, RED); for (const e of [-1, 1]) light(p.x + c * 12.5 * e - s * 3, p.y + 4.6 + hop, p.z - s * 12.5 * e - c * 3, p.h, 4, 4, STROBE); } if (p.air < 1 && p.speed > 0.5) light(p.x + s * 22, p.y + 0.12, p.z + c * 22, p.h, 10, 22, WARM); return;
@@ -478,7 +472,7 @@ World.sets.columbia = renderer => {
       light(p.x - s * tail, p.y + 0.1 - Math.sin(slope) * tail, p.z - c * tail, p.h, car.wide * 1.1, 6.5, RED, -slope); light(p.x + s * nose, p.y + 0.1 + Math.sin(slope) * nose, p.z + c * nose, p.h, car.wide * 1.3, 11, WARM, -slope); if ((car.kind === 'tug' || car.kind === 'fuel' || car.kind === 'follow') && Math.sin(t * 7 + i) > 0.2) light(p.x, p.y + 3.1, p.z, p.h, 5, 5, AMBER);
     });
     for (let i = list.length; i < live.length; i++) if (live[i]) live[i].visible = false;
-    flashes.visible = lit > 0; flashes.geometry.setDrawRange(0, lit); if (lit) flashAt.needsUpdate = true;
+    lights.done();
     beam.count = n; beam.instanceMatrix.needsUpdate = beam.instanceColor.needsUpdate = true;
   }
   /* A tug pushing two barges up the river */
