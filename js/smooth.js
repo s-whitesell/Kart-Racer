@@ -5,6 +5,9 @@
    A graphics card that tells its time (GpuClock) answers which of the two it is. For the others a step down is a trial: if the pictures do not come
    any faster for it, the step is taken back and not tried again in this race. After a while without trouble the picture gets better again.
 
+   A trial can also pass by luck, when a hard stretch of road ends just then. So once the picture is two steps down and still late, it has to have become clearly
+   faster since the first step. If not, the sharp picture is tried again, and stays for the rest of the race unless it proves slower.
+
    Where the scripts plainly take most of the time, and not in handing pictures to the card, no step down is tried at all: an old laptop that has got hot is like that.
 
    smooth = Smooth.create(top, change)      top(): the sharpest pixel ratio worth having. change({ ratio, shadows, light }): do it, now
@@ -13,13 +16,13 @@
    smooth.frame(ms, rules, gpu, busy, draw) after every picture. ms: since the last one; rules: of that, for racing and rivals; gpu: the card's time, now and then;
                                             busy: all of the scripts' time; draw: of that, in three.js */
 {
-  const S = { WINDOW: 60, SETTLE: 25, SLOW: 19, FINE: 17.9, HELPS: 0.94, WAIT: 8, FLOOR: 0.75, STEP: 0.8, RULES: 5, BUSY: 0.55, CARD: 7, ROOM: 12 };
+  const S = { WINDOW: 60, SETTLE: 25, SLOW: 19, FINE: 17.9, HELPS: 0.94, WORTH: 0.85, WAIT: 8, FLOOR: 0.75, STEP: 0.8, RULES: 5, BUSY: 0.55, CARD: 7, ROOM: 12 };
   const middle = list => [...list].sort((a, b) => a - b)[list.length >> 1];
 
   function create(top, change) {
     /* How far down: 0 is the best picture, each step has STEP times the pixels each way, the last one has no shadows */
     const ratios = () => { const list = [top()]; while (list.at(-1) * S.STEP > S.FLOOR) list.push(list.at(-1) * S.STEP); if (list.at(-1) > S.FLOOR) list.push(S.FLOOR); return list; };
-    let down = 0, light = false, skip = S.SETTLE, times = [], rules = [], gpu = [], works = [], draws = [], bad = 0, good = 0, wait = S.WAIT, trial = null, futile = false, thinking = 0;
+    let down = 0, light = false, skip = S.SETTLE, times = [], rules = [], gpu = [], works = [], draws = [], bad = 0, good = 0, wait = S.WAIT, trial = null, futile = false, proven = false, first = null, thinking = 0;      // first: where the steps down began, and how slow it was there
     const now = () => { const list = ratios(), last = list.length; return { ratio: list[Math.min(down, last - 1)], shadows: down < last, light }; };
     const fresh = () => { times = []; rules = []; works = []; draws = []; gpu = []; bad = good = 0; skip = S.SETTLE; };
     function go(to) { down = Math.max(0, Math.min(ratios().length, to)); fresh(); change(now()); }
@@ -30,19 +33,21 @@
       times = []; rules = []; works = []; draws = []; const card = gpu.length > 2 ? middle(gpu) : null; gpu = gpu.slice(-6);
       if (trial) {
         trial.after.push(ms); if (trial.after.length < 2) return;
-        const { from, before, after, up } = trial, was = Math.min(...after); trial = null;
-        if (up) { if (was > S.SLOW) { wait *= 2; go(from); } return; }
+        const { from, before, after, up, back } = trial, was = Math.min(...after); trial = null;
+        if (back) { if (was * S.WORTH > before) { proven = true; go(from); } else { futile = true; first = null; } return; }
+        if (up) { if (was > S.SLOW) { wait *= 2; go(from); } else if (!down) first = null; return; }
         if (was > before * S.HELPS) { futile = true; go(from); }
         return;
       }
       if (ms > S.SLOW) { bad++; good = 0; } else { bad = 0; good = ms < S.FINE ? good + 1 : 0; }
       if (bad > 1) {
         if (thinking > S.RULES && !light) { light = true; go(down); }
-        else if (down < ratios().length && !futile && !scripts && !(card != null && card < S.CARD)) { trial = { from: down, before: ms, after: [] }; go(down + (ms > 30 ? 2 : 1)); }
+        else if (first && !proven && down - first.at > 1 && ms > first.ms * S.WORTH) { trial = { from: down, before: ms, after: [], back: true }; go(first.at); }
+        else if (down < ratios().length && !futile && !scripts && !(card != null && card < S.CARD)) { first ||= { at: down, ms }; trial = { from: down, before: ms, after: [] }; go(down + (ms > 30 ? 2 : 1)); }
       } else if (good >= wait && down > 0 && !(card != null && card / S.STEP ** 2 > S.ROOM)) { trial = { from: down, before: ms, after: [], up: true }; go(down - 1); }
     }
     return {
-      begin() { trial = null; futile = false; wait = S.WAIT; if (thinking < S.RULES / 3) light = false; fresh(); change(now()); },
+      begin() { trial = first = null; futile = proven = false; wait = S.WAIT; if (thinking < S.RULES / 3) light = false; fresh(); change(now()); },
       rest() { times = []; rules = []; works = []; draws = []; skip = S.SETTLE; },
       frame(ms, racing, card, busy = racing, draw = 0) {
         if (card != null && skip <= 0) gpu.push(card);
