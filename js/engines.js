@@ -50,12 +50,15 @@
     /* revs: 0 idle .. 1 redline; pull: 0 coasting .. 1 on the gas */
     set(revs, pull, t, tune = 1) {
       const { idle, redline } = this.bank, rpm = idle + (redline - idle) * Math.max(0, Math.min(1.1, revs));
+      /* The speed goes in small steps, and only when it changes by more than anyone can hear. Firefox works out a new filter for every loop whenever its
+         speed moves at all, and with a glide (setTargetAtTime) that is hundreds of times a second: more work than the race itself. All loops step together, so they stay in step */
+      const turns = rpm * tune, was = this.turns || turns, steps = this.turns && Math.abs(turns / was - 1) < 0.002 ? 0 : Math.abs(turns / was - 1) < 0.015 ? 1 : 2, gap = Math.min(0.02, Math.max(0, t - (this.at ?? t)) / 2); this.at = t;
+      if (steps) { this.turns = turns; for (const l of this.sides.flat()) { if (steps > 1) l.rate.setValueAtTime(Math.sqrt(was * turns) / l.rpm, t); l.rate.setValueAtTime(turns / l.rpm, steps > 1 ? t + gap : t); } }
       this.sides.forEach((side, n) => {
         const share = this.sides.length < 2 ? 1 : Math.sin((n ? pull : 1 - pull) * Math.PI / 2);
         let k = 0; while (k < side.length - 2 && rpm > side[k + 1].rpm) k++;
         const mix = Math.max(0, Math.min(1, Math.log(rpm / side[k].rpm) / Math.log(side[k + 1].rpm / side[k].rpm)));
         side.forEach((l, i) => {
-          l.rate.setTargetAtTime(rpm / l.rpm * tune, t, 0.03);
           const v = share * (i === k ? Math.cos(mix * Math.PI / 2) : i === k + 1 ? Math.sin(mix * Math.PI / 2) : 0);
           if (Math.abs(v - l.was) > 0.004 || (v === 0 && l.was)) l.gain.setTargetAtTime(l.was = v, t, 0.03);
         });

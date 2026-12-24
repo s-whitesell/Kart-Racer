@@ -47,4 +47,6 @@ They load the game from the folder above this one.
 
 `tests/browser` drives the real page with Playwright (`npm install playwright three@0.160.0` there first, and make an `out` folder). These are working scripts, not a polished suite.
 
+`tests/engine-load` measures how much work the engine sounds are (`sound.js`, and `fox.js` in Firefox) and compares how two versions sound (`hear.js <older copy of the game> ..`).
+
 `tests/steady-60` came with `js/smooth.js`. `smooth.js` tries the quality control on made-up slow computers, and `simn.js` checks that two versions of the game race identically. The others drive the page, and need Playwright and `three.min.js` in `package/build/` beside them.
