@@ -40,6 +40,7 @@ h2{font-size:clamp(26px,5vmin,44px);line-height:1.05}
 #stats{display:grid;grid-template-columns:auto minmax(0,1fr);gap:6px 14px;align-items:center;background:#fff;border-radius:14px;padding:12px 18px}
 #stats dd{height:14px;border-radius:7px;background:#d9e6ee;overflow:hidden}
 #stats i{display:block;height:100%;background:var(--red);border-radius:7px;transition:width .2s}
+@media (min-width:601px) and (max-height:720px){.pick .side{gap:12px}.rides button{max-height:14.5vh}.rides span{font-size:clamp(8.5px,1vw,12px);letter-spacing:-.02em;white-space:nowrap}#stats{grid-template-columns:auto minmax(0,1fr) auto minmax(0,1fr);padding:9px 16px}.pick .go{flex-shrink:0}}      /* three rows of rides in a low window */
 
 /* Race */
 [data-screen=race] #hud,[data-screen=watch] #hud,[data-screen=paused] #hud{display:block;pointer-events:none}
@@ -118,7 +119,7 @@ kbd{font:800 14px Overpass,sans-serif;background:#fff;color:var(--ink);text-shad
 }
 @media (max-width:600px){
   [data-screen=character] #character,[data-screen=vehicle] #vehicle{grid-template:auto minmax(120px,1fr) auto/minmax(0,1fr);padding:12px 16px 16px;gap:8px}
-  .side{gap:12px}.tiles{gap:8px}.tiles button{max-height:14vh}.rides{grid-template-columns:repeat(3,minmax(0,1fr))}.rides button{max-height:10vh}.plate b{font-size:26px}.plate{padding:6px 18px 4px;font-size:14px}
+  .side{gap:12px}.tiles{gap:8px}.tiles button{max-height:14vh}.rides{grid-template-columns:repeat(4,minmax(0,1fr))}.rides button{max-height:8vh}.rides img{height:calc(100% - 17px)}.rides span{font-size:10px;padding:4px 0 3px}.plate b{font-size:26px}.plate{padding:6px 18px 4px;font-size:14px}
   .cast span{font-size:11px;padding:4px 0 3px}.cast img{height:calc(100% - 18px)}
 }
 @media (max-width:760px){
@@ -134,7 +135,7 @@ kbd{font:800 14px Overpass,sans-serif;background:#fff;color:var(--ink);text-shad
 }
 @media (max-height:520px){
   #hud #ranks{display:none}[data-watch] #hud #ranks{display:block}#place{bottom:10px}#place b{font-size:72px}
-  .tiles button{max-height:24vh}.rides button{max-height:22vh}.rides span{font-size:10px}.side{gap:8px}#stats{padding:6px 14px;gap:2px 12px;font-size:13px}.go{font-size:20px;padding:4px 22px}
+  .tiles button{max-height:24vh}.rides button{max-height:14.5vh}.rides img{height:calc(100% - 14px)}.rides span{font-size:8.5px;letter-spacing:-.03em;padding:3px 0 2px;white-space:nowrap}.side{gap:8px}#stats{grid-template-columns:auto minmax(0,1fr) auto minmax(0,1fr);padding:6px 14px;gap:2px 10px;font-size:12px}.go{font-size:20px;padding:4px 22px}
   .cast button{max-height:16vh}.cast span{font-size:12px;padding:4px 0 3px}.cast img{height:calc(100% - 19px)}.tiles{gap:7px}.pick{padding-block:10px!important}
 }
 @media (max-height:520px) and (pointer:coarse){#place{bottom:auto;top:100px}}

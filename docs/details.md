@@ -28,7 +28,7 @@ Characters differ only in looks. Speed, acceleration, handling and weight come f
 
 ## Vehicles
 
-Five karts and four bikes. The numbers are compared with the Go-Getter.
+Nine karts and four bikes. The numbers are compared with the Go-Getter.
 
 | Vehicle | | Speed | Acceleration | Handling | Weight | Engine sound |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -37,6 +37,10 @@ Five karts and four bikes. The numbers are compared with the Go-Getter.
 | Mudbug | Big wheels, big bumps, hard to push around. | 99% | 95% | 95% | 140% | Muscle V8 |
 | Sky Dart | Slow to launch, then very hard to catch. | 104% | 88% | 97% | 100% | Grand Prix V10 |
 | Last Ride | Everybody gets one. This one has a V8. | 102.5% | 96% | 92% | 115% | Supercharged V8 |
+| Frontrunner | Everything a kart needs, and four exhausts. | 101% | 100% | 102% | 95% | Twin-rotor rotary |
+| Photo Finish | Built for 24 hours. Yours takes two minutes. | 103.5% | 92% | 98% | 95% | Flat-plane V8 |
+| Sunday Best | Polished every week since 1934. | 102% | 95% | 100% | 110% | Vintage straight-eight |
+| Big Block | All engine. The steering was extra. | 101.5% | 104% | 92% | 130% | Big block V8 |
 | Wasp | Light and nimble, with a sting in its tail. | 101% | 105% | 110% | 75% | Superbike four |
 | Long Haul | A laid-back cruiser with a mighty top speed. | 103% | 92% | 92% | 90% | Cruiser V-twin |
 | Afterglow | Gone before the light is. | 103.5% | 95% | 102% | 80% | Electric motor |

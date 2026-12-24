@@ -4,7 +4,8 @@
    A vehicle names its engine with `engine: 'rotary'` in js/vehicles.js, or gets one in OF below. The engine's own file, js/engines/<id>.js,
    has to be in index.html.
 
-   The steam engine and the electric motor are our own. The other recordings come from Firing Order, https://github.com/Meenic/firing-order
+   The steam engine and the electric motor are our own. The other recordings come from Firing Order (two of them,
+   the big block and the straight-eight, from engines we described to it), https://github.com/Meenic/firing-order
    Copyright (c) 2026 Meenic. MIT License:
    Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the
    "Software"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish,
@@ -18,6 +19,7 @@
   const OF = {
     gogetter: 'hothatch', fullsteam: 'steam', mudbug: 'muscle', dart: 'grandprix', lastride: 'supercharged',
     wasp: 'superbike', longhaul: 'vtwin', afterglow: 'electric', noodle: 'twostroke',
+    frontrunner: 'rotary', photofinish: 'flatplane', sundaybest: 'straighteight', bigblock: 'bigblock',
   };
   const banks = {};                                            // decoded recordings, by engine
 
