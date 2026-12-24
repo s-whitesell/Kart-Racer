@@ -63,7 +63,7 @@
   function touching(race, o, radius) {
     for (const car of race.traffic) {
       const dx = o.x - car.x, dz = o.z - car.z;
-      if (Math.abs(dx) > 10 || Math.abs(dz) > 10 || Math.abs((o.y ?? car.y) - car.y) > 5 || car.toss > 0 || car.hop > 0) continue;
+      const far = car.big ? car.long : 10; if (Math.abs(dx) > far || Math.abs(dz) > far || Math.abs((o.y ?? car.y) - car.y) > 5 || car.toss > 0 || car.hop > 0) continue;
       const cos = Math.cos(car.h), sin = Math.sin(car.h), a = dx * sin + dz * cos, b = dx * cos - dz * sin;       // ahead of, and left of, its middle
       const hl = car.long / 2, hw = car.wide / 2, ca = Math.max(-hl, Math.min(hl, a)), cb = Math.max(-hw, Math.min(hw, b));
       let na = a - ca, nb = b - cb, dist = Math.hypot(na, nb), deep = radius - dist;
