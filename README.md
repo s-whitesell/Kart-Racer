@@ -45,11 +45,21 @@ A longer drift gives a bigger boost. Driving close behind another kart builds up
 | 150cc | 100% | Plan about two seconds ahead, several times a second |
 | n150cc | 100% | Driven by neural networks, one trained for each track |
 
-**Spectate** is in the same menu. Pick any track and watch nine neural network drivers race at n150cc. Press <kbd>←</kbd> <kbd>→</kbd> or <kbd>A</kbd> <kbd>D</kbd> to switch which racer the cameras follow, or click a name in the race order.
+### Spectate
+
+**Spectate** is in the same menu. Pick any track and watch nine neural network drivers race at n150cc.
+
+| Action | Keys |
+| --- | --- |
+| Look around | Move the mouse, or drag a finger |
+| Zoom | Mouse wheel |
+| Go back behind the racer | Double-click |
+| Switch racer | <kbd>A</kbd> <kbd>D</kbd> or <kbd>←</kbd> <kbd>→</kbd>, or click a name in the race order |
+| Cinematic cameras on or off | <kbd>C</kbd> or the eye button |
 
 ## Cups and tracks
 
-A cup is one race on each of its tracks, in the order shown.
+A cup is one race on each of its tracks, in the order shown, against the same eight rivals throughout. From first to last, each race pays 15, 12, 10, 8, 6, 4, 3, 2 and 1 points. The most points after the last race wins the cup, and a tie goes to whoever did better in that race. If you replay a race, the new result counts.
 
 ### Classic Cup (two laps each)
 
@@ -86,10 +96,17 @@ Drive through an item box to get one.
 | --- | --- |
 | Banana | Stays on the road and spins out whoever hits it |
 | Rocket | Flies along the road and bounces off the rails |
-| Red rocket | Arcs over the karts and explodes where it lands. The blast can catch you too |
-| Shield | Sends rockets and cannonballs back for 8 seconds |
-| Cannon | Four bouncing, exploding shots to fire within 10 seconds. Only from 4th place or lower |
-| Star | More speed and protection from spin-outs for 7.5 seconds, and you knock other karts aside. Only from 6th place or lower |
+| Red rocket | Arcs over the karts and explodes where it lands. Thrown behind, it goes up steeply and comes down just behind you. The blast can catch you too |
+| Shield | Sends rockets and cannonballs back for 8 seconds. Only from 1st to 3rd place |
+| Golden shield | Does the same, and also takes two bumps from karts or one from traffic. Only from 4th to 6th place |
+| Cannon | Four bouncing, exploding shots to fire within 10 seconds. Only from 4th to 6th place |
+| Star | More speed and protection from spin-outs for 7.5 seconds, and you knock other karts aside. From 7th place back, the boxes turn gold and always hold one |
+
+A sign behind your kart warns you about shots coming from behind, and about star riders catching up.
+
+## Bumping
+
+When two karts collide, the lighter or slower one takes more of the hit. Speed counts for more than weight.
 
 ## How the code is laid out
 
@@ -113,8 +130,9 @@ Drive through an item box to get one.
 | `tokyo.js`, `iceland.js`, `bayou.js`, `canyon.js` | Scenery for the Prototype Cup tracks |
 | `kit.js`, `characters.js`, `vehicles.js` | The modelling kit, and the characters and vehicles built with it |
 | `items.js`, `powerups.js` | Power-up models and visual effects |
-| `alert.js`, `pins.js` | Warnings about shots from behind, and faces on the minimap |
-| `cinema.js` | The cameras that film the race after you finish |
+| `alert.js`, `pins.js` | Warnings about shots and star riders from behind, and faces on the minimap |
+| `points.js` | Cup points and standings |
+| `cinema.js`, `orbit.js` | The cameras that film a race by themselves, and the one a spectator turns |
 | `audio.js` | Sound effects and music, all generated in code |
 
 Each n150cc network has 282 inputs, hidden layers of 128 and 96, and 3 outputs (steer, drift, brake). It does all the driving with the same controls as a player, with no extra speed and no catch-up. `ways.js` picks its route and `tactics.js` uses its power-ups.

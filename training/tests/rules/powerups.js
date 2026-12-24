@@ -1,6 +1,6 @@
 require('./sim.js');Track.use('sunway');const A=require('assert'),K=Race.K,S=(r,n)=>{for(let i=0;i<n;i++)Race.step(r)};
 // odds
-for(let p=1;p<=9;p++){const o=Object.fromEntries(Race.odds(p));A.equal(o.cannon>0,p>=4);A.equal(o.star>0,p>=6);A(o.star<1)}
+for(let p=1;p<=9;p++){const o=Object.fromEntries(Race.odds(p));A.equal(o.cannon>0,p>=4&&p<7);A.equal(o.golden>0,p>=4&&p<7);A.equal(o.shield>0,p<4);A.equal(o.star>0,p>=7);if(p>=7)A.deepEqual(Object.keys(o),['star'])}
 function put(r,s,d,v=0){const p=Track.point(s,d);Object.assign(r,{x:p.x,z:p.z,px:p.x,pz:p.z,y:p.y,h:p.h,vh:p.h,v,idx:p.i,s,d,progress:s})}
 // two player-ish racers steered by hand: stub think
 const T=Driver.think,U=Tactics.useItem;Driver.think=()=>{};Tactics.useItem=()=>{};

@@ -146,11 +146,11 @@ test('windstream strength is held 1.5 s, carried to the next kart, and lost in a
   put(c, a.s + 20, 0, 45); seconds(race, .5, () => { f(race, a); f(race, c); }); near(a.draft, had + .2, .02); assert.equal(a.draftFrom, 2);
   race = start(); [a, b] = race.racers; put(b, 900, 0, 0); seconds(race, 1.55, () => f(race, a)); assert(a.draft < .5); seconds(race, .4, () => f(race, a)); assert.equal(a.draft, 0);
 });
-test('red rocket: 30 degree arc, lands on its mark on the road from anywhere, always blows up', () => {
+test('red rocket: 30 degree arc ahead, a steep one behind, lands on its mark on the road from anywhere, always blows up', () => {
   for (let s = 0; s < L; s += 23) for (const back of [0, 1]) for (const turn of [0, .5, -1.2]) {
     const race = scene([[s, (s % 3 - 1) * 9, 45, turn]]), r = race.racers[0], to = Race.aim(r, back); give(r, 'lob'); r.input.brake = !!back; r.input.gas = true; Race.step(race); const it = race.items[0];
     assert.equal(it.kind, 'lob'); near(it.to.x, to.x, 2.5); assert(Math.abs(to.d) <= K.ARC_D + .01); const far = Math.hypot(it.to.x - it.from.x, it.to.z - it.from.z); let top = 0, n = 0;
-    assert(far < K.ARC_FAR + 6, 'far ' + far); if (far > 1) near(Math.atan(it.high / far), Math.PI / 6, 1e-6);
+    assert(far < K.ARC_FAR + 6, 'far ' + far); if (back) near(it.high, K.BACK_HIGH, 1e-6); else if (far > 1) near(Math.atan(it.high / far), Math.PI / 6, 1e-6);
     while (race.items.length && n++ < 200) { top = Math.max(top, it.air); Race.step(race); } assert.equal(race.items.length, 0); near(it.x, it.to.x, 1e-6); near(T.project(it.x, it.z).y, it.y, .3); near(top, it.high / 4 + .3, .6);
     assert.equal(race.fx.filter(f => f.type === 'blast').length, 1);
   }
