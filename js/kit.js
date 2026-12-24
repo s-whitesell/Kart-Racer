@@ -33,16 +33,16 @@
     }
     ball(c, p, radius, r) {                                                    // radius: number or [rx,ry,rz]
       const big = Array.isArray(radius) ? Math.max(...radius) : radius;         // small parts get fewer facets
-      return this.add(big < 0.065 ? unitBall(8, 5) : big < 0.13 ? unitBall(10, 7) : big < 0.27 ? unitBall(14, 10) : unitBall(20, 14), c, p, r, radius);
+      return this.add(big < 0.065 ? unitBall(8, 5) : big < 0.16 ? unitBall(10, 6) : big < 0.3 ? unitBall(12, 8) : unitBall(18, 12), c, p, r, radius);
     }
     box(c, p, [w, h, d], round = 0.08, r) { return this.add(round < 0.015 ? new T.BoxGeometry(w, h, d) : roundBox(w, h, d, round), c, p, r); }   // a rounding that small never shows
     cyl(c, p, rTop, rBottom, h, r, sides = 20) { return this.add(new T.CylinderGeometry(rTop, rBottom, h, sides), c, p, r); } // axis = y
     cone(c, p, radius, h, r, sides = 20) { return this.add(new T.ConeGeometry(radius, h, sides), c, p, r); }                  // tip = +y
-    ring(c, p, radius, tube, r, arc = Math.PI * 2) { return this.add(new T.TorusGeometry(radius, tube, 10, 28, arc), c, p, r); } // lies in the xy plane
+    ring(c, p, radius, tube, r, arc = Math.PI * 2) { return this.add(new T.TorusGeometry(radius, tube, radius < 0.2 ? 6 : 8, radius < 0.2 ? 18 : 24, arc), c, p, r); } // lies in the xy plane
     lathe(c, p, profile, r, s) { return this.add(new T.LatheGeometry(profile.map(q => new T.Vector2(...q)), 24), c, p, r, s); } // [[radius,y],...] bottom to top
     /* Smooth tube through points, rounded ends; radius may taper to r2 */
-    tube(c, points, r1, r2 = r1, segs = points.length > 2 ? 14 : 2) {
-      const thin = Math.max(r1, r2) < 0.05, g = taperedTube(points, r1, r2, segs, thin ? 6 : 10);      // straight and thin ones need fewer facets
+    tube(c, points, r1, r2 = r1, segs = points.length > 2 ? 10 : 2) {
+      const thin = Math.max(r1, r2) < 0.05, g = taperedTube(points, r1, r2, segs, thin ? 5 : 8);      // straight and thin ones need fewer facets
       g.userData.plain = () => taperedTube(points, r1, r2, Math.ceil(segs / 2), thin ? 4 : 6);
       this.add(g, c);
       this.ball(c, points[0], r1);

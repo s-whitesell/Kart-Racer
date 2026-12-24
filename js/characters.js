@@ -36,7 +36,7 @@
     make(q); for (const part of q.list) { part[2].premultiply(m); P.list.push(part); }
   }
   /* Tube through points whose thickness follows a list of radii: tails, horns, locks of hair. from/to: only that stretch of it, for a tip in another colour */
-  function plume(P, color, points, radii, { segs = 14, sides = 9, from = 0, to = 1, capped = true } = {}) {
+  function plume(P, color, points, radii, { segs = 12, sides = 8, from = 0, to = 1, capped = true } = {}) {
     const whole = new T.CatmullRomCurve3(points.map(q => new T.Vector3(...q)));
     const line = from > 0 || to < 1 ? new T.CatmullRomCurve3(Array.from({ length: 9 }, (_, i) => whole.getPointAt(from + (to - from) * i / 8))) : whole;
     const radius = t => { const x = t * (radii.length - 1), i = Math.min(radii.length - 2, Math.floor(x)), f = x - i, at = k => radii[Math.max(0, Math.min(radii.length - 1, k))], [a, b, c, d] = [at(i - 1), at(i), at(i + 1), at(i + 2)]; return Math.max(0.004, b + 0.5 * f * (c - a + f * (2 * a - 5 * b + 4 * c - d + f * (3 * (b - c) + d - a)))); };
@@ -89,7 +89,7 @@
   /* Ring round a limb at a, square to the line from a to b: cuffs, boot tops, bangles */
   function band(P, color, a, b, radius, tube = 0.045) {
     const e = new T.Euler().setFromQuaternion(new T.Quaternion().setFromUnitVectors(new T.Vector3(0, 0, 1), new T.Vector3(...b).sub(new T.Vector3(...a)).normalize()));
-    P.add(new T.TorusGeometry(radius, tube, 7, 18), color, a, [e.x, e.y, e.z]);
+    P.add(new T.TorusGeometry(radius, tube, 6, 14), color, a, [e.x, e.y, e.z]);
   }
   const blush = (P, color, x, y, z, w = 0.1, h = 0.06, yaw = 0.6) => P.bare(() => { for (const s of [1, -1]) P.ball(color, [x * s, y, z], [w, h, 0.03], [0, yaw * s, 0]); });
   /* Arms in sleeves with a cuff, and hands with thumbs */
