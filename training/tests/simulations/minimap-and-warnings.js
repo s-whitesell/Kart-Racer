@@ -1,6 +1,6 @@
-const fs=require('fs'),vm=require('vm'),A=require('assert');const S=(__dirname+'/../../../js/');for(const f of ['track','tokyo-plan','iceland-track','bayou-track','canyon-track','elements','ways','highway','traffic','race','driver','brain','original','planner','cruiser','tactics','alert','pins'])vm.runInThisContext(fs.readFileSync(S+f+'.js','utf8'),{filename:f});
+const fs=require('fs'),vm=require('vm'),A=require('assert');const S=(__dirname+'/../../../js/');for(const f of ['track','tokyo-plan','iceland-track','bayou-track','canyon-track','elements','ways','highway','traffic','race','planner','skill','tactics','coach','driver','alert','pins'])vm.runInThisContext(fs.readFileSync(S+f+'.js','utf8'),{filename:f});
 const st={speed:1,accel:1,handling:1,weight:1};
-const mk=(n,seed=7)=>{const r=Race.create(Array.from({length:n},(_,i)=>({character:i,vehicle:0,stats:st,isPlayer:i===4||n===2&&i===0,mind:'cruiser'})),(s=>()=>(s=s*16807%2147483647)/2147483647)(seed));r.running=true;return r};
+const mk=(n,seed=7)=>{const r=Race.create(Array.from({length:n},(_,i)=>({character:i,vehicle:0,stats:st,isPlayer:i===4||n===2&&i===0,level:.6})),(s=>()=>(s=s*16807%2147483647)/2147483647)(seed));r.running=true;return r};
 for(const id of ['coast','sunway']){Track.use(id);
  const xs=Track.pts.map(p=>p.x),zs=Track.pts.map(p=>p.z),W=300,H=W/1.15,sc=Math.min((W-44)/(Math.max(...xs)-Math.min(...xs)),(H-44)/(Math.max(...zs)-Math.min(...zs))),fit=p=>[-p.x*sc,-p.z*sc];
  // threats: every spin of the player by a shot from behind: was it warned about, how long before? And how many warnings came to nothing

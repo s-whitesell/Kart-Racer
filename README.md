@@ -40,12 +40,16 @@ A longer drift gives a bigger boost. Driving close behind another kart builds up
 
 | Class | Speed | Rivals |
 | --- | --- | --- |
-| 50cc | 80% | Follow simple rules, and ease off when you fall behind |
-| 100cc | 90% | Follow a smooth line, drift, and dodge bananas |
-| 150cc | 100% | Plan about two seconds ahead, several times a second |
+| 50cc | 80% | Levels 15 to 50: careful in bends, few drifts, slow with items |
+| 100cc | 90% | Levels 45 to 80: drift more, with some mistakes |
+| 150cc | 100% | Level 100: always at their best |
 | n150cc | 100% | Driven by neural networks, one trained for each track |
 
 ### Spectate
+
+In 50cc, 100cc and 150cc the rivals are the same driver, which plans about two seconds ahead several times a second. A level from 0 to 100 says how well it drives. No rival ever has a slower or faster kart than you could.
+
+**Rivals mode** is a checkbox under the classes. With it on, the game judges your driving as you race, and the rivals' levels move to match, within 0 to 60 in 50cc, 25 to 85 in 100cc and 50 to 100 in 150cc and n150cc. They also drive a little better when they are behind their place in the race, and worse when they are too far ahead, until the last fifth. Press <kbd>L</kbd> in a race to see everybody's level.
 
 **Spectate** is in the same menu. Pick any track and watch nine neural network drivers race at n150cc.
 
@@ -121,10 +125,11 @@ When two karts collide, the lighter or slower one takes more of the hit. Speed c
 | `elements.js` | Geysers, ice, waves and lava bombs |
 | `ways.js` | Which route each rival takes where there is a choice |
 | `traffic.js`, `highway.js` | Slow traffic, two-way traffic and cows |
-| `original.js`, `cruiser.js`, `planner.js` | The 50cc, 100cc and 150cc rivals |
+| `planner.js` | The driver behind every rival in 50cc, 100cc and 150cc |
+| `skill.js` | Turns a level into better or worse driving |
+| `coach.js` | Rivals mode: judges the player and moves the levels |
 | `neural.js`, `brain-2.js` | The n150cc rivals: the code that runs their networks, and the trained weights |
-| `driver.js`, `brain.js` | Hands each rival to its driver. Also holds the first neural network, which n150cc used before |
-| `brain-early.js` | Weights from an earlier network, kept for reference. The game does not load them |
+| `driver.js` | What a rival does each step, in order: drive, skill, the course's dangers, items |
 | `tactics.js` | When rivals use their power-ups |
 | `world.js`, `coast.js`, `redwood.js` | Scenery for Sunway Loop, Pelican Coast and Redwood Ramble |
 | `tokyo.js`, `iceland.js`, `bayou.js`, `canyon.js` | Scenery for the Prototype Cup tracks |

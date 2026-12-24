@@ -23,10 +23,14 @@ The logs show the results of each run. The exact command lines were not saved, s
 Training runs on `game-snapshots/final`, the game as it was then: one track, no traffic, three power-ups. The live game has changed a lot since. Set `GAME=/some/js/folder/` to use another copy; newer versions also need the files between `track.js` and `race.js` in `index.html` added to the load list in `common.js`.
 `frozen` and `frozen2` are earlier snapshots. `hand_*.js`, `tune.js`, `opt*.sh`, `field.js`, `solo2.js`, `meas.js`, `cost.js`, `v1.js` and `railpack.js` are small measuring and tuning scripts, kept as they were; some may need their paths adjusted.
 
+## Older drivers
+
+The first network, and the hand-written drivers that 50cc and 100cc used, are no longer in the game. They were last in it at commit `4d80ac9`. To use them as opponents again (`old`, `cruiser` and `original` in the scripts), check that commit out and point `GAME` at its `js` folder.
+
 ## Tests
 They load the game from the folder above this one.
 
-    node tests/rules/test.js runs/rA.best.json
+    node tests/rules/test.js
     node tests/rules/powerups.js ..
     node tests/simulations/wrong-way.js
 

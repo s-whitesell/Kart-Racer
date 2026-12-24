@@ -70,6 +70,7 @@
   function placeRacers(grid) {
     views.forEach(v => { world.scene.remove(v.root); free(v.root); });
     race = Race.create(grid, Math.random, { speed: mode.speed, laps: cup.laps });
+    if (adapting && race.player) { const { skill, seen } = recall(); atStart = skill; race.coach = Coach.create(race, { skill, seen, range: mode.range }); }
     views = race.racers.map(r => {
       const v = Characters.driving(cast[r.character], rides[r.vehicle]);
       v.flames = v.car.exhaust.map(p => {
@@ -85,16 +86,33 @@
   const flameShape = new THREE.ConeGeometry(0.17, 0.95, 10).rotateX(-Math.PI / 2).translate(0, 0, -0.45);
   const flameSkin = new THREE.MeshBasicMaterial({ color: '#ffb020' });
 
-  /* The four classes. Speed multiplies everyone's pace, the player's included; mind says who the rivals are */
+  /* The four classes. Speed multiplies everyone's pace, the player's included. Rivals are the same driver in all of them but n150cc (mind),
+     and never have a slower or faster kart than the player could. What differs is how well they drive, from 0 to 1 (skill.js):
+     levels are the lowest and highest in the field, the others evenly between; range is how far Rivals mode (coach.js) may take them */
   const NEURAL = '<svg class="neural" viewBox="0 0 48 40" aria-hidden="true"><path d="M8 10 24 5M8 10l16 15M8 10l16 25M8 30 24 5M8 30l16-15M8 30l16 5M8 10l16 5M8 30l16-5M24 5l16 15M24 15l16 5M24 25l16-5M24 35l16-15"/><circle cx="8" cy="10" r="4.5"/><circle cx="8" cy="30" r="4.5"/><circle cx="24" cy="5" r="4"/><circle cx="24" cy="15" r="4"/><circle cx="24" cy="25" r="4"/><circle cx="24" cy="35" r="4"/><circle cx="40" cy="20" r="5"/></svg>';
   const MODES = [
-    { name: '50cc', speed: 0.8, mind: 'original', skill: [0.78, 0.96], color: '#1fa864', note: 'Relaxed rivals, gentle speed' },
-    { name: '100cc', speed: 0.9, mind: 'cruiser', skill: [0.94, 1], color: '#1473e6', note: 'Steady rivals who drift and dodge' },
-    { name: '150cc', speed: 1, mind: 'planner', color: '#d4243a', note: 'Full speed, rivals who plan ahead' },
-    { name: 'n150cc', speed: 1, mind: Neural.team(Brain2), icon: NEURAL, color: '#7a2fd0', note: 'Full speed, neural network rivals' },
+    { name: '50cc', speed: 0.8, levels: [0.15, 0.5], range: [0, 0.6], color: '#1fa864', note: 'Relaxed rivals, gentle speed' },
+    { name: '100cc', speed: 0.9, levels: [0.45, 0.8], range: [0.25, 0.85], color: '#1473e6', note: 'Steady rivals, brisk speed' },
+    { name: '150cc', speed: 1, levels: [1, 1], range: [0.5, 1], color: '#d4243a', note: 'Full speed, rivals at their best' },
+    { name: 'n150cc', speed: 1, mind: Neural.team(Brain2), levels: [1, 1], range: [0.5, 1], icon: NEURAL, color: '#7a2fd0', note: 'Full speed, neural network rivals' },
   ];
   const NEURAL_CLASS = MODES[3];
   let mode = MODES[0];
+  /* Rivals mode, the checkbox under the classes. What the coach makes of the player is kept for each class by itself, from race to race and between visits */
+  const store = { get(k) { try { return localStorage.getItem(k); } catch { return null; } }, set(k, v) { try { localStorage.setItem(k, v); } catch { /* storage may be off */ } } };
+  let adapting = store.get('sunway-rivals') === 'on', atStart = 0, meter = false;
+  const kept = {}, levelKey = () => `sunway-level-${mode.name}`;       // kept: for this visit, should storage be off
+  function recall() {
+    const [skill, seen] = (kept[mode.name] || store.get(levelKey()) || '').split(',').map(parseFloat);
+    return skill >= -0.1 && skill <= 1.05 && seen >= 0 ? { skill, seen } : { skill: (mode.range[0] + mode.range[1]) / 2, seen: 0 };
+  }
+  const keep = ({ skill, seen }) => store.set(levelKey(), kept[mode.name] = `${skill.toFixed(3)},${seen}`);
+  const outOf100 = v => Math.round(Math.max(0, Math.min(1, v)) * 100);
+  /* The L key: everybody by place, with their level and how far ahead of the player they are. The player only has one in Rivals mode */
+  function levels(order) {
+    const on = meter && screen === 'race'; $('levels').hidden = !on; if (!on) return;
+    $('levels').innerHTML = order.map(r => { const mine = r === race.player, v = mine ? race.coach?.skill : r.ai.level, far = Math.round(r.progress - race.player.progress); return `<li class="${mine ? 'me' : ''}"><img src="${faces[r.character]}" alt=""><i><u style="width:${v == null ? 0 : outOf100(v)}%"></u></i><b>${v == null ? '' : outOf100(v)}</b><span>${mine ? 'you' : `${far > 0 ? '+' : ''}${far} m`}</span></li>`; }).join('');
+  }
   /* A cup is one race on each of its tracks, in order. Tracks still without scenery wait outside */
   const CUPS = Track.cups().map(c => ({ ...c, tracks: c.tracks.filter(t => World.sets[t.id]) })).filter(c => c.tracks.length);
   let cup = CUPS[0], leg = 0;
@@ -107,8 +125,8 @@
   function lineUp(player = -1, vehicle) {
     const rivals = shuffle(cast.map((_, i) => i).filter(i => i !== player)).slice(0, player < 0 ? FIELD : FIELD - 1);
     const garage = shuffle([0, 1, 2, 3, 4, 5, ...shuffle([0, 1, 2, 3, 4, 5]).slice(0, 3)]);
-    const [lo, hi] = mode.skill || [1, 1], level = shuffle(rivals.map((_, i) => lo + (hi - lo) * i / (rivals.length - 1)));      // a spread of good and less good drivers
-    const grid = rivals.map((c, i) => ({ character: c, mind: mode.mind, skill: level[i], vehicle: garage[i], bike: rides[garage[i]].kind === 'bike', stats: rides[garage[i]].stats }));
+    const [lo, hi] = mode.levels, level = shuffle(rivals.map((_, i) => lo + (hi - lo) * i / (rivals.length - 1)));      // a spread of good and less good drivers
+    const grid = rivals.map((c, i) => ({ character: c, mind: mode.mind, level: level[i], vehicle: garage[i], bike: rides[garage[i]].kind === 'bike', stats: rides[garage[i]].stats }));
     if (player >= 0) grid.splice(7, 0, { character: player, vehicle, bike: rides[vehicle].kind === 'bike', stats: rides[vehicle].stats, isPlayer: true });
     return grid;
   }
@@ -155,8 +173,9 @@
         <span><strong>${cast[r.character].name}${r.isPlayer ? ' (you)' : ''}</strong><small>${rides[r.vehicle].name}</small></span>
         <span>${r.time != null ? clockText(r.time) : `${race.laps > 1 ? `Lap ${r.lap}, ` : ''}${Math.ceil(r.toGo)} m left`}</span>${spectating ? '' : `<b class="gain">+${Points.worth(r.place)}</b>`}</li>`).join('');
     };
+    $('levelnote').textContent = race.coach ? `Rivals mode: your level went from ${outOf100(atStart)} to ${outOf100(race.coach.skill)}` : ''; if (race.coach) keep(race.coach);
     $('watch').hidden = $('tabs').hidden = spectating; board('race'); if (!spectating) tally = setTimeout(() => board('cup'), 4000);
-    confetti = 90; banner(''); if (race.player) { Race.goOn(race, mode.mind, mode.skill?.[1]); cinema.start(); } encore = 2;
+    confetti = 90; banner(''); if (race.player) { Race.goOn(race, mode.mind, race.coach ? Math.max(0, Math.min(1, race.coach.skill)) : mode.levels[1]); cinema.start(); } encore = 2;
     hud(true); show('result');
     boardAt = performance.now();
     $('resulthead').focus({ preventScroll: true });       // not the button: a held drift key would press it
@@ -405,7 +424,7 @@
     drawMap();
     const now = performance.now();
     if (!force && now - hudAt < 200) return;
-    hudAt = now; if (screen === 'race') return drawLap(p);
+    hudAt = now; levels(order); if (screen === 'race') return drawLap(p);
     if (spectating) {
       const c = cast[p.character]; $('starplace').textContent = place + ORD(place); $('starname').textContent = c.name; $('starride').textContent = rides[p.vehicle].name;
       if ($('starface').dataset.of !== c.name) { $('starface').src = faces[p.character]; $('starface').dataset.of = c.name; }
@@ -432,6 +451,7 @@
     if (screen === 'race' && MAP[e.code]) e.preventDefault();
     else if (screen === 'watch' && /^(up|down|left|right)$/.test(MAP[e.code])) { e.preventDefault(); if (!e.repeat) follow(neighbour(/up|left/.test(MAP[e.code]) ? -1 : 1)); }
     else if (e.code === 'Escape' || e.code === 'KeyP') { if (screen === 'race' || screen === 'watch') pause(); else if (screen === 'paused') resume(); }
+    else if (e.code === 'KeyL' && screen === 'race') { if (!e.repeat) { meter = !meter; hud(true); } }
     else if (e.code === 'KeyC' && screen === 'watch' && !e.repeat) cinematic(!cine);
     else if (e.code === 'KeyM' && (screen === 'race' || screen === 'watch' || screen === 'paused')) mute();
     else if ((screen === 'mode' || screen === 'cup') && e.code.startsWith('Arrow')) {
@@ -513,6 +533,7 @@
   $('modes').innerHTML = MODES.map(m => `<button style="--c:${m.color}"><b>${m.icon || ''}${m.name}</b><span>${m.note}</span></button>`).join('');
   $('modes').insertAdjacentHTML('beforeend', `<button class="spectate" style="--c:#14233b"><b>${EYE}Spectate</b><span>Watch the neural networks race at n150cc</span></button>`);
   [...$('modes').children].forEach((b, i) => { b.onclick = () => { spectate(i === MODES.length); mode = MODES[i] || NEURAL_CLASS; Sound.play('click'); toCups(); }; });
+  $('adapt').checked = adapting; $('adapt').onchange = e => { adapting = e.target.checked; store.set('sunway-rivals', adapting ? 'on' : 'off'); Sound.play('click'); };
   function toModes() { show('mode'); $('modes').children[spectating ? MODES.length : MODES.indexOf(mode)].focus(); }
   /* Each cup shows its tracks, drawn as on the minimap */
   function outline(id) {

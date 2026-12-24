@@ -134,7 +134,7 @@
     if (!r.held) { ai.got = null; return; }
     if (ai.got == null) {
       ai.got = race.time; ai.spotted = null; ai.look = r.id % LOOK;
-      ai.react ??= 0.3 + 0.9 * race.rand();                        // how quick this racer is on the button
+      ai.react ??= 0.3 + 0.9 * race.rand();                        // how quick this racer is on the button at its best (skill.js)
       ai.patience = 6 + 3 * race.rand();
     }
     if (r.spin > 0 || ai.look++ % LOOK) return;
@@ -146,7 +146,7 @@
     if (!plan && late && !out) plan = r.held === 'banana' ? -1 : near.ahead < near.behind * 2 ? 1 : -1;   // stop hoarding
     if (!plan) { ai.spotted = null; return; }
     ai.spotted ??= race.time;
-    if ((out || !late) && race.time - ai.spotted < ai.react * (out || r.held === 'shield' || r.held === 'golden' ? 0.5 : 1)) return;        // it has to stay a good idea for as long as it takes to react
+    if ((out || !late) && race.time - ai.spotted < ai.react * Skill.button(r) * (out || r.held === 'shield' || r.held === 'golden' ? 0.5 : 1)) return;        // it has to stay a good idea for as long as it takes to react
     input.item = true; input.back = plan < 0; ai.spotted = null;
   }
 

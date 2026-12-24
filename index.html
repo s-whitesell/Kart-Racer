@@ -21,6 +21,7 @@
 <section id="mode" class="pick">
   <header><button class="back" id="modeback">Back</button><h2>Choose your class</h2></header>
   <div id="modes" role="group" aria-label="Game modes"></div>
+  <label id="rivals"><input type="checkbox" id="adapt"><span><b>Rivals mode</b> Rivals drive better or worse to match you. Their karts stay the same.</span></label>
 </section>
 
 <section id="cup" class="pick">
@@ -46,12 +47,13 @@
   <div id="lapsign"><span id="lap">Lap 1/3</span><time id="clock">0:00.0</time></div>
   <div id="item" aria-label="Held power-up"></div>
   <div id="ranks"><ol id="order" aria-label="Race order and laps"></ol></div>
+  <ol id="levels" aria-label="Levels of all racers" hidden></ol>
   <div id="place" aria-label="Your position"><b id="placenum">9</b><sup id="placeord">th</sup><small>of 9</small></div>
   <div id="corner"><canvas id="map" aria-label="Track map with every racer's position"></canvas>
     <div id="tools"><button id="mute" aria-label="Mute sound"></button><button id="pause" aria-label="Pause"></button></div></div>
   <div id="speed"><b id="kmh">0</b> km/h</div>
   <div id="banner"></div>
-  <p id="keys"><kbd>↑</kbd> go <kbd>←</kbd><kbd>→</kbd> steer <kbd>↓</kbd> brake <kbd>Space</kbd> hold in a bend to drift, release to boost <kbd>Q</kbd> use power-up, with <kbd>↓</kbd> or <kbd>E</kbd> to throw it behind <kbd>E</kbd> look behind</p>
+  <p id="keys"><kbd>↑</kbd> go <kbd>←</kbd><kbd>→</kbd> steer <kbd>↓</kbd> brake <kbd>Space</kbd> hold in a bend to drift, release to boost <kbd>Q</kbd> use power-up, with <kbd>↓</kbd> or <kbd>E</kbd> to throw it behind <kbd>E</kbd> look behind <kbd>L</kbd> show levels</p>
   <div id="star"><button id="ahead" aria-label="Follow the racer ahead">◀</button><img id="starface" alt=""><div><b id="starplace"></b><strong id="starname"></strong><small id="starride"></small></div><button id="behind" aria-label="Follow the racer behind">▶</button><button id="cine" aria-label="Cinematic camera" title="Cinematic camera (C)" aria-pressed="false"></button>
     <p><span class="look">Move the mouse to look around, double-click to go back</span><kbd>A</kbd><kbd>D</kbd> switch racer <kbd>C</kbd> cinematic</p></div>
   <div id="touch"><div><button data-k="left" aria-label="Steer left">◀</button><button data-k="right" aria-label="Steer right">▶</button></div>
@@ -60,7 +62,7 @@
 
 <section id="paused"><div class="card"><h2>Paused</h2><button class="go" id="resume">Keep racing</button><button class="plain" id="quit">Quit to menu</button></div></section>
 
-<section id="result"><div class="card"><h2 id="resulthead" tabindex="-1"></h2><p id="resultnote"></p>
+<section id="result"><div class="card"><h2 id="resulthead" tabindex="-1"></h2><p id="resultnote"></p><p id="levelnote"></p>
   <div id="tabs" role="group" aria-label="Scoreboard"><button id="tabrace">This race</button><button id="tabcup">Cup standings</button></div><ol id="board"></ol>
   <div class="row"><button class="plain" id="watch">Watch race</button><button class="go" id="next">Next race</button><button class="plain" id="again">Replay</button><button class="plain" id="tomenu">Main menu</button></div></div></section>
 
@@ -75,14 +77,13 @@
 <script src="js/highway.js"></script>
 <script src="js/traffic.js"></script>
 <script src="js/race.js"></script>
-<script src="js/driver.js"></script>
-<script src="js/brain.js"></script>
 <script src="js/neural.js"></script>
 <script src="js/brain-2.js"></script>
-<script src="js/original.js"></script>
 <script src="js/planner.js"></script>
-<script src="js/cruiser.js"></script>
+<script src="js/skill.js"></script>
 <script src="js/tactics.js"></script>
+<script src="js/coach.js"></script>
+<script src="js/driver.js"></script>
 <script src="js/audio.js"></script>
 <script src="js/kit.js"></script>
 <script src="js/characters.js"></script>

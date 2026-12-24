@@ -1,10 +1,9 @@
-/* Rules test: node test.js [weights.json]. BEFORE=1 only times the old race.js. */
+/* Rules test: node test.js. BEFORE=1 only times the old race.js. */
 const fs = require('fs'), vm = require('vm'), assert = require('assert');
 const R = (__dirname+'/../../../js/'), load = f => vm.runInThisContext(fs.readFileSync(f, 'utf8'), { filename: f });
 const { STATS, rng } = (() => { const S = [[1, 1, 1, 1], [.985, 1.1, 1.02, .9], [.99, .95, .95, 1.4], [1.04, .88, .97, 1], [1.01, 1.05, 1.1, .75], [1.03, .92, .92, .9]].map(a => ({ speed: a[0], accel: a[1], handling: a[2], weight: a[3] }));
   return { STATS: S, rng: s => () => { s |= 0; s = s + 0x6D2B79F5 | 0; let t = Math.imul(s ^ s >>> 15, 1 | s); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; } }; })();
-load(R + 'track.js'); for (const f of ['tokyo-plan', 'iceland-track', 'bayou-track', 'canyon-track', 'elements', 'ways']) load(R + f + '.js'); load(R + 'highway.js'); load(R + 'traffic.js'); Track.use('sunway'); load(process.env.BEFORE ? __dirname + '/race_before.js' : R + 'race.js'); load(R + 'driver.js'); load(R + 'original.js'); load(R + 'cruiser.js'); if (!process.env.BEFORE) load(R + 'tactics.js');
-globalThis.Brain ||= JSON.parse(fs.readFileSync(process.argv[2] || __dirname+'/../../runs/clean.best.json'));
+load(R + 'track.js'); for (const f of ['tokyo-plan', 'iceland-track', 'bayou-track', 'canyon-track', 'elements', 'ways']) load(R + f + '.js'); load(R + 'highway.js'); load(R + 'traffic.js'); Track.use('sunway'); load(process.env.BEFORE ? __dirname + '/race_before.js' : R + 'race.js'); for (const f of ['planner', 'skill', 'tactics', 'coach', 'driver']) load(R + f + '.js');
 const T = Track, K = Race.K, DT = Race.DT, L = T.L;
 const entries = (n, player = -1) => Array.from({ length: n }, (_, i) => ({ character: i, vehicle: i % 6, stats: STATS[i % 6], isPlayer: i === player }));
 const full = (seed, opt) => {

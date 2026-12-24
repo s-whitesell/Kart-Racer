@@ -31,7 +31,7 @@ function reset(env) {
   const w = order.maps || G.MAPS.map(() => 1); let left = rd() * w.reduce((a, b) => a + b), m = 0; while ((left -= w[m]) > 0) m++;
   env.map = G.MAPS[m]; env.m = m; Track.use(env.map);
   const minds = Array(R).fill(learner); env.live = Array(R).fill(1);
-  if (rd() < (order.mixed ?? 0.15)) for (let k = 0; k < 3; k++) { const i = rd() * R | 0; minds[i] = rd() < 0.5 ? Brain : 'cruiser'; env.live[i] = 0; }
+  if (rd() < (order.mixed ?? 0.15)) for (let k = 0; k < 3; k++) { const i = rd() * R | 0; minds[i] = null; env.live[i] = 0; }
   const apart = rd() < (order.apart ?? 0);                         // practice: spread round the lap, no items, so that driving itself is what counts
   env.apart = apart; if (apart) { minds.fill(learner); env.live.fill(1); }
   const race = env.race = Race.create(grid(minds, rd), rd, { laps: 999, items: !apart && rd() < (order.items ?? 1) }), L = Track.L; race.running = true;

@@ -92,6 +92,7 @@
     input.steer = clamp(2 * v * Math.sin(err) / Math.hypot(dx, dz) / (1.36 * stats.handling * (1 - 0.22 * clamp(v / 60, 0, 1)) * Math.min(1, v / 12)), -1, 1);
     input.gas = true; input.drift = false; input.brake = false;
   }
+  /* Past the geysers and along the shelf, at any level. True if it has the wheel (driver.js) */
   function guide(race, r) {
     if (!shelf || r.s < geysers[0][0] - 48 || r.s > shelf.to + 6) return false;
     const { ai } = r, lap = Math.floor(r.progress / L);
@@ -113,8 +114,5 @@
       follow(r, b.d + side * 5.4); return;
     }
   }
-  /* ai.out: on this course, a lane for Highway.careful to hold when it meets sheep before dodge() has chosen one */
-  function think(race, r) { if (shelf) r.ai.out = r.d; if (!guide(race, r)) { Driver.think(race, r); wary(race, r); } }
-
-  globalThis.Elements = { vent, slickAt, shoreline, wetAt, bombs, feel, air, run, think, ROUND, REACH, FALL, BURN, HOT };
+  globalThis.Elements = { vent, slickAt, shoreline, wetAt, bombs, feel, air, run, guide, wary, ROUND, REACH, FALL, BURN, HOT };
 }

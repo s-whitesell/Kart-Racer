@@ -46,27 +46,12 @@
       }
     }
   }
-  /* The neural drivers learned on one wide road and misjudge these narrow streets. Where one is about to run into the rail, and only then,
-     its hands are guided back towards the middle */
-  const AHEAD = 0.5, ROOM = 2.6;
-  function guide(r) {
-    if (typeof r.ai.mind === 'string' || r.v < 8 || r.spin > 0 || Ways.inAlley(r)) return;
-    const { input, stats } = r, c = Track.at(r.s), v = r.v, way = Track.wrapAngle(r.vh - c.h), ease = stats.handling * (1 - 0.22 * clamp(v / 60, 0, 1));
-    const yaw = (r.drift ? r.drift * (0.95 + 0.62 * r.steer * r.drift) : r.steer * 1.36) * ease, k = Track.at(r.s + v * AHEAD * 0.6).k;
-    const then = r.d + Math.sin(way) * v * AHEAD + 0.5 * v * (yaw - k * v) * AHEAD * AHEAD, edge = c.half - ROOM;
-    if (Math.abs(then) < edge && Math.abs(r.d) < edge + 0.4) return;
-    const side = Math.sign(Math.abs(then) < edge ? r.d : then), aim = side * (edge - 3), turn = v * k + 5 * (Track.wrapAngle(c.h - r.vh) + Math.asin(clamp((aim - r.d) * 1.8 / v, -0.5, 0.5)));
-    input.steer = clamp(turn / (1.36 * ease), -1, 1);
-    if (r.drift && Math.abs(turn - yaw) > 0.35) input.drift = false; else if (!r.drift) input.drift = false;
-    input.brake = v * Math.abs(k) > 1.36 * ease * 1.02;
-  }
   /* Rivals stop for the train and steer round the bumpers */
   function think(race, r) {
-    guide(r);
     const { input } = r, gap = RAIL - r.s;
     if (gap > 1 && gap < 95 && r.star <= 0) {
       const t = gap / Math.max(9, r.v), stop = [t - 0.25, t, t + 0.35].some(u => blocks(race.time + u, 2)) || gap < 16 && soon(race.time) < 0.9;
-      if (stop) { const top = Math.sqrt(2 * 34 * Math.max(0, gap - 9)); if (r.v > top) { input.gas = false; if (r.v > 1) r.v = Math.max(0, r.v - 46 / 60); } input.drift = false; }
+      if (stop) { const top = Math.sqrt(2 * 34 * Math.max(0, gap - 9)); if (r.v > top) { input.gas = false; input.brake = r.v > 1; } input.drift = false; }
     }
     if (r.s > ARCADE[0] - 16 && r.s < ARCADE[1]) for (const b of BUMPERS) {
       const g = b.s - r.s; if (g < 1 || g > 20) continue;

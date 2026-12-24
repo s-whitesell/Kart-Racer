@@ -7,6 +7,9 @@
 
   /* Tuning (metres, seconds, m/s), exported as Race.K */
   const K = {
+    // driving. The planning driver (planner.js) imagines its next seconds with these same numbers, so change them here and nowhere else
+    TOP: 45, PULL: 25, DRAG: 16, BOOST: 1.32, BOOST_PULL: 60, BOOST_ONE: 0.65, BOOST_TWO: 1.25,      // top speed and pull at 150cc, how fast extra speed fades; a boost: times top speed, its pull, seconds for a small and a big one
+    TURN: 1.36, STIFF: 0.22, GRIP: 11, SLIDE: 5, DRIFT_TURN: 0.95, DRIFT_LEAN: 0.62, DRIFT_STEER: 0.25, DRIFT_MIN: 20, DRIFT_END: 16,       // steering, how much of it goes at speed, how fast the kart follows its nose without and with a drift; a drift: its turn, what steering adds, and what it takes to start and to keep
     DRAFT_NEAR: 2.5, DRAFT_FAR: 26, DRAFT_SIDE: 1.9, DRAFT_ANGLE: 0.4, DRAFT_MIN: 22, DRAFT_UP: 2.5, DRAFT_HOLD: 1.5, DRAFT_DOWN: 0.4, DRAFT_TOP: 0.12, DRAFT_PULL: 0.8,
     KNOCK: 1.15, KNOCK_MAX: 13, KNOCK_FADE: 6, SOLID: 6.5, STUN_MIN: 0.3, STUN_MAX: 0.8, STUN_REST: 0.9, STUN_STEER: 0.35, STUN_YAW: 0.55,
     DRIFT_FULL: 1, DRIFT_LOOSE: 0.4, DRIFT_ONE: 0.9, DRIFT_TWO: 1.9,   // charge per second steering at least halfway in, or less; needed for the small and the big boost
@@ -56,7 +59,7 @@
     race.fx.push({ type, x: o.x, y: o.y, z: o.z, id, power });
   }
 
-  /* entries: [{character, vehicle, bike, stats:{speed,accel,handling,weight}, isPlayer}] in grid order */
+  /* entries: [{character, vehicle, bike, stats:{speed,accel,handling,weight}, isPlayer, mind, level}] in grid order */
   function create(entries, rand = Math.random, { items = true, speed = 1, laps = LAPS } = {}) {      // speed: the class's multiplier, the same for every racer
     const racers = entries.map((e, i) => {
       const back = 9 + Math.floor(i / 3) * 7.5 + (i % 3) * 2, p = point(-back, 7 - (i % 3) * 7);
@@ -68,13 +71,13 @@
         draft: 0, draftFrom: -1, draftHold: 0, kx: 0, kz: 0, stun: 0, steady: 0, yaw: 0, rail: 0,
         spin: 0, spinDir: 1, safe: 0, held: null, roll: 0, lucky: 1, star: 0, shield: 0, gold: false, guard: 0, guardFrom: null, guardRest: 0, shots: 0, cannon: 0, reload: 0, pressed: false, braking: false, aiming: false,
         input: { steer: 0, gas: false, brake: false, drift: false, item: false, back: false },
-        ai: { mind: e.mind, tick: i },
+        ai: { mind: e.mind, level: e.level ?? 1, tick: i },       // mind: a neural network, or nothing for the planning driver; level: skill.js
       };
       r.px = r.x; r.pz = r.z; r.py = r.y; r.ph = r.h;
       return r;
     });
     return {
-      racers, laps, time: 0, running: false, over: false, result: null, player: racers.find(r => r.isPlayer), rand, events: [],
+      racers, laps, pace: speed, time: 0, running: false, over: false, result: null, player: racers.find(r => r.isPlayer), rand, events: [],
       traffic: Traffic.create(rand), boxes: items ? BOXES.map(b => ({ ...b })) : [], items: [], fires: [], honks: [], nextItem: 0, fx: [],
     };
   }
@@ -168,36 +171,35 @@
     r.braking = input.brake;
     const brake = input.brake && !r.aiming;
 
-    let top = 45 * stats.speed;          // the same for everyone, except that the original rivals keep their old pace (original.js)
-    if (r.ai.pace && driven(r)) top *= r.ai.pace;
-    if (r.boost > 0) { r.boost -= DT; top *= 1.32; } else if (r.star > 0) top *= K.STAR_TOP;       // a boost is faster still; the two do not add up
+    let top = K.TOP * stats.speed;       // the same rule for everyone, person or rival, in every class
+    if (r.boost > 0) { r.boost -= DT; top *= K.BOOST; } else if (r.star > 0) top *= K.STAR_TOP;       // a boost is faster still; the two do not add up
     top *= 1 + K.DRAFT_TOP * r.draft;
-    let drag = 16;
+    let drag = K.DRAG;
     r.soil = field && !r.leap ? Track.ground(r.s, r.d) : 0;
     if (r.soil && r.star <= 0) { if (r.soil === 2) { top *= K.MUD; drag = K.MUD_DRAG; if (r.isPlayer && !r.muddy && r.v > 18) race.events.push('mud'); } else if (r.boost <= 0) { top *= K.GRASS; drag = K.GRASS_DRAG; } }
     r.muddy = r.soil === 2;
     if (r.wet && r.star <= 0 && r.boost <= 0) { top *= 0.74; drag = 36; }                      // axle-deep in a wave (elements.js)
-    const pull = 25 * stats.accel * (1 + K.DRAFT_PULL * r.draft) * (r.star > 0 ? K.STAR_PULL : 1);
+    const pull = K.PULL * stats.accel * (1 + K.DRAFT_PULL * r.draft) * (r.star > 0 ? K.STAR_PULL : 1);
     if (brake && r.boost <= 0) r.v += (r.v > 0 ? -46 : r.v > -13 ? -16 : 0) * DT;
     else if (r.v > top) r.v = Math.max(top, r.v - drag * DT);
-    else if (input.gas || r.boost > 0) r.v = Math.min(top, r.v + (r.v < 0 ? 50 : (r.boost > 0 ? 60 : pull * (1.12 - r.v / top))) * DT);
+    else if (input.gas || r.boost > 0) r.v = Math.min(top, r.v + (r.v < 0 ? 50 : (r.boost > 0 ? K.BOOST_PULL : pull * (1.12 - r.v / top))) * DT);
     else r.v -= Math.sign(r.v) * Math.min(Math.abs(r.v), 9 * DT);
 
     // Drift: hold while turning, release for a boost
-    if (!r.drift && input.drift && r.stun <= 0 && Math.abs(r.steer) > 0.25 && r.v > 20) { r.drift = Math.sign(r.steer); r.charge = 0; r.hop = 0.28; if (r.isPlayer) race.events.push('hop'); }
+    if (!r.drift && input.drift && r.stun <= 0 && Math.abs(r.steer) > K.DRIFT_STEER && r.v > K.DRIFT_MIN) { r.drift = Math.sign(r.steer); r.charge = 0; r.hop = 0.28; if (r.isPlayer) race.events.push('hop'); }
     if (r.drift) {
       r.charge += DT * (r.steer * r.drift >= 0.49 ? K.DRIFT_FULL : K.DRIFT_LOOSE) * (r.slick ? 2 : 1);      // ice charges a drift twice as fast
-      if (!input.drift || r.v < 16) {
-        if (input.drift === false && r.charge > K.DRIFT_ONE) { r.boost = Math.max(r.boost, r.charge > K.DRIFT_TWO ? 1.25 : 0.65); if (r.isPlayer) race.events.push('boost'); }
+      if (!input.drift || r.v < K.DRIFT_END) {
+        if (input.drift === false && r.charge > K.DRIFT_ONE) { r.boost = Math.max(r.boost, r.charge > K.DRIFT_TWO ? K.BOOST_TWO : K.BOOST_ONE); if (r.isPlayer) race.events.push('boost'); }
         r.drift = 0; r.charge = 0;
       }
     }
     r.hop = Math.max(0, r.hop - DT); r.bump = Math.max(0, r.bump - DT);
 
-    const grip = clamp(Math.abs(r.v) / 12, 0, 1) * Math.sign(r.v), ease = 1 - 0.22 * clamp(r.v / 60, 0, 1);
-    const turn = r.drift ? r.drift * (0.95 + 0.62 * r.steer * r.drift) : r.steer * 1.36;
+    const grip = clamp(Math.abs(r.v) / 12, 0, 1) * Math.sign(r.v), ease = 1 - K.STIFF * clamp(r.v / 60, 0, 1);
+    const turn = r.drift ? r.drift * (K.DRIFT_TURN + K.DRIFT_LEAN * r.steer * r.drift) : r.steer * K.TURN;
     r.h = wrapAngle(r.h + (turn * stats.handling * ease * (r.stun > 0 ? K.STUN_STEER : 1) * (r.leap ? K.AIR_STEER : 1) + (r.stun > 0 ? r.yaw : 0)) * grip * DT);
-    r.vh = wrapAngle(r.vh + wrapAngle(r.h - r.vh) * (r.drift ? 5 : 11) * (r.slick ? 0.3 : 1) * DT);
+    r.vh = wrapAngle(r.vh + wrapAngle(r.h - r.vh) * (r.drift ? K.SLIDE : K.GRIP) * (r.slick ? 0.3 : 1) * DT);
     move(r);
   }
 
@@ -691,18 +693,11 @@
   /* One 60 Hz tick. Returns true on the tick in which the player finishes. */
   function step(race) {
     if (!race.running || race.over) return false;
-    const { racers, boxes } = race, tactics = globalThis.Tactics;
+    const { racers, boxes } = race;
+    if (race.coach && !race.player.auto) Coach.step(race);
     if (racers.length > 1) for (const r of racers) draft(race, r);
     for (const r of racers) {
-      if (driven(r)) {
-        if (r.ai.mind?.free) Neural.think(race, r);                // drives on its own
-        else {
-          Elements.think(race, r); if (Track.rules) Track.rules.guide(race, r);
-          if (Track.hazard) Track.hazard.think(race, r);
-          if (r.v < 12) r.input.brake = false;                     // rivals never need reverse: after a crash they just get going again
-        }
-        if (tactics) tactics.useItem(race, r);
-      }
+      if (driven(r)) Driver.think(race, r);
       Elements.feel(race, r);
       timers(r);
       useItem(race, r);
@@ -731,10 +726,10 @@
   }
 
   /* After the player's race is run: the computer takes their wheel and everybody drives on. race.result stays as it was */
-  function goOn(race, mind, skill) {
+  function goOn(race, mind, level = 1) {
     const p = race.player;
-    Object.assign(p, { auto: true, skill, aiming: false, input: { steer: 0, gas: true, brake: false, drift: false, item: false, back: false } });
-    p.ai.mind = mind; race.over = false; race.running = true;
+    Object.assign(p, { auto: true, aiming: false, input: { steer: 0, gas: true, brake: false, drift: false, item: false, back: false } });
+    p.ai.mind = mind; p.ai.level = level; race.over = false; race.running = true;
   }
 
   globalThis.Race = { create, goOn, step, airtime, standings, board, aim, backward, odds, golds, spinOut, knock, fx, LAPS, DT, K };

@@ -37,7 +37,6 @@
     out.vx = Math.sin(h) * car.speed; out.vz = Math.cos(h) * car.speed;
     return out;
   }
-  const then = {};
   const gone = 1.3;                                               // seconds until the last bits of a wreck have vanished
   function move(list, time, racers = []) {
     for (const car of list) {
@@ -82,29 +81,6 @@
     return null;
   }
 
-  /* For simple drivers: the lane closest to the one wanted that is clear of vehicles for the next couple of seconds */
-  function dodge(race, r, lane, seconds = 2, lead = 13 + r.v * 0.42) {      // lead: how far ahead the driver steers for
-    if (!race.traffic?.length) return lane;
-    if (other()) return Highway.dodge(race, r, lane, seconds, lead);
-    const edge = at(r.s + 15).half - 2.2, near = [], from = r.d + Math.sin(r.vh - at(r.s).h) * r.v * 0.3;
-    for (const car of race.traffic) {
-      let g = car.s - r.s; if (g > L / 2) g -= L; else if (g < -L / 2) g += L;
-      const reach = Math.max(0, r.v - car.speed) * seconds + 12 + car.long / 2;
-      if (car.toss > 0 || g < -car.long / 2 - 2 || g > reach) continue;
-      const { d } = put(car, race.time + Math.max(0, g) / Math.max(10, r.v - car.speed), then), room = car.wide / 2 + 3.1;          // where it will be when we get there
-      near.push({ g: g - car.long / 2, d, lo: d - room, hi: d + room });
-    }
-    if (!near.length) return lane;
-    let best = Infinity, out = lane;
-    for (const c of [lane, ...near.flatMap(n => [n.lo, n.hi])]) {
-      if (Math.abs(c) > edge && c !== lane || near.some(n => c > n.lo && c < n.hi)) continue;
-      let cost = Math.abs(c - lane) + Math.abs(c - from);
-      for (const n of near) if (n.g < 30 && n.d > Math.min(c, from) && n.d < Math.max(c, from)) cost += 30;      // no cutting across a bonnet or bumper
-      if (cost < best) { best = cost; out = c; }
-    }
-    return out === lane ? lane : out + Math.max(-1.6, Math.min(1.6, (out - r.d) * 0.5));      // steering for a point ahead cuts corners: lean out a little
-  }
-
   /* Drivers lean on the horn when the player is right in front of their bonnet, or has run into them. How close is too close grows
      with how fast the two are closing, so it works for oncoming traffic too. Each one calms down for longer after every go, and they
      take turns. Whoever plays the sound empties race.honks: [{ car, hit }]. It never touches the race itself */
@@ -125,5 +101,5 @@
     }
   }
 
-  globalThis.Traffic = { create, honk, horns, move, put, touching, within, gone, dodge, KINDS };
+  globalThis.Traffic = { create, honk, horns, move, put, touching, within, gone, KINDS };
 }

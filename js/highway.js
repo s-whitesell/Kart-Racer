@@ -96,52 +96,5 @@
     return open;
   }
 
-  /* For simple drivers. Leaves word in r.ai: wary, if the lane had to be changed, and soon, the seconds until the first meeting. Several things may be coming at different moments, from both ends, so each lane is judged by following
-     the kart's drift into it and looking how much room there is at the moment of meeting each of them. The lane wanted wins if it is safe.
-     Steering for a point `lead` metres ahead cuts bends by `cut`, which is allowed for. */
-  const then = {}, near = [];
-  function dodge(race, r, lane, seconds, lead) {
-    near.length = 0; r.ai.wary = false; r.ai.soon = Infinity; r.ai.out ??= lane;
-    if (Ways.inAlley(r)) return lane;                              // nothing on wheels gets in there
-    const ahead = at(r.s + lead * 0.6), w = Track.sides({ i: ahead.i, s: mod(r.s + lead * 0.6, L), d: r.d, half: ahead.half }), low = w.lo + 1.9, edge = w.hi - 1.9, from = r.d + Math.sin(r.vh - at(r.s).h) * r.v * 0.12, cut = clamp(ahead.k * lead * (lead / 2 - r.v * 0.27), -3, 3);
-    for (const car of race.traffic) {
-      let g = car.s - r.s; if (g > L / 2) g -= L; else if (g < -L / 2) g += L;
-      const closing = r.v - car.flow, long = car.cow ? car.wide : car.long, wide = car.cow ? car.long : car.wide;
-      if (car.toss > 0 || car.hop > 0 || g < -long / 2 - 2 || g > Math.max(0, closing) * (seconds + 0.3) + 10 + long / 2) continue;
-      const t0 = Math.max(0, g - long / 2 - 1.5) / Math.max(8, closing), t1 = Math.max(0, g + long / 2 + 1.5) / Math.max(8, closing);
-      if (g > 0 && !(car.put && Math.abs(put(car, race.time + t0, then).d) > edge + 4)) r.ai.soon = Math.min(r.ai.soon, t0);
-      for (const t of [t0, t1]) {
-        put(car, race.time + t, then);
-        const reach = car.cow ? wide / 2 : wide / 2 + Math.abs(Math.sin(then.h - pts[then.i].h)) * (long - wide) / 2;      // a lorry turning in sticks out
-        if (then.d < edge + reach + 3 && then.d > low - reach - 3) near.push(t, then.d, reach + 1.35);
-      }
-    }
-    if (!near.length) return lane;
-    const danger = c => {
-      let sum = 0;
-      for (let k = 0; k < near.length; k += 3) {
-        const t = near[k], room = Math.abs(c + (from - c) * Math.exp(-t / 0.45) - near[k + 1]) - near[k + 2];
-        if (room < 1.2) sum += (1.2 - room) * 14 / (0.35 + t);
-      }
-      return sum;
-    };
-    const wish = r.ai.out = lane + cut;
-    if (wish <= edge + 0.6 && wish >= low - 0.6 && danger(wish) === 0) return lane;
-    r.ai.wary = true;
-    let best = Infinity, out = wish;
-    for (let c = low; c <= edge; c += 0.6) { const cost = danger(c) + Math.abs(c - wish) * 0.5 + Math.abs(c - from) * 0.8; if (cost < best) { best = cost; out = c; } }
-    r.ai.out = out;
-    return out - cut + clamp((out - r.d) * 0.4, -1.4, 1.4);
-  }
-
-  /* Threading through two-way traffic: straight for the lane dodge() chose, no sliding about, and into tight bends no faster than the tyres can follow */
-  function careful(r) {
-    const { input, stats } = r, c = at(r.s + r.v * 0.08), v = Math.max(8, r.v), aside = clamp((r.ai.out - r.d) * 2.4, -14, 14);
-    const yaw = r.v * c.k / (1 - c.k * r.d) + 6 * (wrapAngle(at(r.s).h - r.vh) + Math.asin(clamp(aside / v, -0.8, 0.8)));
-    input.steer = clamp(yaw / (1.36 * stats.handling * (1 - 0.22 * clamp(r.v / 60, 0, 1)) * Math.min(1, v / 12)), -1, 1);
-    const k = Math.max(Math.abs(c.k), Math.abs(at(r.s + 8 + r.v * 0.5).k), 0.004);
-    input.drift = false; input.brake = r.v > 1.02 * stats.handling / k;
-  }
-
-  globalThis.Highway = { create, careful, put, dodge, gate, get slips() { return slips; }, line: id => known[id], HOP };
+  globalThis.Highway = { create, put, gate, get slips() { return slips; }, line: id => known[id], HOP };
 }

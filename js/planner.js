@@ -1,6 +1,6 @@
-/* The planning driver, half of the rivals. Six times a second it imagines about two seconds of driving, trying
+/* The planning driver, behind every rival outside n150cc. Six times a second it imagines about two seconds of driving, trying
    combinations of the same buttons a player has on a copy of the kart physics, and starts on the best one found.
-   It keeps clear of rails, karts, bananas and rockets. The other half are driven by the trained network (driver.js). */
+   It keeps clear of rails, karts, bananas and rockets. It always does its best; skill.js makes less able drivers of it. */
 {
   const { wrapAngle } = Track;
   let pts, N, L, UX, UZ, LIMS, LINE, padAt, OPEN;
@@ -68,31 +68,31 @@
     return { UX, UZ, LIMS, LINE, padAt, OPEN: open(N, pts) };
   }
   Track.follow(t => { ({ pts, N, L } = t); ({ UX, UZ, LIMS, LINE, padAt, OPEN } = known[t.id] ||= study(t)); });
-  const NONE = new Float64Array(8192), near = [], blocks = [], { DRIFT_FULL, DRIFT_LOOSE, DRIFT_ONE, DRIFT_TWO, GRASS, MUD, MUD_DRAG } = Race.K;
+  const NONE = new Float64Array(8192), near = [], blocks = [], { TOP, PULL, DRAG, BOOST, BOOST_PULL, BOOST_ONE, BOOST_TWO, TURN, STIFF, GRIP, SLIDE, DRIFT_TURN, DRIFT_LEAN, DRIFT_STEER, DRIFT_MIN, DRIFT_END, DRIFT_FULL, DRIFT_LOOSE, DRIFT_ONE, DRIFT_TWO, GRASS, MUD, MUD_DRAG } = Race.K;
   const c1 = (v, a, b) => (v < a ? a : v > b ? b : v);
   const wrap = a => (a > Math.PI ? a - 2 * Math.PI : a < -Math.PI ? a + 2 * Math.PI : a);
   const wantDrift = (mode, drift, charge) => mode > 0 && !(drift && charge > (mode === 1 ? DRIFT_ONE : DRIFT_TWO));
 
   /* advance node o of array q by `ticks` steps of dt with action a, starting t0 seconds from now */
   function roll(q, o, a, ticks, dt, t0, st) {
-    const want = STEER[(a / MODES) | 0], mode = a % MODES, base = 45 * st.speed, pull = 25 * st.accel;
+    const want = STEER[(a / MODES) | 0], mode = a % MODES, base = TOP * st.speed, pull = PULL * st.accel;
     let x = q[o], z = q[o + 1], h = q[o + 2], vh = q[o + 3], v = q[o + 4], steer = q[o + 5], bo = q[o + 6], dr = q[o + 7], ch = q[o + 8], i = q[o + 9], s = q[o + 10], d = q[o + 11], pr = q[o + 12], pen = q[o + 13];
     for (let n = 0; n < ticks; n++) {
       const drift = wantDrift(mode, dr, ch);
       steer += c1(want - steer, -7 * dt, 7 * dt);
-      let top = base, drag = 16; if (bo > 0) { bo -= dt; top *= 1.32; }
+      let top = base, drag = DRAG; if (bo > 0) { bo -= dt; top *= BOOST; }
       let soil = OPEN && OPEN.soil && OPEN.soil[i] ? OPEN.soil[i][c1(d + 64, 0, 127) | 0] : 0; if (soil === 3) soil = v > 47 ? 0 : 2; if (soil === 2 && !star) { top *= MUD; drag = MUD_DRAG; } else if (soil && bo <= 0 && !star) top *= GRASS;
       if (v > top) v = Math.max(top, v - drag * dt);
-      else v = Math.min(top, v + (v < 0 ? 50 : bo > 0 ? 60 : pull * (1.12 - v / top)) * dt);
-      if (!dr && drift && Math.abs(steer) > 0.25 && v > 20) { dr = Math.sign(steer); ch = 0; }
+      else v = Math.min(top, v + (v < 0 ? 50 : bo > 0 ? BOOST_PULL : pull * (1.12 - v / top)) * dt);
+      if (!dr && drift && Math.abs(steer) > DRIFT_STEER && v > DRIFT_MIN) { dr = Math.sign(steer); ch = 0; }
       if (dr) {
         ch += dt * (steer * dr >= 0.49 ? DRIFT_FULL : DRIFT_LOOSE);
-        if (!drift || v < 16) { if (!drift && ch > DRIFT_ONE) bo = Math.max(bo, ch > DRIFT_TWO ? 1.25 : 0.65); dr = 0; ch = 0; }
+        if (!drift || v < DRIFT_END) { if (!drift && ch > DRIFT_ONE) bo = Math.max(bo, ch > DRIFT_TWO ? BOOST_TWO : BOOST_ONE); dr = 0; ch = 0; }
       }
-      const grip = Math.min(1, Math.abs(v) / 12) * Math.sign(v), ease = 1 - 0.22 * c1(v / 60, 0, 1);
-      const turn = dr ? dr * (0.95 + 0.62 * steer * dr) : steer * 1.36;
+      const grip = Math.min(1, Math.abs(v) / 12) * Math.sign(v), ease = 1 - STIFF * c1(v / 60, 0, 1);
+      const turn = dr ? dr * (DRIFT_TURN + DRIFT_LEAN * steer * dr) : steer * TURN;
       h = wrap(h + turn * st.handling * ease * grip * dt);
-      vh = wrap(vh + wrap(h - vh) * (dr ? 5 : 11) * dt);
+      vh = wrap(vh + wrap(h - vh) * (dr ? SLIDE : GRIP) * dt);
       x += Math.sin(vh) * v * dt; z += Math.cos(vh) * v * dt;
       // project on the centre line, moving along from the last sample
       let p = pts[i], f = (x - p.x) * UX[i] + (z - p.z) * UZ[i], g = 0;
@@ -172,7 +172,7 @@
       let m = 0;
       for (let c = 0; c < cn; c++) for (let a = 0; a < A; a++) {
         const mode = a % MODES, co = c * F, dr = cur[co + DR];
-        if (k && !dr && mode && ((a / MODES) | 0) === 2 && Math.abs(cur[co + ST]) < 0.25) continue;     // cannot start a drift: same as no drift
+        if (k && !dr && mode && ((a / MODES) | 0) === 2 && Math.abs(cur[co + ST]) < DRIFT_STEER) continue;     // cannot start a drift: same as no drift
         const o = m * F; for (let j = 0; j < F; j++) nxt[o + j] = cur[co + j];
         roll(nxt, o, a, ticks, dt, t, st);
         nxt[o + WARM] = cur[co + WARM] && prev && k < H - 1 && prev[k + 1] === a ? 1 : 0;
