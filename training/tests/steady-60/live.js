@@ -1,0 +1,13 @@
+/* the real loop, clicks and all, to the scoreboard, with a stand-in for the log's database */
+const { chromium } = require('playwright'), fs = require('fs'), path = require('path');
+(async () => { const [dir, w, h, cls] = process.argv.slice(2), browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--autoplay-policy=no-user-gesture-required'] }), page = await browser.newPage({ viewport: { width: +w, height: +h }, deviceScaleFactor: 2 }), errors = [];
+ page.on('pageerror', e => errors.push(String(e.stack))); page.on('console', m => /error|warning/.test(m.type()) && !/ERR_|Failed to load/.test(m.text()) && errors.push(m.text().slice(0, 300)));
+ await page.route('**/*', r => { const u = new URL(r.request().url()); if (u.pathname.endsWith('three.min.js')) return r.fulfill({ contentType: 'text/javascript', body: fs.readFileSync(__dirname + '/package/build/three.min.js') }); if (u.host !== 'localhost') return r.abort(); const f = path.join(dir, u.pathname === '/' ? 'index.html' : u.pathname); return fs.existsSync(f) ? r.fulfill({ contentType: { '.js': 'text/javascript', '.css': 'text/css', '.html': 'text/html' }[path.extname(f)], body: fs.readFileSync(f) }) : r.fulfill({ status: 404 }); });
+ await page.addInitScript(() => { window.saved = []; window.claude = { use: async () => ({ doc: n => ({ get: async () => ({ exists: false }), set: async d => { saved.push([n, JSON.parse(JSON.stringify(d))]); } }) }) }; });
+ await page.goto('http://localhost/'); await page.waitForFunction(() => document.body.dataset.screen === 'menu', null, { timeout: 90000 }); await page.waitForTimeout(4000);
+ const click = s => page.evaluate(s => document.querySelector(s).click(), s);
+ await click('#start'); await click(`#modes > div:nth-child(${cls || 2}) .drive`); await click('#cups > :last-child'); await click('#charok'); await click('#vehok');
+ await page.waitForFunction(() => document.body.dataset.screen === 'race', null, { timeout: 60000 }); await page.evaluate(() => { Sunway.race.player.auto = true; });
+ for (let i = 0; i < 26 && await page.evaluate(() => document.body.dataset.screen) !== 'result'; i++) { await page.waitForTimeout(10000); if (i === 3) await page.screenshot({ path: 'out/live.png' }); }
+ await page.waitForTimeout(3000); const saved = await page.evaluate(() => saved); for (const [n, d] of saved) if (d.smooth) { const s = d.smooth; delete s.stretches; console.log(n, d.track, d.time, JSON.stringify(s)); } else console.log(n, Object.keys(d.files).length, 'files', JSON.stringify(d.numbers.planner));
+ console.log(await page.evaluate(() => [document.body.dataset.screen, Sunway.race.time]), errors); await browser.close(); })();

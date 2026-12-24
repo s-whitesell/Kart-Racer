@@ -205,6 +205,8 @@
       if (color) o.setColorAt(o.count, color);
       return o.count++;
     };
+    /* Only the instances in use go to the graphics card */
+    const send = (a, count) => { a.clearUpdateRanges(); if (count) { a.addUpdateRange(0, count * a.itemSize); a.needsUpdate = true; } };
     const pair = (parts, max) => { const g = geometry(parts), a = pool(g, Kit.toon, max); a.userData.ink = pool(g, ink(), max); return a; };
     const solid = (o, x, y, z, quat, sx, sy, sz) => { put(o, x, y, z, quat, sx, sy, sz); if (Math.hypot(x - camera.position.x, z - camera.position.z) < 58) put(o.userData.ink, x, y, z, quat, sx, sy, sz); };      // no outlines far away
 
@@ -546,11 +548,11 @@
         drawPower(r, views[i], dt, t);
       });
       particles(dt);
-      info.needsUpdate = gear.needsUpdate = flow.needsUpdate = glow.needsUpdate = true;
       for (const o of pools) {
         o.visible = o.count > 0;
-        if (o.visible) { o.instanceMatrix.needsUpdate = true; if (o.instanceColor) o.instanceColor.needsUpdate = true; }
+        if (o.visible) { send(o.instanceMatrix, o.count); if (o.instanceColor) send(o.instanceColor, o.count); }
       }
+      send(info, cards.count); send(gear, bubbles.count); send(flow, air.count); send(glow, fence.count);
     }
     function reset() {
       for (const b of bits) b.life = 0;
@@ -560,7 +562,7 @@
     }
     reset();
     /* icons: fresh models, e.g. for a turntable or portrait */
-    return { update, reset, icons: { get banana() { return model(banana); }, get rocket() { return model(rocket, [0, -0.75, 0]); }, get lob() { return model(redRocket, [0, -0.75, 0]); } } };
+    return { update, reset, rainbow, icons: { get banana() { return model(banana); }, get rocket() { return model(rocket, [0, -0.75, 0]); }, get lob() { return model(redRocket, [0, -0.75, 0]); } } };
   }
   function model(make, turn = [0, 0, 0]) { const g = new T.Group(), b = make().build({ shadow: false }); b.rotation.set(...turn); g.add(b); return g; }
 

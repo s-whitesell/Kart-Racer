@@ -13,6 +13,7 @@
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   renderer.setClearColor(0, 0);
+  renderer.debug.checkShaderErrors = false;                    // asking after each one makes the browser wait for it
 
   const world = World.create(renderer);
   const camera = new THREE.PerspectiveCamera(62, 1, 0.3, 1500);
@@ -23,7 +24,7 @@
     renderer.setSize(innerWidth, innerHeight, false);
     camera.aspect = innerWidth / innerHeight;
     camera.updateProjectionMatrix();
-    drawMap();
+    mapWide = 0; drawMap();
   }
 
   const effects = Effects.create(world.scene, camera), alert = Alert.create(world.scene), hits = Hits.create($('hud')), cinema = Cinema.create(camera, () => world.place, calm), orbit = Orbit.create(camera, cinema.hit, calm);
@@ -66,7 +67,7 @@
   /* ---------- game state ---------- */
   let screen = 'loading', race = null, views = [], chosen = 0, ride = 0, clock = 0, spare = 0, count = 0, camHead = 0, shown = {}, encore = 0, shake = 0, boardAt = 0, hintTimer, spectating = false, before = 'race';
   const eye = () => race.player || race.eye;                   // whose race is being shown
-  const show = name => { screen = name; document.body.dataset.screen = name; };
+  const show = name => { screen = name; document.body.dataset.screen = name; mapWide = 0; };
 
   function placeRacers(grid) {
     views.forEach(v => { world.scene.remove(v.root); free(v.root); });
@@ -157,13 +158,13 @@
   function lights() {
     placeRacers(spectating ? lineUp() : regroup());
     race.log = Racelog.create(race, { class: mode.name, classSpeed: mode.speed, classLevels: mode.levels, classRange: mode.range, rivalsMode: !!race.coach, cup: cup.id, leg: leg + 1, replay: sheets.length > leg, vehicle: rides[ride].name, character: cast[chosen].id },
-      () => ({ width: innerWidth, height: innerHeight, screenRatio: devicePixelRatio, pixelRatio: quality, shadows: world.sun.castShadow, planner: Planner.P.W, touch: touchy.matches, gpu }));
+      () => ({ width: innerWidth, height: innerHeight, screenRatio: devicePixelRatio, pixelRatio: +quality.toFixed(2), shadows: world.shaded, planner: Planner.P.W, touch: touchy.matches, gpu }));
     if (spectating) { race.eye = race.racers[0]; cinema.start(); orbit.start(); }
     const p = eye();
     count = calm ? 3.2 : 3.9; clock = performance.now(); spare = 0; camHead = p.h; shown = {}; keys.clear();
     $('order').innerHTML = race.racers.map(() => '<li><b></b><img alt=""><span></span><em></em></li>').join('');
     clearTimeout(hintTimer); $('keys').classList.remove('gone'); banner('');
-    show(spectating ? 'watch' : 'race');
+    show(spectating ? 'watch' : 'race'); cold = true;
     document.activeElement?.blur?.();
     Sound.music(true, Track.id);
     hud(true);
@@ -297,15 +298,17 @@
     if (screen === 'result' && confetti > 0 && !calm) for (let i = 0; i < 2; i++, confetti--) {
       const p = eye(); spit(p.x + rnd(9), p.y + 7 + rnd(2), p.z + rnd(9), rnd(3), 0, rnd(3), 3, 1.3, ['#ff4b3e', '#ffd21f', '#35c8ff', '#ff7ab8', '#7ddc4a'][slot % 5], 2);
     }
+    let flying = false;
     bits.forEach((b, i) => {
       if (!b) return;
       b.life -= dt;
+      flying = true;
       if (b.life <= 0) { bits[i] = null; sparks.setMatrixAt(i, hidden); return; }
       b.vy -= b.heavy * dt; b.x += b.vx * dt; b.y += b.vy * dt; b.z += b.vz * dt;
       m4.makeRotationY(b.life * 9).scale(tmp.setScalar(b.size * Math.min(1, (b.life / b.full) * 2))).setPosition(b.x, b.y, b.z);
       sparks.setMatrixAt(i, m4);
     });
-    sparks.instanceMatrix.needsUpdate = true;
+    if (sparks.visible = flying) sparks.instanceMatrix.needsUpdate = true;
   }
   const tmp = new THREE.Vector3();
 
@@ -340,7 +343,7 @@
       const q = b.age / b.life, size = b.size * (q < 0.55 ? 0.45 + q : 1 - ((q - 0.55) / 0.45) ** 2);      // swell, then shrink away
       smoke.setMatrixAt(n++, m4.makeScale(size, size, size).setPosition(b.x, b.y, b.z));
     });
-    smoke.count = n; smoke.instanceMatrix.needsUpdate = true;
+    smoke.count = n; smoke.visible = n > 0; smoke.instanceMatrix.clearUpdateRanges(); if (n) { smoke.instanceMatrix.addUpdateRange(0, n * 16); smoke.instanceMatrix.needsUpdate = true; }
   }
   clearPuffs();
 
@@ -385,9 +388,22 @@
       }
     }
   }
+  /* A racer's face in its ring, painted once for each size: cutting nine round pictures out sixty times a second is slow */
+  let coins = {}, mapWide = 0;
+  function coin(who, size, k, mine) {
+    const name = `${who},${size},${k},${mine}`, draw = () => {
+      const c = document.createElement('canvas'), half = Math.ceil((size + 3) * k); c.width = c.height = half * 2;
+      const g = c.getContext('2d'); g.setTransform(k, 0, 0, k, half, half);
+      g.save(); g.beginPath(); g.arc(0, 0, size, 0, 7); g.fillStyle = pale(tileColor(cast[who])); g.fill(); g.clip(); g.drawImage(mugs[who], -size, -size, size * 2, size * 2); g.restore();
+      g.beginPath(); g.arc(0, 0, size, 0, 7); g.lineWidth = 4.5; g.strokeStyle = '#14233b'; g.stroke();
+      g.lineWidth = 2.5; g.strokeStyle = tileColor(cast[who]); if (mine) g.strokeStyle = '#ffd21f'; g.stroke();
+      return c;
+    };
+    return coins[name] || (mugs[who].complete ? coins[name] = draw() : draw());
+  }
   function drawMap() {
     // The track, plus every racer as a round close-up of their face. Player largest, on top, with a heading pointer.
-    const w = mapCv.clientWidth || 190, h = w / 1.15, k = Math.min(devicePixelRatio || 1, 2), g = mapCv.getContext('2d');
+    const w = (mapWide ||= mapCv.clientWidth) || 190, h = w / 1.15, k = Math.min(devicePixelRatio || 1, 2), g = mapCv.getContext('2d');
     if (mapCv.width !== Math.round(w * k)) { mapCv.width = Math.round(w * k); mapCv.height = Math.round(h * k); mapFit = null; }
     if (!mapFit) {
       const xs = Track.pts.map(p => p.x), zs = Track.pts.map(p => p.z), x0 = Math.min(...xs), x1 = Math.max(...xs), z0 = Math.min(...zs), z1 = Math.max(...zs);
@@ -407,10 +423,8 @@
         g.save(); g.translate(sx, sy); g.rotate(Math.atan2(hy - y, hx - x)); g.beginPath(); g.moveTo(size + 8, 0); g.lineTo(size - 1, 7); g.lineTo(size - 1, -7); g.closePath();
         g.fillStyle = '#ff4b3e'; g.lineWidth = 2; g.strokeStyle = '#14233b'; g.fill(); g.stroke(); g.restore();
       }
-      g.save(); g.beginPath(); g.arc(sx, sy, size, 0, 7); g.fillStyle = pale(tileColor(cast[r.character])); g.fill(); g.clip();
-      g.drawImage(mugs[r.character], sx - size, sy - size, size * 2, size * 2); g.restore();
-      g.beginPath(); g.arc(sx, sy, size, 0, 7); g.lineWidth = 4.5; g.strokeStyle = '#14233b'; g.stroke();
-      g.lineWidth = 2.5; g.strokeStyle = r === mine ? '#ffd21f' : tileColor(cast[r.character]); g.stroke();
+      const c = coin(r.character, size, k * 2, r === mine), wide = c.width / k / 2;      // twice as fine, so that it stays crisp between two pixels
+      g.drawImage(c, sx - wide / 2, sy - wide / 2, wide, wide);
     }
   }
   let bannerTimer;
@@ -428,8 +442,8 @@
       const el = $('place'); el.className = place === 1 ? 'first' : ''; if (shown.place && place < shown.place) { void el.offsetWidth; el.classList.add('up'); }
       shown.place = place;
     }
-    $('clock').textContent = clockText(race.time, 1);
-    $('kmh').textContent = Math.round(Math.abs(p.v) * 3.2);
+    const time = clockText(race.time, 1), pace = Math.round(Math.abs(p.v) * 3.2);      // the page is only touched when a number changes
+    if (time !== shown.time) $('clock').textContent = shown.time = time; if (pace !== shown.pace) $('kmh').textContent = shown.pace = pace;
     drawMap();
     const now = performance.now();
     if (!force && now - hudAt < 200) return;
@@ -511,7 +525,7 @@
   }
 
   function pause() { if (screen !== 'race' && screen !== 'watch') return; before = screen; race.log?.paused(); document.querySelectorAll('#touch .on').forEach(b => { b.classList.remove('on'); keys.delete(b.dataset.k); }); Sound.engine(null); Sound.music(false); show('paused'); $('resume').focus(); }
-  function resume() { clock = performance.now(); show(before); document.activeElement?.blur?.(); Sound.music(true); }
+  function resume() { clock = performance.now(); smooth.rest(); show(before); document.activeElement?.blur?.(); Sound.music(true); }
   const ICONS = {
     on: '<svg viewBox="0 0 24 24"><path d="M3 9v6h4l6 5V4L7 9zM16 8a5 5 0 0 1 0 8M18 5a9 9 0 0 1 0 14" stroke="#14233b" stroke-width="2"/></svg>',
     off: '<svg viewBox="0 0 24 24"><path d="M3 9v6h4l6 5V4L7 9z"/><path d="M16 9l6 6m0-6l-6 6" stroke="#14233b" stroke-width="2.5"/></svg>',
@@ -616,9 +630,11 @@
     return spare / Race.DT;
   }
 
+  let raced = 0, drawn = 0;                                      // of the last picture: ms spent on the race, and in three.js
   function frame(dt, t) {
-    let a = 1;
+    let a = 1; const from = performance.now();
     if (screen === 'race') a = advance(dt); else if (screen === 'watch') a = watchRace(dt); else if (screen === 'result') a = drift(dt);
+    raced = performance.now() - from; drawn = 0;
     if (screen === 'character' || screen === 'vehicle') {
       const box = $(screen === 'character' ? 'charstage' : 'vehstage').getBoundingClientRect(), v = stage.userData.view;
       if (!calm) turntable.rotation.y += dt * 0.55;
@@ -649,30 +665,50 @@
     if (screen === 'race' && race.player) { const i = race.racers.indexOf(race.player); const alarm = alert.update(race, race.player, views[i].root.position, dt, t, race.running, calm); Sound.alarm(alarm); hits.update(camera, views[i].root.position, dt, alarm != null && !keys.has('behind')); if (keys.has('behind')) alert.blind(); }      // looking back shows the shot itself
     else if (screen !== 'paused') alert.hide();
     if (screen !== 'paused') { effects.update(race, views, live, t); race.fx.length = 0; }
-    renderer.render(world.scene, camera);
+    const ready = performance.now();
+    card.start(); renderer.render(world.scene, camera); card.stop(); drawn = performance.now() - ready;
     if (screen === 'result' && document.body.hasAttribute('data-watch')) hud();
     if (screen === 'watch') { hud(); Sound.engine(race.eye, race); }
     if (screen === 'race') { hud(); ItemHud.update(race.player); Sound.engine(race.player, race, keys.has('behind') && count <= 0); }
   }
 
-  /* Keep it smooth: drop resolution, then shadows, on machines that cannot keep up */
+  /* Keep it smooth: smooth.js decides how good a picture this machine can keep up with */
+  const card = Smooth.GpuClock(renderer.getContext()), branches = Planner.P.W;
+  let idle = false;                                              // nobody is waiting for the next picture
+  const smooth = Smooth.create(() => Math.min(devicePixelRatio || 1, 2), ({ ratio, shadows, light }) => {
+    if (ratio !== quality) { quality = ratio; resize(); }
+    world.shade(shadows, idle);
+    Planner.P.W = light || touchy.matches ? 8 : branches;
+    race.log?.changed();
+  });
   if (touchy.matches) Planner.P.W = 8;
-  let slow = 0, seen = 0;
-  function tune(ms) {
-    if (screen !== 'race' && screen !== 'watch' && screen !== 'result' || ms > 400) return;
-    slow += ms; if (++seen < 50) return;
-    const avg = slow / seen; slow = seen = 0;
-    if (avg < 23) return;
-    Planner.P.W = 8;                                       // lighter thinking for the planning rivals too
-    if (quality > 0.8) { quality = Math.max(0.75, quality * 0.75); resize(); } else if (world.sun.castShadow) world.sun.castShadow = false;
+  /* Before the countdown, everything on the course is drawn once, whether in view or not. The browser prepares a material, a texture or a model the first time
+     it is drawn, and in the middle of a race that would show as a jerk */
+  let cold = false;
+  function warm() {
+    cold = false; idle = true; smooth.begin(); idle = false;
+    world.update(clock / 1000, eye(), race, 0);                  // some courses only make their traffic when it is first needed
+    const was = [], skins = [];
+    world.scene.traverse(o => {
+      if (o.isLight || o.isScene) return;
+      was.push([o, o.visible, o.frustumCulled, o.count]); o.visible = true; o.frustumCulled = false; if (o.isInstancedMesh && !o.count) o.count = 1;
+    });
+    views[0].tilt.traverse(o => { if (o.material === Kit.toon) { skins.push(o); o.material = effects.rainbow; } });
+    renderer.setScissorTest(false); renderer.setViewport(0, 0, innerWidth, innerHeight); renderer.render(world.scene, camera);
+    for (const o of skins) o.material = Kit.toon;
+    for (const [o, visible, culled, count] of was) { o.visible = visible; o.frustumCulled = culled; if (o.isInstancedMesh) o.count = count; }
+    clock = performance.now();
   }
   function loop(now) {
     requestAnimationFrame(loop);
+    const racing = screen === 'race' || screen === 'watch';
+    if (cold && racing) { warm(); now = clock; }
     const ms = now - clock; clock = now;
-    tune(ms);
     const log = race.log, from = performance.now();
     frame(Math.min(0.1, Math.max(0, ms / 1000)), now / 1000);
-    if (log && screen === 'race') log.frame(ms, performance.now() - from);
+    const gpu = card.read();
+    if (log && screen === 'race') log.frame(ms, performance.now() - from, raced, drawn, gpu);
+    if (racing || screen === 'result') smooth.frame(ms, raced, gpu); else smooth.rest();
   }
 
   faces = photoSession(cast.map(c => [Characters.standing(c), 2.1, 3.0, 0.45]));

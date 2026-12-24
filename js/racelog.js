@@ -23,7 +23,7 @@
     const splits = race.racers.map(() => []), levels = race.racers.map(() => []), last = race.racers.map(r => r.progress);
     const spent = race.racers.map(() => STATES.map(() => 0)), boosts = race.racers.map(() => [0, 0]), before = race.racers.map(() => ({ drift: 0, charge: 0 }));
     const got = [], used = [], hits = [], blocked = [], bumps = [], open = [], touching = {}, trace = { place: [], speed: [], behindLead: [] };
-    const own = { offGas: 0, brake: 0, wrongWay: 0 }, frames = new Uint32Array(SLOWEST + 1), work = new Uint32Array(SLOWEST + 1), stretches = Array.from({ length: marks }, () => [0, 0, 0]);
+    const own = { offGas: 0, brake: 0, wrongWay: 0 }, frames = new Uint32Array(SLOWEST + 1), work = new Uint32Array(SLOWEST + 1), rules = new Uint32Array(SLOWEST + 1), draw = new Uint32Array(SLOWEST + 1), card = new Uint32Array(SLOWEST + 1), changes = [], stretches = Array.from({ length: marks }, () => [0, 0, 0]);
     let second = 0, pauses = 0, rivalBumps = 0, worst = 0;
     const from = race.racers.map(r => r.ai.level), looked = display(), judgedAt = race.coach && { skill: race.coach.skill, seen: race.coach.seen };
 
@@ -67,13 +67,16 @@
         bumps.push(t.row = [cut(race.time), o.id, cut(closing, 1), cut(mine), cut(ahead, 1), cut(me.v, 1), null, cut(o.v, 1), null, placeOf(race, me), null]);
         open.push({ row: t.row, o, due: race.time + AFTER });
       },
-      /* after every picture. ms: since the last one; busy: how long the game itself worked on it */
-      frame(ms, busy) {
+      /* after every picture. ms: since the last one; busy: how long the game itself worked on it; of that, racing: rules and rivals, drawing: three.js; gpu: the graphics card's own time, when known */
+      frame(ms, busy, racing, drawing, gpu) {
         if (!race.running) return;
+        rules[Math.min(SLOWEST, Math.round(racing))]++; draw[Math.min(SLOWEST, Math.round(drawing))]++; if (gpu != null) card[Math.min(SLOWEST, Math.round(gpu))]++;
         frames[Math.min(SLOWEST, Math.max(0, Math.round(ms)))]++; work[Math.min(SLOWEST, Math.round(busy))]++; worst = Math.max(worst, ms);
         const s = stretches[Math.min(marks - 1, splits[me.id].length)]; s[0]++; s[1] += ms; s[2] = Math.max(s[2], ms);
       },
       paused() { pauses++; },
+      /* the picture was made coarser or finer, or the rivals think more or less (smooth.js) */
+      changed() { const d = display(), last = changes.at(-1)?.slice(1).join() ?? [looked.pixelRatio, looked.shadows, looked.planner].join(); if ([d.pixelRatio, d.shadows, d.planner].join() !== last) changes.push([cut(race.time), d.pixelRatio, d.shadows, d.planner]); },
       /* everything as one document */
       finish() {
         while (open.length) settle(open.shift());
@@ -87,7 +90,7 @@
           }),
           states: STATES, markEvery: cut(long, 1), splits, levels: race.coach ? levels : null, trace, controls: { offGas: cut(own.offGas, 1), brake: cut(own.brake, 1), wrongWay: cut(own.wrongWay, 1) },
           items: { got, used, hits, blocked }, bumps, rivalBumps, pauses,
-          smooth: { ...spread(frames), worst: Math.round(worst), over25: over(frames, 25), over50: over(frames, 50), work: spread(work), stretches: stretches.map(([count, sum, most]) => (count ? [cut(sum / count, 1), Math.round(most)] : null)), start: looked, end: display() },
+          smooth: { ...spread(frames), worst: Math.round(worst), over25: over(frames, 25), over50: over(frames, 50), work: spread(work), rules: spread(rules), draw: spread(draw), gpu: over(card, -1) ? spread(card) : null, changes, stretches: stretches.map(([count, sum, most]) => (count ? [cut(sum / count, 1), Math.round(most)] : null)), start: looked, end: display() },
         };
       },
     };
