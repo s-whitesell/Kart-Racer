@@ -34,6 +34,7 @@ They load the game from the folder above this one.
     node tests/rules/powerups.js ..
     node tests/simulations/wrong-way.js
     node tests/airport.js
+    node tests/napalm/unit4.js
     node tests/steady-60/smooth.js ..
     node tests/steady-60/simn.js <older copy of the game> ..
 

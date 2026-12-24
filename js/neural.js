@@ -65,6 +65,7 @@
       const closing = it.kind === 'banana' ? v : v - Math.hypot(it.vx, it.vz) * Math.cos(it.h - pts[it.idx].h); if (closing < 1) continue;
       add(g / closing, it.d, 0.9, 1);
     }
+    if (race.fires.length || race.items.length) for (const f of Race.burning(race, r)) add(f.in, f.d, Race.K.NAPALM_R, 1);
     if (Track.bombs) for (const b of Elements.bombs(race.time)) {
       const g = gapTo(r, b.s); if (g < -3 || g > 150) continue;
       const t = Math.max(0, g) / v, age = b.age + t; if (age > -0.15 && age < Elements.BURN + 0.15) add(t, b.d, Elements.HOT, 1);

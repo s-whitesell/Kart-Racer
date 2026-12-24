@@ -84,5 +84,36 @@
     return m;
   }
 
-  globalThis.Powerups = { star, shield, golden, ball, barrel, mount, silo, bubble, rainbow, PIVOT };
+  /* Burning ground. Flames are walls round the patch, cut into flat tongues with a dark edge, which reads on snow as well as at night; the
+     puddle's bright rim is exactly as far as the fire reaches. blaze: how high it burns (0 to 1), and a number of its own */
+  const lit = 'attribute vec2 blaze; varying vec2 u, g; void main(){ u = UV; g = blaze; gl_Position = projectionMatrix * modelViewMatrix * instanceMatrix * vec4(position, 1.); }';
+  const flames = time => new T.ShaderMaterial({
+    side: T.DoubleSide, uniforms: { time }, vertexShader: lit.replace('UV', 'uv'),
+    fragmentShader: `varying vec2 u, g; uniform float time;
+      float h(float x){ return fract(sin(x * 91.7 + g.y * 13.) * 4375.5); }
+      float tongue(float lanes, float shift){                      // > 0 inside
+        float x = u.x * lanes + sin(u.y * 5. - time * 9. + g.y + floor(u.x * lanes) * 2.) * .16 * u.y + shift, k = mod(floor(x), lanes), beat = sin(time * (9. + 5. * h(k)) + k * 2.4);
+        float tall = (.62 + .3 * h(k + 3.) + .12 * beat) * g.x; return .62 * pow(max(0., 1. - u.y / max(tall, .01)), .75) - abs(fract(x) - .5);
+      }
+      void main(){
+        float d = max(tongue(9., 0.), tongue(9., .5) - .1); if (d < 0.) discard;
+        vec3 c = d < .06 ? vec3(.13, .004, .01) : d < .2 ? vec3(.95, .05, .005) : d < .36 ? vec3(1., .28, .0) : vec3(1., .78, .12);
+        gl_FragColor = vec4(c, 1.);
+        #include <colorspace_fragment>
+      }`,
+  });
+  const puddle = time => new T.ShaderMaterial({
+    transparent: true, depthWrite: false, side: T.DoubleSide, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -8, uniforms: { time }, vertexShader: lit.replace('UV', 'position.xz'),
+    fragmentShader: `varying vec2 u, g; uniform float time;
+      void main(){
+        float r = length(u) * 1.07, aa = fwidth(r) + .004; vec2 p = u * 4.5 + g.y;
+        float n = sin(p.x * 1.7 + time * 2.6) + sin(p.y * 2.1 - time * 3.1) + sin((p.x + p.y) * 1.3 + time * 2.) + sin(length(u) * 9. - time * 6.);
+        vec3 c = n > 1.1 ? vec3(1., .72, .08) : n > -.3 ? vec3(1., .25, .0) : vec3(.62, .02, .0);
+        c = mix(c, vec3(1., .9, .4), smoothstep(.91 - aa, .91, r)); c = mix(c, vec3(.05, .002, .01), smoothstep(1. - aa, 1., r));
+        gl_FragColor = vec4(c, (1. - smoothstep(1.07 - aa, 1.07, r)) * min(1., g.x * 3.));
+        #include <colorspace_fragment>
+      }`,
+  });
+
+  globalThis.Powerups = { flames, puddle, star, shield, golden, ball, barrel, mount, silo, bubble, rainbow, PIVOT };
 }

@@ -164,6 +164,7 @@
       let g = o.s - r.s; if (g > L / 2) g -= L; else if (g < -L / 2) g += L;
       const e = o.h - pts[o.i].h; if (g > -12 && g < 130) blocks.push({ g, d: o.d, vs: o.speed * Math.cos(e), vd: o.speed * Math.sin(e), hl: (o.cow ? o.wide : o.long) / 2 + 2.2, hw: (o.cow ? o.long : o.wide + (o.way ? Math.abs(Math.sin(e)) * (o.long - o.wide) : 0)) / 2 + 1.35 + P.wide });
     }
+    if (race.fires.length || race.items.length) for (const f of Race.burning(race, r)) blocks.push({ g: f.gap, d: f.d, vs: 0, vd: 0, hl: Race.K.NAPALM_R + 1.5, hw: Race.K.NAPALM_R + 1.3 });
     // bananas ahead stand still, rockets keep their speed; own fresh ones are harmless
     if (race.items && r.safe < 1 && !(r.star > 1)) for (const it of race.items) {
       if (it.kind === 'lob') continue;                           // overhead, and gone by the time we get there

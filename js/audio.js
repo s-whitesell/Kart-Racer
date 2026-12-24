@@ -356,6 +356,12 @@
         g.gain.setValueAtTime(0.55, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.6);
         n.connect(f); f.connect(g); g.connect(master); n.start(t); n.stop(t + 0.65); tone(110, t, 0.35, 'square', 0.16, 0.35);
       }
+      else if (name === 'burn') {                                  // napalm: a roar with a flutter in it
+        const n = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain(), LAST = 1.25;
+        n.buffer = engine.buf; n.loop = true; f.type = 'bandpass'; f.Q.value = 0.7; f.frequency.setValueAtTime(700, t); f.frequency.linearRampToValueAtTime(420, t + LAST);
+        g.gain.setValueAtTime(0.001, t); for (let k = 1; k <= 14; k++) g.gain.linearRampToValueAtTime((k % 2 ? 0.26 : 0.14) * (1 - k / 18), t + k * LAST / 15); g.gain.linearRampToValueAtTime(0.001, t + LAST);
+        n.connect(f); f.connect(g); g.connect(master); n.start(t); n.stop(t + LAST + 0.05);
+      }
       else if (name === 'mud') { tone(150, t, 0.16, 'sine', 0.3, 0.4); tone(95, t + 0.07, 0.22, 'triangle', 0.22, 0.5); }
       else if (name === 'moo' && Track.id === 'iceland') for (let k = 0; k < 6; k++) tone(k % 2 ? 415 : 470, t + k * 0.07, 0.09, 'sawtooth', 0.09, 0.94);      // sheep
       else if (name === 'moo') for (const [type, vol, part] of [['sawtooth', 0.1, 1], ['triangle', 0.16, 1.01]]) { tone(196 * part, t, 0.22, type, vol, 0.78); tone(152 * part, t + 0.16, 0.75, type, vol, 0.82); }

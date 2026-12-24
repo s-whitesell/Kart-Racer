@@ -217,6 +217,8 @@
     dome.setAttribute('gear', gear);
     const wall = new T.CylinderGeometry(1, 1, 1, 40, 1, true).translate(0, 0.5, 0), fence = pool(wall, fenceSkin(), 12, false, 1), glow = new T.InstancedBufferAttribute(new Float32Array(12), 1);
     wall.setAttribute('glow', glow);
+    const ring = new T.CylinderGeometry(0.97, 1, 1, 36, 1, true).translate(0, 0.5, 0), blazes = pool(ring, Powerups.flames(time), 36), disc = new T.CircleGeometry(1.07, 40).rotateX(-Math.PI / 2), puddles = pool(disc, Powerups.puddle(time), 12);
+    const hot = new T.InstancedBufferAttribute(new Float32Array(72), 2), warm = new T.InstancedBufferAttribute(new Float32Array(24), 2); ring.setAttribute('blaze', hot); disc.setAttribute('blaze', warm);
     const balls = pool(new T.SphereGeometry(1, 11, 7), new T.MeshToonMaterial({ gradientMap: Kit.ramp }), 170, true);
     const chips = pool(new T.SphereGeometry(1, 6, 4), new T.MeshBasicMaterial(), 260, true);
     const cards = pool(new T.PlaneGeometry(2, 2), cardSkin, 150, true), info = new T.InstancedBufferAttribute(new Float32Array(150 * 4), 4);
@@ -513,6 +515,18 @@
       }
     }
 
+    /* The burning patch a red rocket leaves: a puddle as wide as the fire reaches, with three rings of flames that die down at the end */
+    function drawFires(list, dt) {
+      const K = Race.K, R = K.NAPALM_R;
+      for (const f of list) {
+        if (!near(f.x, f.z, 260)) continue;
+        const { s } = f, h = Track.at(s).h, tilt = -Math.atan2(Track.at(s + 4).y - Track.at(s - 4).y, 8), up = clamp((K.NAPALM - f.left) / 0.16, 0, 1), k = up * clamp(0.35 + f.left / 0.35, 0, 1), lie = headed(h, tilt), id = f.use * 1.7 % 40;
+        const n = put(puddles, f.x, f.y + 0.12, f.z, lie, R * (0.5 + 0.5 * up), 1, R * (0.5 + 0.5 * up)); if (n >= 0) warm.setXY(n, clamp(f.left / 0.12, 0, 1), id);
+        for (const [wide, high, own] of [[0.95, 1.7, 0], [0.62, 2.7, 5], [0.28, 3.4, 9]]) { const w = R * wide * up, i = put(blazes, f.x, f.y + 0.05, f.z, lie, w, high, w); if (i >= 0) hot.setXY(i, k, id + own); }
+        for (f.due = Math.min(0.1, (f.due || 0) + dt); f.due >= 0.03; f.due -= 0.03) { const a = Math.random() * TAU, w = Math.sqrt(Math.random()) * R; spawn('spark', f.x + Math.sin(a) * w, f.y + 0.6, f.z + Math.cos(a) * w, rnd(1.5), 5 + Math.random() * 4, rnd(1.5), 0.55, 0.26, YELLOW, 0, 0.8); }
+      }
+    }
+
     /* Red target on the road: solid where a red rocket is about to land, faint where the player's would land if thrown now */
     const mark = { on: false, x: 0, y: 0, z: 0 };
     function target(x, y, z, t, k, alpha) {
@@ -534,6 +548,7 @@
       camera.getWorldDirection(look); look.y = 0; look.normalize();
       { const me = race.player || race.eye; drawBoxes(race.boxes || [], dt, t, me && Race.golds(race, me)); }      // gold as seen from 7th place or lower
       drawItems(race.items || [], dt, t);
+      drawFires(race.fires || [], dt);
       drawAim(race.player, dt, t);
       const ready = race.racers.length === views.length;
       for (const f of race.fx || []) if (START[f.type] && near(f.x, f.z, 140)) {
@@ -552,7 +567,7 @@
         o.visible = o.count > 0;
         if (o.visible) { send(o.instanceMatrix, o.count); if (o.instanceColor) send(o.instanceColor, o.count); }
       }
-      send(info, cards.count); send(gear, bubbles.count); send(flow, air.count); send(glow, fence.count);
+      send(info, cards.count); send(gear, bubbles.count); send(flow, air.count); send(glow, fence.count); send(hot, blazes.count); send(warm, puddles.count);
     }
     function reset() {
       for (const b of bits) b.life = 0;
