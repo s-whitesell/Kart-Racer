@@ -27,7 +27,7 @@
     mapWide = 0; drawMap();
   }
 
-  const effects = Effects.create(world.scene, camera), alert = Alert.create(world.scene), hits = Hits.create($('hud')), cinema = Cinema.create(camera, () => world.place, calm), orbit = Orbit.create(camera, cinema.hit, calm);
+  const effects = Effects.create(world.scene, camera), drifts = Drift.create(world.scene, camera, calm), alert = Alert.create(world.scene), hits = Hits.create($('hud')), cinema = Cinema.create(camera, () => world.place, calm), orbit = Orbit.create(camera, cinema.hit, calm);
 
   /* ---------- pick-screen turntable and portraits ---------- */
   const stage = new THREE.Scene(), stageCam = new THREE.PerspectiveCamera(28, 1, 0.1, 60), turntable = new THREE.Group();
@@ -83,7 +83,7 @@
       return v;
     });
     views.forEach((v, i) => pose(v, race.racers[i], 1, 0));
-    clearPuffs(); effects.reset(); hits.clear(); shake = 0; tapped = false;
+    clearPuffs(); effects.reset(); drifts.reset(); hits.clear(); shake = 0; tapped = false;
   }
   const flameShape = new THREE.ConeGeometry(0.17, 0.95, 10).rotateX(-Math.PI / 2).translate(0, 0, -0.45);
   const flameSkin = new THREE.MeshBasicMaterial({ color: '#ffb020' });
@@ -290,8 +290,8 @@
     const rnd = k => (Math.random() - 0.5) * k;
     if (race.running && Track.field) for (const r of race.racers) if (r.soil && r.v > 12 && Math.random() < dt * (r.soil === 2 ? 60 : 16) && Math.abs(r.x - eye().x) + Math.abs(r.z - eye().z) < 90)
       spit(r.x - Math.sin(r.h) * 1.4 + rnd(1.8), r.y + 0.3, r.z - Math.cos(r.h) * 1.4 + rnd(1.8), Math.sin(r.vh) * r.v * 0.35 + rnd(5), 3 + Math.random() * 4, Math.cos(r.vh) * r.v * 0.35 + rnd(5), 0.7, r.soil === 2 ? 1.9 : 1, r.soil === 2 ? (Track.surf ? '#7fe6dc' : '#5a3a20') : Track.field.dust || '#7dbb49');
-    if (race.running) for (const r of race.racers) if (r.drift || (r.boost > 0 && r.isPlayer)) {
-      const c = r.boost > 0 ? '#ffb020' : r.charge > Race.K.DRIFT_TWO ? '#ff7a1a' : r.charge > Race.K.DRIFT_ONE ? '#35c8ff' : '#ffffff', b = -1.3, side = Math.random() < 0.5 ? 0.9 : -0.9;
+    if (race.running) for (const [i, r] of race.racers.entries()) if (r.boost > 0 && r.isPlayer && !drifts.paying(i)) {      // a boost that no drift earned; drift.js draws the others
+      const c = '#ffb020', b = -1.3, side = Math.random() < 0.5 ? 0.9 : -0.9;
       const h = r.h + r.drift * 0.4, sx = Math.sin(h), cz = Math.cos(h);
       spit(r.x + sx * b + cz * side, r.y + 0.2, r.z + cz * b - sx * side, -sx * 4 + rnd(5), 2 + Math.random() * 3, -cz * 4 + rnd(5), 0.4, 1, c);
     }
@@ -672,7 +672,7 @@
     else if (filmed) focus = orbit.update(race.eye, a, live, Math.max(0, count - 3) / 0.9);
     else if (screen === 'race') chase(a, dt);
     views.forEach((v, i) => pose(v, race.racers[i], a, live));
-    if (screen !== 'paused') { particles(dt); exhaust(dt); }
+    if (screen !== 'paused') { drifts.update(race, views, live); particles(dt); exhaust(dt); }
     world.update(t, focus, race, a - 1);
     if (screen === 'race' && race.player) { const i = race.racers.indexOf(race.player); const alarm = alert.update(race, race.player, views[i].root.position, dt, t, race.running, calm); Sound.alarm(alarm); hits.update(camera, views[i].root.position, dt, alarm != null && !keys.has('behind')); if (keys.has('behind')) alert.blind(); }      // looking back shows the shot itself
     else if (screen !== 'paused') alert.hide();

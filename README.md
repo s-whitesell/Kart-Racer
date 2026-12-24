@@ -59,6 +59,7 @@ A longer drift gives a bigger boost. Driving close behind another kart builds up
 | `tokyo.js`, `iceland.js`, `bayou.js`, `canyon.js`, `keys.js`, `columbia.js` | Scenery for the Prototype Cup and Star Cup tracks |
 | `kit.js`, `characters.js`, `vehicles.js` | The modelling kit, and the characters and vehicles built with it |
 | `items.js`, `powerups.js` | Power-up models and visual effects |
+| `drift.js` | The sparks, flames and streaks of a drift |
 | `alert.js`, `pins.js` | Warnings about shots and star riders from behind, and faces on the minimap |
 | `points.js` | Cup points and standings |
 | `racelog.js` | On the game's claude.ai page only: saves a record of each finished race to the page's private database, for balancing. Does nothing in this copy |
