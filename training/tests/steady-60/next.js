@@ -1,0 +1,16 @@
+/* node next.js <dir> <w> <h> [class]: does the planner's helper follow from one race of a cup to the next track? */
+const { chromium } = require('playwright'), fs = require('fs'), path = require('path');
+(async () => { const [dir, w, h, cls] = process.argv.slice(2), browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--autoplay-policy=no-user-gesture-required'] }), page = await browser.newPage({ viewport: { width: +w, height: +h }, deviceScaleFactor: 2 }), errors = [];
+ page.on('pageerror', e => errors.push(String(e.stack))); page.on('console', m => /error|warning/.test(m.type()) && !/ERR_|Failed to load/.test(m.text()) && errors.push(m.text().slice(0, 300)));
+ await page.route('**/*', r => { const u = new URL(r.request().url()); if (u.pathname.endsWith('three.min.js')) return r.fulfill({ contentType: 'text/javascript', body: fs.readFileSync(__dirname + '/package/build/three.min.js') }); if (u.host !== 'localhost') return r.abort(); const f = path.join(dir, u.pathname === '/' ? 'index.html' : u.pathname); return fs.existsSync(f) ? r.fulfill({ contentType: { '.js': 'text/javascript', '.css': 'text/css', '.html': 'text/html' }[path.extname(f)], body: fs.readFileSync(f) }) : r.fulfill({ status: 404 }); });
+ await page.addInitScript(() => { window.saved = []; window.trips = []; { const W = Worker; window.Worker = class extends W { constructor(...a) { super(...a); this.sent = []; this.addEventListener('message', () => trips.push(performance.now() - this.sent.shift())); } postMessage(d, ...x) { if (d.ticket) this.sent.push(performance.now()); super.postMessage(d, ...x); } }; } window.claude = { use: async () => ({ doc: n => ({ get: async () => ({ exists: false }), set: async d => { saved.push([n, JSON.parse(JSON.stringify(d))]); } }) }) }; });
+ page.on('worker', w => console.log('worker', w.url())); await page.goto('http://localhost/'); await page.waitForFunction(() => document.body.dataset.screen === 'menu', null, { timeout: 90000 }); await page.waitForTimeout(4000);
+ const click = s => page.evaluate(s => document.querySelector(s).click(), s);
+ await click('#start'); await click(`#modes > div:nth-child(${cls || 2}) .drive`); await click('#cups > :last-child .whole, #cups > button:last-child'); await click('#charok'); await click('#vehok');
+ await page.waitForFunction(() => document.body.dataset.screen === 'race', null, { timeout: 60000 }); await page.evaluate(() => { Sunway.race.player.auto = true; });
+ await page.waitForTimeout(12000);
+ const look = async w => console.log(w, JSON.stringify(await page.evaluate(() => [Track.id, Planner.helped, trips.length, Sunway.race.time, Sunway.race.racers.map(r => Math.round(r.progress)), Sunway.race.racers.map(r => +r.v.toFixed(1))])));
+ await look('first'); 
+ await page.evaluate(() => { Sunway.race.racers.forEach(r => { r.finishTime ??= 99; }); }); await page.waitForTimeout(6000); console.log(await page.evaluate(() => document.body.dataset.screen));
+ for (let i = 0; i < 6 && await page.evaluate(() => document.body.dataset.screen) !== 'race'; i++) { await click('#next'); await page.waitForTimeout(3000); }
+ await page.evaluate(() => { Sunway.race.player.auto = true; }); await page.waitForTimeout(20000); await look('second'); console.log(errors.filter(e => !/GL Driver|deprecated/.test(e))); await browser.close(); })();

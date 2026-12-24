@@ -158,7 +158,7 @@
   function lights() {
     placeRacers(spectating ? lineUp() : regroup());
     race.log = Racelog.create(race, { class: mode.name, classSpeed: mode.speed, classLevels: mode.levels, classRange: mode.range, rivalsMode: !!race.coach, cup: cup.id, leg: leg + 1, single, replay: sheets.length > (single ? 0 : leg), vehicle: rides[ride].name, character: cast[chosen].id },
-      () => ({ width: innerWidth, height: innerHeight, screenRatio: devicePixelRatio, pixelRatio: +quality.toFixed(2), shadows: world.shaded, planner: Planner.P.W, touch: touchy.matches, gpu }));
+      () => ({ width: innerWidth, height: innerHeight, screenRatio: devicePixelRatio, pixelRatio: +quality.toFixed(2), shadows: world.shaded, planner: Planner.P.W, helper: Planner.helped, touch: touchy.matches, gpu }));
     if (spectating) { race.eye = race.racers[0]; cinema.start(); orbit.start(); }
     const p = eye();
     count = calm ? 3.2 : 3.9; clock = performance.now(); spare = 0; camHead = p.h; shown = {}; keys.clear();
@@ -273,7 +273,7 @@
     for (const w of v.car.wheels) { w.spin.rotation.x += (r.v * dt) / w.radius; if (w.steer) w.steer.rotation.y = r.steer * 0.38; }
     if (v.car.bars) v.car.bars.rotation.y = r.steer * 0.22;
     for (const f of v.flames) { f.visible = r.boost > 0; if (f.visible) f.scale.setScalar(0.8 + Math.random() * 0.6); }
-    const away = camera.position.distanceTo(v.root.position), far = away > 70 ? 2 : away * 1.66 > 50 * camera.projectionMatrix.elements[5] ? 1 : 0;      // one simple mesh in the distance, from 70 m without its outline
+    const away = camera.position.distanceTo(v.root.position), far = away > 70 ? 2 : away * 1.66 > 31 * camera.projectionMatrix.elements[5] ? 1 : 0;      // one simple mesh from where its parts are drawn simply anyway (Kit), from 70 m without its outline
     if (far !== v.far) { v.far = far; v.distant(far > 0, far < 2); }
   }
 
@@ -434,7 +434,7 @@
     if (b.textContent !== text) { b.textContent = text; b.className = warn ? 'warn' : ''; void b.offsetWidth; if (text && !warn) b.classList.add('show'); }
     if (ms) bannerTimer = setTimeout(() => { b.textContent = ''; }, ms);
   }
-  let hudAt = 0;
+  let hudAt = 0, turn = 0;                                       // the minimap and the engine sounds take turns: every other picture is plenty for either
   const drawLap = p => { $('lap').textContent = `Lap ${Math.min(race.laps, p.laps + 1)}/${race.laps}`; };
   function hud(force) {
     const p = eye(), order = Race.standings(race), place = order.indexOf(p) + 1;
@@ -445,7 +445,7 @@
     }
     const time = clockText(race.time, 1), pace = Math.round(Math.abs(p.v) * 3.2 * (unit === 'mi/h' ? 0.6214 : 1));      // the page is only touched when a number changes
     if (time !== shown.time) $('clock').textContent = shown.time = time; if (pace !== shown.pace) $('kmh').textContent = shown.pace = pace;
-    drawMap();
+    if (force || turn) drawMap();
     const now = performance.now();
     if (!force && now - hudAt < 200) return;
     hudAt = now; levels(order); if (screen === 'race') return drawLap(p);
@@ -647,7 +647,7 @@
 
   let raced = 0, drawn = 0;                                      // of the last picture: ms spent on the race, and in three.js
   function frame(dt, t) {
-    let a = 1; const from = performance.now();
+    let a = 1; const from = performance.now(); turn ^= 1;
     if (screen === 'race') a = advance(dt); else if (screen === 'watch') a = watchRace(dt); else if (screen === 'result') a = drift(dt);
     raced = performance.now() - from; drawn = 0;
     if (screen === 'character' || screen === 'vehicle') {
@@ -683,8 +683,8 @@
     const ready = performance.now();
     card.start(); renderer.render(world.scene, camera); card.stop(); drawn = performance.now() - ready;
     if (screen === 'result' && document.body.hasAttribute('data-watch')) hud();
-    if (screen === 'watch') { hud(); Sound.engine(race.eye, race); }
-    if (screen === 'race') { hud(); ItemHud.update(race.player); Sound.engine(race.player, race, keys.has('behind') && count <= 0); }
+    if (screen === 'watch') { hud(); if (!turn) Sound.engine(race.eye, race); }
+    if (screen === 'race') { hud(); ItemHud.update(race.player); if (!turn) Sound.engine(race.player, race, keys.has('behind') && count <= 0); }
   }
 
   /* Keep it smooth: smooth.js decides how good a picture this machine can keep up with */
@@ -718,12 +718,14 @@
     requestAnimationFrame(loop);
     const racing = screen === 'race' || screen === 'watch';
     if (cold && racing) { warm(); now = clock; }
+    Planner.hire();
     const ms = now - clock; clock = now;
     const log = race.log, from = performance.now();
     frame(Math.min(0.1, Math.max(0, ms / 1000)), now / 1000);
     const gpu = card.read();
-    if (log && screen === 'race') log.frame(ms, performance.now() - from, raced, drawn, gpu);
-    if (racing || screen === 'result') smooth.frame(ms, raced, gpu); else smooth.rest();
+    const busy = performance.now() - from;
+    if (log && screen === 'race') log.frame(ms, busy, raced, drawn, gpu);
+    if (racing || screen === 'result') smooth.frame(ms, raced, gpu, busy, drawn); else smooth.rest();
   }
 
   faces = photoSession(cast.map(c => [Characters.standing(c), 2.1, 3.0, 0.45]));

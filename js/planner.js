@@ -69,7 +69,8 @@
     return { UX, UZ, LIMS, LINE, padAt, OPEN: open(N, pts), PX: flat('x'), PZ: flat('z'), PS: flat('s'), PH: flat('h'), LEN: flat('len') };
   }
   Track.follow(t => { ({ pts, N, L } = t); ({ UX, UZ, LIMS, LINE, padAt, OPEN, PX, PZ, PS, PH, LEN } = known[t.id] ||= study(t)); });
-  const NONE = new Float64Array(8192), near = [], blocks = [], { TOP, PULL, DRAG, BOOST, BOOST_PULL, BOOST_ONE, BOOST_TWO, TURN, STIFF, GRIP, SLIDE, DRIFT_TURN, DRIFT_LEAN, DRIFT_STEER, DRIFT_MIN, DRIFT_END, DRIFT_FULL, DRIFT_LOOSE, DRIFT_ONE, DRIFT_TWO, GRASS, MUD, MUD_DRAG } = Race.K;
+  let near = [], blocks = [];                                      // what is around, for the plan being made
+  const NONE = new Float64Array(8192), { TOP, PULL, DRAG, BOOST, BOOST_PULL, BOOST_ONE, BOOST_TWO, TURN, STIFF, GRIP, SLIDE, DRIFT_TURN, DRIFT_LEAN, DRIFT_STEER, DRIFT_MIN, DRIFT_END, DRIFT_FULL, DRIFT_LOOSE, DRIFT_ONE, DRIFT_TWO, GRASS, MUD, MUD_DRAG } = Race.K;
   const c1 = (v, a, b) => (v < a ? a : v > b ? b : v);
   const wrap = a => (a > Math.PI ? a - 2 * Math.PI : a < -Math.PI ? a + 2 * Math.PI : a);
   const wantDrift = (mode, drift, charge) => mode > 0 && !(drift && charge > (mode === 1 ? DRIFT_ONE : DRIFT_TWO));
@@ -151,14 +152,13 @@
   }
   let q0 = 0;
 
-  function plan(race, r, prev) {
-    const st = r.stats, H = P.H, W = P.W;
-    near.length = 0;
+  /* Everything a plan depends on. follow: the line this racer keeps to; way: how a helper finds that line for itself */
+  function survey(race, r, prev) {
+    const near = [], blocks = []; let follow = null, way = null;
     for (const o of race.racers) if (o !== r) {
       let g = o.s - r.s; if (g > L / 2) g -= L; else if (g < -L / 2) g += L;
       if (g > -6 && g < 45) { const e = o.vh - pts[o.idx].h; near.push({ g, d: o.d, vs: o.v * Math.cos(e), vd: o.v * Math.sin(e) }); }
     }
-    blocks.length = 0;
     for (const o of race.traffic) {
       if (o.hop > 0) continue;
       let g = o.s - r.s; if (g > L / 2) g -= L; else if (g < -L / 2) g += L;
@@ -173,13 +173,18 @@
       const e = it.h - pts[it.idx].h, v = it.kind === 'banana' ? 0 : Math.hypot(it.vx, it.vz);
       near.push({ g, d: it.d, vs: v * Math.cos(e), vd: v * Math.sin(e) });
     }
-    q0 = r.progress; star = r.star > 0;
-    line = LINE; veer = NONE; firm = null;
     if (OPEN && Ways.line(race, r, r.s) !== undefined) {
-      if (!OPEN.own) ({ line, veer, firm } = r.ai.planned ||= prepare(r.ai.line));
-      else if (r.ai.alley || Track.field) { const path = Track.field ? r.ai.way : 0; ({ line, veer, firm } = OPEN.ready[path * 2 + (r.ai.alley ? 1 : 0)] ||= prepare(OPEN.own(path, r.ai.alley))); }
+      if (!OPEN.own) { follow = r.ai.planned ||= prepare(r.ai.line); way = { own: r.ai.line }; }
+      else if (r.ai.alley || Track.field) { const path = Track.field ? r.ai.way : 0; way = { path, alley: !!r.ai.alley }; follow = shared(way); }
     }
-    cur.set([r.x, r.z, r.h, r.vh, r.v, r.steer, r.boost, r.drift, r.charge, r.idx, r.s, r.d, r.progress, 0, 0, 1]);
+    return { from: [r.x, r.z, r.h, r.vh, r.v, r.steer, r.boost, r.drift, r.charge, r.idx, r.s, r.d, r.progress, 0, 0, 1], star: r.star > 0, st: r.stats, W: P.W, near, blocks, prev, follow, way };
+  }
+  const shared = ({ path, alley }) => OPEN.ready[path * 2 + (alley ? 1 : 0)] ||= prepare(OPEN.own(path, alley));
+  function plan(q) {
+    const { st, W, prev } = q, H = P.H;
+    ({ near, blocks, star } = q); q0 = q.from[PR];
+    if (q.follow) ({ line, veer, firm } = q.follow); else { line = LINE; veer = NONE; firm = null; }
+    cur.set(q.from);
     let cn = 1, t = 0;
     for (let k = 0; k < H; k++) {
       const fine = k < 2, dt = fine ? DT : 2 * DT, ticks = fine ? P.T : P.T / 2;
@@ -216,14 +221,44 @@
     return best;
   }
 
+  /* In the real game a helper on another processor core does the planning (planner-helper.js), so that no picture has to wait for it. It is asked when a
+     new plan is due, and answers before the next picture or the one after. Until then the racer goes on with the next move of the plan it has.
+     Without a helper, as in the tests and in training, plans are made on the spot, and the same race always goes the same way */
+  const STRAIGHT = 2 * MODES, PATIENCE = 60;                         // an action: nothing to do but drive on; ticks without an answer before the helper is let go
+  let helper = null, hired = false, ticket = 0;
+  const asked = new Map(), told = new Float64Array(64).fill(-1); let lines = 0;
+  function dismiss() { helper?.terminate(); helper = null; asked.clear(); }
+  function hire() {
+    if (hired) return; hired = true;
+    try {
+      const all = [...document.scripts].map(s => s.src), own = all.filter(s => /\/js\/[\w-]+\.js/.test(s)), file = s => s.match(/([\w-]+)\.js/)[1], end = own.findIndex(s => file(s) === 'planner'); if (end < 0) return;
+      const worker = new Worker(own[end].replace('planner.js', 'planner-helper.js'));
+      worker.onerror = dismiss;
+      worker.onmessage = ({ data }) => {
+        if (data.ready) { helper = worker; helper.postMessage({ course: Track.id }); return; }
+        const r = asked.get(data.ticket); asked.delete(data.ticket);
+        if (r && r.ai.ticket === data.ticket) { r.ai.plan = data.plan; r.ai.ticket = 0; }
+      };
+      worker.postMessage({ scripts: own.slice(0, end + 1).filter(s => !/^(neural|brain)/.test(file(s))) });
+      Track.follow(t => { asked.clear(); told.fill(-1); helper?.postMessage({ course: t.id }); });
+    } catch { dismiss(); }                                         // a page without the file next to it, such as the one-file version
+  }
+  function ask(race, r) {
+    const { ai } = r, q = survey(race, r, ai.plan); q.follow = null;
+    if (q.way?.own) { ai.lineNo = ai.lineOf === ai.planned ? ai.lineNo : ++lines; ai.lineOf = ai.planned; q.way = { who: r.id, own: told[r.id] === ai.lineNo ? null : q.way.own }; told[r.id] = ai.lineNo; }      // a line of its own is sent once
+    ai.ticket = q.ticket = ++ticket; ai.since = ai.hn; asked.set(ticket, r); helper.postMessage(q);
+  }
+
   function think(race, r) {
     const ai = r.ai, input = r.input;
     const n = ai.hn || 0; ai.hn = n + 1;
-    if (n === 0 || (n + r.id) % P.T === 0) ai.plan = plan(race, r, n ? ai.plan : null);
-    const a = ai.plan[0];
+    if (helper && ai.ticket && n - ai.since > PATIENCE) dismiss();
+    if (!helper && ai.ticket) { ai.ticket = 0; ai.plan = plan(survey(race, r, ai.plan)); }
+    else if (n === 0 || (n + r.id) % P.T === 0) { if (!helper) ai.plan = plan(survey(race, r, n ? ai.plan : null)); else if (!ai.ticket) ask(race, r); }
+    const a = !ai.ticket ? ai.plan[0] : ai.plan ? ai.plan[1] : STRAIGHT;
     input.gas = true; input.brake = false;
     input.steer = STEER[(a / MODES) | 0];
     input.drift = wantDrift(a % MODES, r.drift, r.charge);
   }
-  globalThis.Planner = { think, P };
+  globalThis.Planner = { think, plan, prepare, shared, hire, get helped() { return !!helper; }, P };
 }

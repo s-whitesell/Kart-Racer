@@ -14,6 +14,8 @@ Download or clone this repository and open `index.html` in a browser with WebGL.
 python3 -m http.server 8000
 ```
 
+The web server is the better choice on a slow computer, because browsers only let the game use a second processor core for the rivals that way.
+
 You need an internet connection, because three.js (version 0.160.0) and the fonts load from the web.
 
 ## Controls
@@ -50,6 +52,7 @@ A longer drift gives a bigger boost. Driving close behind another kart builds up
 | `ways.js` | Which route each rival takes where there is a choice |
 | `traffic.js`, `highway.js` | Slow traffic, two-way traffic and cows |
 | `planner.js` | The driver behind every rival in 50cc, 100cc and 150cc |
+| `planner-helper.js` | Works out those rivals' plans on a second processor core. `planner.js` starts it, so it has no line in `index.html` |
 | `skill.js` | Turns a level into better or worse driving |
 | `coach.js` | Rivals mode: judges the player and moves the levels |
 | `neural.js`, `brain-2.js` | The n150cc rivals: the code that runs their networks, and the trained weights |
