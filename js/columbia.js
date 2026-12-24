@@ -202,12 +202,14 @@ World.sets.columbia = renderer => {
     sr14: [[0, -0.1, '#7d8890'], [0, 0.35, '#e3eaee'], [0, 0.95, '#b9c4ca'], [0.35, 0.95, '#7d8890'], [0.35, -0.2, '#6f9a5c'], [4.5, -0.9]],
     i205: [[0, -0.1, '#aeb6ba'], [0.25, 0.45, '#dfe4e6'], [0.4, 1.05, '#eef1f2'], [0.8, 1.05, CONCRETE], [0.8, -0.9, '#a9b1b5'], [-6, -1.7, '#98a1a6'], [-9, -6, '#7f898f'], [-22, -6]],
     apron: [[0, -0.1, '#e8683c'], [0, 0.8, '#f8f4ec'], [0.6, 0.8, '#e8683c'], [0.6, -0.4]],
+    flush: [[0, -0.1, '#ffc93a'], [0, 0.07, '#ffc93a'], [0.6, 0.07, '#ffc93a'], [0.6, -0.4]],
     i5: [[0, -0.1, '#7d8890'], [0, 0.95, '#8fc7a6'], [0.35, 0.95, STEEL], [0.35, -1.4, STEEL2], [-20, -1.9]],
     fort: [[0, -0.1, '#7a5a40'], [0, 1.15, '#a98058'], [0.4, 1.15, '#7a5a40'], [0.4, -0.5]],
     hall: [[0, -0.1, '#d9a566'], [0, 0.8, '#f0c88c'], [0.7, 0.8, '#b98246'], [0.7, 0]],
     pier: [[0, -0.1, '#8a6c50'], [0, 0.95, '#d2dde0'], [0.2, 0.95, '#6d7c84'], [0.2, -0.3, '#6a5544'], [0.9, -0.3, '#54463a'], [0.9, -1.2]],
   };
   const kindAt = s => inside([318, 1002], s) ? 'sr14' : inside([1002, 1478], s) ? 'i205' : inside([1600, 2235], s) ? 'apron' : inside([2360, 2800], s) ? 'i5' : 'street';
+  const crossing = (p, side) => { const x = -Track.point(p.s, side * p.half).x; return side > 0 ? airport.GATES.some(g => Math.abs(g - x) < 5) || airport.CROSS.some(g => Math.abs(g - x) < 3.4) : Math.abs(x - 350) < 9 || Math.abs(x + 160) < 9; };
   const mouth = (i, side) => { if (side < 0) return false; const d = alley.d[i]; return d === d && d + wide > pts[i].half + 0.3 && d - wide < pts[i].half + 1; };
   const door = s => Object.values(Track.roads).some(r => inside([r.from - 6, r.from + r.merge * 0.6], s) || inside([r.to - r.merge * 0.6, r.to + 6], s));
   const face = new T.Color();
@@ -218,7 +220,7 @@ World.sets.columbia = renderer => {
       if (side > 0) b.idx.push(q, q + 2, q + 1, q + 1, q + 2, q + 3); else b.idx.push(q, q + 1, q + 2, q + 1, q + 3, q + 2);
     }
   }
-  for (let i = 0; i < N; i++) for (const side of [1, -1]) { const p = pts[i], kind = kindAt(p.s); if (mouth(i, side) || door(p.s)) continue; let form = EDGES[kind]; const d = alley.d[i]; if (side > 0 && kind === 'street' && d === d) form = form.slice(0, 4); if (kind === 'sr14' && side > 0 && d === d) form = form.slice(0, 5); edging(at(near, p.s), [p, pts[(i + 1) % N]], q => q.half, side, form, i); }
+  for (let i = 0; i < N; i++) for (const side of [1, -1]) { const p = pts[i], kind = kindAt(p.s); if (mouth(i, side) || door(p.s)) continue; let form = EDGES[kind]; const d = alley.d[i]; if (side > 0 && kind === 'street' && d === d) form = form.slice(0, 4); if (kind === 'sr14' && side > 0 && d === d) form = form.slice(0, 5); if (kind === 'apron' && crossing(p, side)) form = EDGES.flush; edging(at(near, p.s), [p, pts[(i + 1) % N]], q => q.half, side, form, i); }
   lanes.forEach((lane, k) => { for (let i = 1; i < lane.length; i++) if (lane[i].apart) for (const side of [1, -1]) edging(at(near, lane[i].s), [lane[i - 1], lane[i]], () => wide, side, EDGES[['fort', 'hall', 'pier'][k]], i); });
 
   /* Where the traffic comes from and goes to: concrete underpasses beside the road */
@@ -322,7 +324,7 @@ World.sets.columbia = renderer => {
   }
 
   /* ---------- the airport ---------- */
-  const { RUNWAY: R, GATES, STAND } = airport, sAt = x => 1652 + 350 - x, FRONT = -397, BACK = -478, roofY = (x, y) => G + 12.6 + 1.7 * Math.sin(x * 0.075) + 1.1 * Math.sin(y * 0.13 + 1);
+  const { RUNWAY: R, GATES, ARRIVE, LEAVE } = airport, sAt = x => 1652 + 350 - x, FRONT = -397, BACK = -478, roofY = (x, y) => G + 12.6 + 1.7 * Math.sin(x * 0.075) + 1.1 * Math.sin(y * 0.13 + 1);
   {
     const slab = (x0, x1, y0, y1, material, lift = 0, uv = [1, 1]) => { const g = new T.PlaneGeometry(x1 - x0, y1 - y0).rotateX(-Math.PI / 2), a = g.attributes.uv; for (let i = 0; i < a.count; i++) a.setXY(i, a.getX(i) * uv[0], a.getY(i) * uv[1]); const m = new T.Mesh(g, material); m.position.set(-(x0 + x1) / 2, G - 0.06 + lift, (y0 + y1) / 2); m.receiveShadow = true; group.add(m); };
     const tarmac = wet(new T.MeshLambertMaterial({ color: '#879298' })), dark = wet(new T.MeshLambertMaterial({ map: texture(canvas(2048, 128, (g, w, h) => {
@@ -330,7 +332,7 @@ World.sets.columbia = renderer => {
       for (let x = 70; x < 560; x += 30) g.fillRect(X(x), h / 2 - 2, X(16), 4); for (const x of [8, 598]) for (let k = 0; k < 8; k++) g.fillRect(X(x), 14 + k * 13.4, X(24), 6); for (const x of [110, 490]) for (const k of [-1, 1]) g.fillRect(X(x), h / 2 + k * 24 - 6, X(26), 12); g.font = `900 46px ${FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle'; for (const [x, a, t] of [[50, Math.PI / 2, '10L'], [580, -Math.PI / 2, '28R']]) { g.save(); g.translate(X(x), h / 2); g.rotate(a); g.fillText(t, 0, 0, 100); g.restore(); }
     }), renderer) }));
     slab(R.west, R.east, R.y - 15, R.y + 15, dark, 0.04); for (const [x, w] of [[-160, 9], [350, 9]]) slab(x - w, x + w, -298, R.y - 13, tarmac, 0.01); slab(-128, 346, FRONT - 2, -363, tarmac); slab(-80, 312, BACK, FRONT, new T.MeshLambertMaterial({ color: '#d8c9b0', emissive: '#6a5a40', emissiveIntensity: 0.35 }), 0.01);
-    const line = new T.MeshBasicMaterial({ color: '#ffc93a', ...decal }); for (const x of [-160, 350]) slab(x - 0.25, x + 0.25, -300, R.y, line, 0.06); for (const g of GATES) slab(g - 0.25, g + 0.25, FRONT + 4, -346, line, 0.09);
+    const line = new T.MeshBasicMaterial({ color: '#ffc93a', ...decal }); for (const x of [-160, 350]) slab(x - 0.25, x + 0.25, -300, R.y, line, 0.06); for (const g of GATES) slab(g - 0.25, g + 0.25, FRONT + 4, ARRIVE - 8, line, 0.09);
     for (let x = R.west; x <= R.east; x += 30) for (const e of [-1, 1]) { const p = map(x, R.y + e * 16); at(bright, sAt(x)).ball('#fff3c8', [p.x, G + 0.5, p.z], 0.32, 6, 4); halo(p.x, G + 0.6, p.z, 1.8); } for (let y = -296; y < -256; y += 9) for (const x of [-160, 350]) for (const e of [-1, 1]) { const p = map(x + e * 9.6, y); at(bright, sAt(x)).ball('#4a8cff', [p.x, G + 0.4, p.z], 0.28, 6, 4); halo(p.x, G + 0.5, p.z, 1.8, '#4a8cff'); }
     for (let i = 1; i < 6; i++) for (const e of [-1, 0, 1]) { const p = map(R.east + i * 15, R.y + e * 5); if (nearest(p.x, p.z).dist < 17) continue; const y = land.y(p.x, p.z); at(minor, 1600).cyl('#e8683c', [p.x, y + 0.8, p.z], 0.12, 1.8, { sides: 5 }); at(bright, 1600).ball('#ffffff', [p.x, y + 1.8, p.z], 0.35, 6, 4); halo(p.x, y + 1.8, p.z, 3.4, '#ffffff'); }
   }
@@ -350,7 +352,7 @@ World.sets.columbia = renderer => {
     for (let x = -10; x < 250; x += 11) { const p = map(x, -417.5), o = at(minor, sAt(x)); if (Math.round(x / 11) % 2) { o.box('#d9a566', [p.x, G + 0.5, p.z], [4, 1, 2]).ball('#5f9a55', [p.x, G + 2, p.z], [1.7, 1.3, 1.1], 7, 5).cyl('#8a5f3c', [p.x, G + 2.8, p.z], 0.16, 3.4, { sides: 5 }).ball('#7cb15f', [p.x, G + 4.8, p.z], [1.7, 1.5, 1.5], 8, 6); } else for (let k = 0; k < 4; k++) o.cyl(pick(['#d8553f', '#3f6fa8', '#e0a53a', '#5f8f4a', '#8a5fa8']), [p.x + k * 1.3 - 2, G + 0.9, p.z], 0.42, 1.4, { top: 0.6, sides: 6 }).ball(pick(['#f0c8a4', '#8a5a3c', '#c98a62']), [p.x + k * 1.3 - 2, G + 1.95, p.z], 0.38, 6, 4); }
     at(far, 1900).box('#cbb48f', [-115, G + 6, BACK], [420, 13, 1]);
     GATES.forEach((g, i) => {                                      // jet bridges
-      const o = at(near, sAt(g)), x = -g + 6.4, z = (FRONT + STAND) / 2 - 1; o.box('#dfe6e8', [x, G + 5.2, z], [3, 2.9, 17]).box('#6d8ea0', [x, G + 5.4, z], [3.1, 1, 14]).box('#33424a', [x - 1.8, G + 5.1, z + 7], [2.8, 3.2, 3.2]).cyl('#8d989e', [x, G + 1.9, z + 5], 0.5, 4, { sides: 8 }).box('#5b666f', [x, G + 0.4, z + 5], [3, 0.8, 1.6]); sign(-g - 7, G + 8.2, FRONT + 0.4, Math.PI, 3, 3.7, 'gate' + i);
+      const o = at(near, sAt(g)), x = -g + 6.4, z = FRONT + 3.8; o.box('#dfe6e8', [x, G + 5.2, z], [3, 2.9, 8.6]).box('#6d8ea0', [x, G + 5.4, z], [3.1, 1, 7]).box('#33424a', [x - 1.8, G + 5.1, z + 4.4], [2.8, 3.2, 3.2]).cyl('#8d989e', [x, G + 1.9, z + 2.6], 0.5, 4, { sides: 8 }).box('#5b666f', [x, G + 0.4, z + 2.6], [3, 0.8, 1.6]); sign(-g - 7, G + 8.2, FRONT + 0.4, Math.PI, 3, 3.7, 'gate' + i);
     });
     { // the control tower
       const p = map(-150, -432), o = at(near, 2150), l = at(bright, 2150), y = G; claim(p.x, p.z, 12); o.box('#c3cacd', [p.x, y + 3, p.z], [18, 7, 16]).cyl('#e3e8ea', [p.x, y + 24, p.z], 4.4, 48, { top: 0.72, sides: 8 }).cyl('#4fa39a', [p.x, y + 44, p.z], 3.6, 6, { top: 1.9, sides: 8 }).cyl('#7fb0c0', [p.x, y + 49.4, p.z], 6.6, 4.8, { top: 1.14, sides: 8 }).cyl('#e3e8ea', [p.x, y + 52.6, p.z], 7.9, 1.6, { sides: 8 }).cyl('#8d989e', [p.x, y + 58, p.z], 0.2, 10, { sides: 5 }).ball('#ffffff', [p.x + 2.4, y + 54.6, p.z], 1.5, 10, 7); l.cyl('#ffe9b0', [p.x, y + 48, p.z], 6.75, 0.5, { sides: 8, open: true }).ball('#ff4a3a', [p.x, y + 63, p.z], 0.6, 6, 4); halo(p.x, y + 63, p.z, 8, '#ff5a40');
@@ -419,10 +421,14 @@ World.sets.columbia = renderer => {
     fuel(P) { P.cyl('#eef1f2', [0, 2.15, -1.2], 1.35, 1.35, 5.8, [Math.PI / 2, 0, 0], 16).box('#e8683c', [0, 2.15, -1.2], [2.78, 0.4, 5.6], 0.08).box('#2f8a6a', [0, 1.8, 3], [2.8, 2.2, 2.2], 0.36).box(GLASS, [0, 2.25, 4], [2.4, 0.8, 0.3], 0.1).box('#4a565e', [0, 0.85, -0.4], [2.4, 0.4, 7.6], 0.05); P.ball('#ff8a2f', [0, 3.1, 3], 0.26); return [1.15, 2.9, -2.8, 0.62]; },
     follow(P) { P.box('#ffc93a', [0, 1, 0], [2.5, 1, 4.9], 0.32).box(GLASS, [0, 1.8, -0.2], [2.2, 0.95, 2.6], 0.3).box('#2c3840', [0, 2.75, -0.7], [2.3, 0.85, 0.3], 0.06).box('#ffd98f', [0, 2.75, -0.88], [2, 0.55, 0.1], 0.02).ball('#ff8a2f', [0, 2.45, 0.5], 0.26); for (let i = 0; i < 4; i++) P.box('#2c3840', [1.27, 1, -1.8 + i * 1.2], [0.04, 0.6, 0.6], 0.01).box('#2c3840', [-1.27, 1, -1.8 + i * 1.2], [0.04, 0.6, 0.6], 0.01); return [0.95, 1.5, -1.5, 0.52]; },
   };
+  /* Turn signals of whatever works at the airport: where its lamps are on one side, [out, up, ahead of the middle] */
+  const AIRSIDE = { tug: 1, cart: 1, fuel: 1, follow: 1 }, BLINK = { plane: [[12.75, 4.45, -2.9], [2.3, 3.6, 8.6], [2, 4.2, -8.4]] };
+  for (const k in AIRSIDE) { const [long, wideness] = Columbia.KINDS[k]; BLINK[k] = [1, -1].map(f => [wideness / 2 + 0.12, 1.3, f * (long / 2 - 0.2)]); }
   function vehicle(kind, c, n) {
     const P = plain(new Kit.Parts()), [track, front, rear, r] = SHAPES[kind](P, c, n), [long, wideness] = Columbia.KINDS[kind];
     for (const z of [front, rear]) for (const e of [-1, 1]) P.cyl('#262c34', [e * track, r, z], r, r, 0.5, [0, 0, Math.PI / 2], 12).cyl('#c3cacd', [e * (track + 0.24), r, z], r * 0.5, r * 0.5, 0.1, [0, 0, Math.PI / 2], 8);
     if (kind !== 'cart') for (const e of [-1, 1]) P.box('#ff3040', [e * wideness * 0.36, 1.25, -long / 2 + 0.06], [0.55, 0.36, 0.16], 0.05).ball('#fff6d0', [e * wideness * 0.34, 1.1, long / 2 - 0.08], [0.32, 0.28, 0.16]);
+    if (AIRSIDE[kind]) for (const e of [-1, 1]) for (const f of [-1, 1]) P.add(new T.BoxGeometry(0.34, 0.3, 0.34), '#ff9a1f', [e * (wideness / 2 - 0.04), 1.3, f * (long / 2 - 0.2)]);
     return P.build();
   }
   function plane(n) {
@@ -433,19 +439,28 @@ World.sets.columbia = renderer => {
     const left = wing(12.6, 6, 1.9, 5.6, 0.36), right = left.clone().scale(-1, 1, 1); { const a = right.attributes.position.array, b = right.attributes.normal.array; for (let i = 0; i < a.length; i += 9) for (let k = 0; k < 3; k++) { let q = a[i + 3 + k]; a[i + 3 + k] = a[i + 6 + k]; a[i + 6 + k] = q; q = b[i + 3 + k]; b[i + 3 + k] = b[i + 6 + k]; b[i + 6 + k] = q; } }
     for (const [g, e] of [[left, 1], [right, -1]]) { P.add(g, '#dbe2e4', [0, y - 0.5, 0.6], [0, 0, e * 0.05]).add(g, W, [0, y + 0.8, -10.6], [0, 0, e * 0.06], [0.42, 1, 0.42]).box(c, [e * 12.5, y + 0.8, -3.1], [0.24, 1.6, 1.5], 0.08).cyl(c, [e * 5.3, y - 1.5, 1.6], 0.98, 0.8, 3.4, [Math.PI / 2, 0, 0], 16).cyl('#39444c', [e * 5.3, y - 1.5, 3.32], 0.8, 0.8, 0.1, [Math.PI / 2, 0, 0], 16).box('#c3cacd', [e * 5.3, y - 0.7, 0.8], [0.3, 0.7, 2.4], 0.05); }
     const fin = new T.Shape(); fin.moveTo(-8.4, 0); fin.lineTo(-12.6, 5.6); fin.lineTo(-14.2, 5.6); fin.lineTo(-13, 0); fin.closePath(); const f = new T.ExtrudeGeometry(fin, { depth: 0.36, bevelEnabled: false }).rotateY(-Math.PI / 2); P.add(f, c, [0.18, y + 1.1, 0]).ball(c2, [0, y + 4.3, -11.8], [0.36, 0.95, 0.95]);
-    const g = P.build(), Q = new Kit.Parts(); for (const [x, z] of [[0, 9], [-1.9, -1.6], [1.9, -1.6]]) { Q.cyl('#8d989e', [x, 1.5, z], 0.16, 0.16, 2.4, [0, 0, 0], 8); for (const e of [-1, 1]) Q.cyl('#262c34', [x + e * 0.34, 0.6, z], 0.6, 0.6, 0.4, [0, 0, Math.PI / 2], 12); }
+    for (const e of [-1, 1]) for (const [x, h, z] of BLINK.plane) P.add(new T.BoxGeometry(0.4, 0.4, 0.5), '#ff9a1f', [e * (x - 0.15), h, z]); const g = P.build(), Q = new Kit.Parts(); for (const [x, z] of [[0, 9], [-1.9, -1.6], [1.9, -1.6]]) { Q.cyl('#8d989e', [x, 1.5, z], 0.16, 0.16, 2.4, [0, 0, 0], 8); for (const e of [-1, 1]) Q.cyl('#262c34', [x + e * 0.34, 0.6, z], 0.6, 0.6, 0.4, [0, 0, Math.PI / 2], 12); }
     const gear = Q.build(); g.add(gear); g.userData.gear = gear; return g;
   }
   const LAMPS = 190, beam = new T.InstancedMesh(new T.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), new T.MeshBasicMaterial({ map: texture(canvas(64, 64, g => { const c = g.createRadialGradient(32, 32, 0, 32, 32, 32); c.addColorStop(0, 'rgba(255,255,255,1)'); c.addColorStop(0.4, 'rgba(255,255,255,.42)'); c.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = c; g.fillRect(0, 0, 64, 64); }), renderer), transparent: true, opacity: 0.5, depthWrite: false, blending: T.AdditiveBlending, fog: false, ...decal }), LAMPS); beam.frustumCulled = false; beam.raycast = () => {}; group.add(beam);
+  const FLASHES = 96, flashAt = new T.BufferAttribute(new Float32Array(FLASHES * 4), 4).setUsage(T.DynamicDrawUsage), flashes = (() => {       // [x, y, z, size]
+    const g = new T.BufferGeometry(); g.setAttribute('position', flashAt);
+    const o = new T.Points(g, new T.ShaderMaterial({ uniforms: { screen }, transparent: true, depthWrite: false,
+      vertexShader: 'uniform float screen; attribute vec4 position4; void main(){ vec4 p = modelViewMatrix * vec4(position4.xyz, 1.); p.xyz *= 1. - .5 / max(1., -p.z); gl_PointSize = clamp(position4.w * screen * 1.3 / max(-p.z, 1.), 7. * screen / 540., screen * .4); gl_Position = projectionMatrix * p; }',
+      fragmentShader: 'void main(){ float r = length(gl_PointCoord - .5) * 2., a = pow(max(0., 1. - r), 2.); if (a < .004) discard; float core = smoothstep(.42, .26, r); gl_FragColor = vec4(mix(vec3(1., .42, .02), vec3(1., .74, .22), smoothstep(.24, .05, r)), max(core, a * .85)); }' }));
+    g.setAttribute('position4', flashAt); o.frustumCulled = false; o.raycast = () => {}; group.add(o); return o;
+  })();
   const live = [], where = {}, m4 = new T.Matrix4(), v3 = new T.Vector3(), quat = new T.Quaternion(), eul = new T.Euler(0, 0, 0, 'YXZ'), size = new T.Vector3(), WARM = col('#ffe2a0'), RED = col('#ff3028'), STROBE = col('#ffffff'), AMBER = col('#ff9a2f'); for (let i = 0; i < LAMPS; i++) beam.setColorAt(i, WHITE);
   function movers(race, lag, focus, t) {
-    const list = race?.traffic || [], now = race ? Math.max(0, race.time + lag / 60) : 0; let n = 0;
+    const list = race?.traffic || [], now = race ? Math.max(0, race.time + lag / 60) : 0; let n = 0, lit = 0;
+    const beat = t % 0.72 < 0.42, flash = (car, p, up, away) => { if (!beat || !p.sign || away > 260) return; const s = Math.sin(p.h), c = Math.cos(p.h), big = car.kind === 'plane'; for (const e of [1, -1]) if (p.sign === e || p.sign === 2) { for (const [x, y, z] of BLINK[car.kind]) if (lit < FLASHES) flashAt.setXYZW(lit++, p.x + c * x * e + s * z, p.y + y + up, p.z - s * x * e + c * z, big ? 3.6 : 2.2); if (away < 120) { const out = big ? 9 : car.wide / 2 + 1; light(p.x + c * out * e, p.y + 0.12, p.z - s * out * e, p.h, big ? 9 : 3.4, big ? 8 : car.long + 1.5, AMBER); } } };
     const light = (x, y, z, h, w, long, c, pitch = 0) => { if (n >= LAMPS) return; beam.setMatrixAt(n, m4.compose(v3.set(x, y, z), quat.setFromEuler(eul.set(pitch, h, 0)), size.set(w, 1, long))); beam.setColorAt(n++, c); };
     list.forEach((car, i) => {
       if (!car.put) return; const set = PAINT[car.kind], key = car.kind === 'plane' ? 'plane' + car.livery : car.kind + (set ? car.id % set.length : car.kind === 'cart' ? car.id % 3 : '');
       let o = live[i]; if (!o || o.userData.key !== key) { if (o) group.remove(o); const src = models[key] ||= car.kind === 'plane' ? plane(car.livery) : vehicle(car.kind, set && set[car.id % set.length], car.id % 3); o = live[i] = car.kind === 'plane' ? src : src.clone(); o.userData = { ...src.userData, key, meshes: [] }; o.traverse(m => m.isMesh && o.userData.meshes.push(m)); o.rotation.order = 'YXZ'; group.add(o); }
       const p = Traffic.put(car, now, where), away = focus ? Math.hypot(p.x - focus.x, p.z - focus.z) : 0, jet = car.kind === 'plane', blown = car.toss > 0 && car.wreck ? Math.min(1, (Race.K.WRECK - car.toss) / Traffic.gone) : 0, u = car.toss > 0 && !car.wreck ? 1 - car.toss / Race.K.TOSS : 0;
       o.visible = away < (jet ? 700 : 360) && blown < 1; if (!o.visible) return; const detail = away < (jet ? 110 : 62); if (o.userData.detail !== detail) { o.userData.detail = detail; for (const m of o.userData.meshes) if (m.userData.outline) m.visible = detail; else m.castShadow = detail; }
+      if (jet && p.air < 1) flash(car, p, u > 0 ? 26 * u * (1 - u) : 0, away); else if (AIRSIDE[car.kind] && !(car.toss > 0)) flash(car, p, 0, away);
       if (jet) {                                                   // whatever hits it on the ground makes it hop
         const hop = u > 0 ? 26 * u * (1 - u) : 0, bank = p.air > 1 ? -Math.max(-0.42, Math.min(0.42, p.turn * 1.2)) : 0, flare = p.air > 1 ? -p.climb * 0.7 - 0.05 : 0; o.position.set(p.x, p.y + hop, p.z); o.rotation.set(flare, p.h, bank + (hop ? 0.16 * Math.sin(u * 25) : 0)); o.userData.gear.visible = p.air < 26;
         const s = Math.sin(p.h), c = Math.cos(p.h); if (Math.sin(t * 5 + i * 2) > 0.75) { light(p.x - s * 1, p.y + 7.2 + hop, p.z - c * 1, p.h, 5, 5, RED); for (const e of [-1, 1]) light(p.x + c * 12.5 * e - s * 3, p.y + 4.6 + hop, p.z - s * 12.5 * e - c * 3, p.h, 4, 4, STROBE); } if (p.air < 1 && p.speed > 0.5) light(p.x + s * 22, p.y + 0.12, p.z + c * 22, p.h, 10, 22, WARM); return;
@@ -455,6 +470,7 @@ World.sets.columbia = renderer => {
       light(p.x - s * tail, p.y + 0.1 - Math.sin(slope) * tail, p.z - c * tail, p.h, car.wide * 1.1, 6.5, RED, -slope); light(p.x + s * nose, p.y + 0.1 + Math.sin(slope) * nose, p.z + c * nose, p.h, car.wide * 1.3, 11, WARM, -slope); if ((car.kind === 'tug' || car.kind === 'fuel' || car.kind === 'follow') && Math.sin(t * 7 + i) > 0.2) light(p.x, p.y + 3.1, p.z, p.h, 5, 5, AMBER);
     });
     for (let i = list.length; i < live.length; i++) if (live[i]) live[i].visible = false;
+    flashes.visible = lit > 0; flashes.geometry.setDrawRange(0, lit); if (lit) flashAt.needsUpdate = true;
     beam.count = n; beam.instanceMatrix.needsUpdate = beam.instanceColor.needsUpdate = true;
   }
   /* A tug pushing two barges up the river */

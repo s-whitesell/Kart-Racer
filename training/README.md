@@ -33,5 +33,6 @@ They load the game from the folder above this one.
     node tests/rules/test.js
     node tests/rules/powerups.js ..
     node tests/simulations/wrong-way.js
+    node tests/airport.js
 
 `tests/browser` drives the real page with Playwright (`npm install playwright three@0.160.0` there first, and make an `out` folder). These are working scripts, not a polished suite.
