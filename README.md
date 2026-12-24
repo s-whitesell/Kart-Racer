@@ -1,6 +1,6 @@
 # Sunway Racers
 
-A bright, cartoony 3D kart racer that runs in the browser. Pick one of thirteen characters and one of six vehicles, choose a cup, and race eight computer drivers on each of its tracks. There are two cups and eight tracks.
+A bright, cartoony 3D kart racer that runs in the browser. Pick one of thirteen characters and one of six vehicles, choose a cup, and race eight computer drivers on each of its tracks. There are three cups and nine tracks.
 
 It is plain HTML, CSS and JavaScript, drawn with [three.js](https://threejs.org/). There is nothing to build or install.
 
@@ -63,7 +63,7 @@ Characters differ only in looks. Speed, acceleration, handling and weight come f
 | 50cc | 80% | Levels 15 to 50: careful in bends, few drifts, slow with items |
 | 100cc | 90% | Levels 45 to 80: drift more, with some mistakes |
 | 150cc | 100% | Level 100: always at their best |
-| n150cc | 100% | Driven by neural networks, one trained for each track except Key Lime Causeway, which uses a general one |
+| n150cc | 100% | Driven by neural networks, one trained for each Classic and Prototype Cup track. A general network drives on Key Lime Causeway, and the 150cc driver on Columbia Cloudburst |
 
 In 50cc, 100cc and 150cc the rivals are the same driver, which plans about two seconds ahead several times a second. A level from 0 to 100 says how well it drives. No rival ever has a slower or faster kart than you could.
 
@@ -101,7 +101,13 @@ A cup is one race on each of its tracks, in the order shown, against the same ei
 | Frostfire Fjord | 3.0 km | A volcanic island on a winter night, with geysers, a slippery glacier cave, falling lava bombs and waves on a black beach |
 | Gaslight Bayou | 2.6 km | An old quarter at dusk, a haunted cemetery, a paddle steamer to drive through, an alligator swamp and a carnival parade |
 | Copperhead Canyon | 3.1 km | A desert town, freight trains, a mine with runaway carts, a slot canyon, tumbleweeds and a dust devil |
+
+### Star Cup (one lap each)
+
+| Track | Lap | What to expect |
+| --- | --- | --- |
 | Key Lime Causeway | 3.2 km | The Florida Keys: a pastel town, a long highway bridge, a beach, a glass tunnel under the reef, mangroves and an open drawbridge, with sailboats and a city across the water |
+| Columbia Cloudburst | 3.3 km | Downtown Vancouver, Washington in the rain, two-way highway traffic, two Columbia River bridges, and Portland airport with taxiing planes, takeoffs and landings |
 
 ### Choosing your way
 
@@ -113,6 +119,7 @@ Some tracks let you pick a route, and the rivals choose for themselves each lap:
 - **Gaslight Bayou:** the back row between the tombs, then two boardwalks through the swamp or the mud between them.
 - **Copperhead Canyon:** a wash under the railway, a crystal shaft beside the mine, and a jump across the canyon. Use a boost on the jump, or you may fall short.
 - **Key Lime Causeway:** the old railway bridge beside the highway, with no traffic but two missing spans to jump; surf, boardwalk or dunes along the beach; and a narrow boardwalk through the mangroves, where deer nap.
+- **Columbia Cloudburst:** a track through Fort Vancouver, the empty bike path down the middle of the I-205 bridge, the airport terminal and its teal carpet, and a boardwalk over the river. The left half of each highway is oncoming traffic. A plane on the ground knocks you into a hop.
 
 ## Power-ups
 
@@ -145,7 +152,7 @@ When two karts collide, the lighter or slower one takes more of the hit. Speed c
 | `main.js` | Screens, input, cameras, on-screen display and the main loop |
 | `race.js` | Race rules, driving physics, collisions and power-up behaviour, in fixed 60 Hz steps with no drawing |
 | `track.js` | The cups, the Classic Cup's track shapes, and the maths every track shares |
-| `tokyo-plan.js`, `iceland-track.js`, `bayou-track.js`, `canyon-track.js`, `keys-track.js` | The shape and moving hazards of each Prototype Cup track |
+| `tokyo-plan.js`, `iceland-track.js`, `bayou-track.js`, `canyon-track.js`, `keys-track.js`, `columbia-track.js` | The shape and moving hazards of each Prototype Cup and Star Cup track |
 | `elements.js` | Geysers, ice, waves and lava bombs |
 | `ways.js` | Which route each rival takes where there is a choice |
 | `traffic.js`, `highway.js` | Slow traffic, two-way traffic and cows |
@@ -156,7 +163,7 @@ When two karts collide, the lighter or slower one takes more of the hit. Speed c
 | `driver.js` | What a rival does each step, in order: drive, skill, the course's dangers, items |
 | `tactics.js` | When rivals use their power-ups |
 | `world.js`, `coast.js`, `redwood.js` | Scenery for Sunway Loop, Pelican Coast and Redwood Ramble |
-| `tokyo.js`, `iceland.js`, `bayou.js`, `canyon.js`, `keys.js` | Scenery for the Prototype Cup tracks |
+| `tokyo.js`, `iceland.js`, `bayou.js`, `canyon.js`, `keys.js`, `columbia.js` | Scenery for the Prototype Cup and Star Cup tracks |
 | `kit.js`, `characters.js`, `vehicles.js` | The modelling kit, and the characters and vehicles built with it |
 | `items.js`, `powerups.js` | Power-up models and visual effects |
 | `alert.js`, `pins.js` | Warnings about shots and star riders from behind, and faces on the minimap |

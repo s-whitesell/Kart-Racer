@@ -230,4 +230,7 @@ kbd{font:800 14px Overpass,sans-serif;background:#fff;color:var(--ink);text-shad
 #combo{position:fixed;z-index:3;transform:translateX(-50%);font-size:clamp(44px,8.5vmin,76px);line-height:1;color:var(--yel);-webkit-text-stroke:10px var(--ink);paint-order:stroke fill;opacity:0;transition:opacity .25s;pointer-events:none}
 #combo.on{opacity:1}#combo.pop{animation:combopop .35s cubic-bezier(.3,1.6,.5,1)}
 @keyframes combopop{0%{transform:translateX(-50%) scale(.3)}}
-@media (max-width:600px){.stops{grid-auto-flow:row;grid-template-columns:repeat(3,minmax(0,1fr))}.stops svg{height:clamp(52px,9vh,90px)}}      /* a cup of more than three tracks takes a second row on a phone */
+/* Room for three cups; on a low screen the two short ones share a row */
+@media (max-height:900px){#cups{gap:20px}#cups .sign{padding:10px 20px 11px;gap:8px}#cups b{font-size:32px}.stops svg{height:clamp(48px,10.5vh,96px)}}
+@media (max-height:520px){#cups{grid-template-columns:3fr 2fr;gap:16px 22px}#cups .sign:nth-child(2){grid-column:1/-1;grid-row:2}#cups .sign{padding:6px 12px;gap:3px}#cups b{font-size:23px}.stops svg{height:13.5vh}}
+@media (max-width:600px){#cups .sign{padding:10px 8px}#cups b{font-size:28px}}

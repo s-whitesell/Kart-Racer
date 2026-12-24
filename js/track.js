@@ -287,6 +287,7 @@
   const CUPS = [
     { id: 'classic', name: 'Classic Cup', color: '#1473e6', laps: 2 },
     { id: 'prototype', name: 'Prototype Cup', color: '#d9501e', laps: 1 },
+    { id: 'star', name: 'Star Cup', color: '#7a2fd0', laps: 1 },
   ];
 
   const Track = globalThis.Track = {

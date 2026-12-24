@@ -105,7 +105,7 @@
 
   const NAME = 'Key Lime Causeway';
   Track.add({
-    id: 'keys', name: NAME, cup: 'prototype', order: 14,
+    id: 'keys', name: NAME, cup: 'star', order: 14,
     plan() {
       me = null;
       const trails = [

@@ -11,7 +11,7 @@
 {
   function think(race, r) {
     const { ai, input } = r;
-    if (ai.mind?.free) Skill.play(race, r, Neural.think);          // the networks learned the courses' own dangers along with the rest
+    if (ai.mind?.free && !Track.untaught) Skill.play(race, r, Neural.think);          // the networks learned the courses' own dangers along with the rest; no network knows an untaught course, so there the planner drives
     else {
       const led = Elements.guide(race, r);
       if (!led) Skill.play(race, r, Planner.think);
