@@ -103,7 +103,7 @@
   /* ---------- which version of the game this is ---------- */
   /* Taken from the scripts themselves, so nobody has to remember a version number. code changes with any script, rules only with
      something that can change how a race goes */
-  const RULES = /^(track|tokyo-plan|iceland-track|bayou-track|canyon-track|elements|ways|highway|traffic|race|neural|brain-2|planner|skill|tactics|coach|driver|points)\.js$/;
+  const RULES = /^(track|tokyo-plan|iceland-track|bayou-track|canyon-track|keys-track|elements|ways|highway|traffic|race|neural|brain-2|planner|skill|tactics|coach|driver|points)\.js$/;
   let build = null, tuning = null;
   const hex = async data => [...new Uint8Array(await crypto.subtle.digest('SHA-256', data))].map(b => b.toString(16).padStart(2, '0')).join('');
   async function identify(classes) {

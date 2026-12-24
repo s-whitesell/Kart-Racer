@@ -230,3 +230,4 @@ kbd{font:800 14px Overpass,sans-serif;background:#fff;color:var(--ink);text-shad
 #combo{position:fixed;z-index:3;transform:translateX(-50%);font-size:clamp(44px,8.5vmin,76px);line-height:1;color:var(--yel);-webkit-text-stroke:10px var(--ink);paint-order:stroke fill;opacity:0;transition:opacity .25s;pointer-events:none}
 #combo.on{opacity:1}#combo.pop{animation:combopop .35s cubic-bezier(.3,1.6,.5,1)}
 @keyframes combopop{0%{transform:translateX(-50%) scale(.3)}}
+@media (max-width:600px){.stops{grid-auto-flow:row;grid-template-columns:repeat(3,minmax(0,1fr))}.stops svg{height:clamp(52px,9vh,90px)}}      /* a cup of more than three tracks takes a second row on a phone */

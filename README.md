@@ -1,6 +1,6 @@
 # Sunway Racers
 
-A bright, cartoony 3D kart racer that runs in the browser. Pick one of thirteen characters and one of six vehicles, choose a cup, and race eight computer drivers on each of its tracks. There are two cups and seven tracks.
+A bright, cartoony 3D kart racer that runs in the browser. Pick one of thirteen characters and one of six vehicles, choose a cup, and race eight computer drivers on each of its tracks. There are two cups and eight tracks.
 
 It is plain HTML, CSS and JavaScript, drawn with [three.js](https://threejs.org/). There is nothing to build or install.
 
@@ -63,7 +63,7 @@ Characters differ only in looks. Speed, acceleration, handling and weight come f
 | 50cc | 80% | Levels 15 to 50: careful in bends, few drifts, slow with items |
 | 100cc | 90% | Levels 45 to 80: drift more, with some mistakes |
 | 150cc | 100% | Level 100: always at their best |
-| n150cc | 100% | Driven by neural networks, one trained for each track |
+| n150cc | 100% | Driven by neural networks, one trained for each track except Key Lime Causeway, which uses a general one |
 
 In 50cc, 100cc and 150cc the rivals are the same driver, which plans about two seconds ahead several times a second. A level from 0 to 100 says how well it drives. No rival ever has a slower or faster kart than you could.
 
