@@ -17,7 +17,7 @@
   const JUMPS = [{ ramp: 672, lip: 694, far: 734, high: 3.4, alley: true }, { ramp: 862, lip: 884, far: 930, high: 3.8, alley: true }, { ramp: 3052, lip: 3088, far: 3118, down: 3154, high: 5.4 }];
   const GRAVITY = 24, AWAY = 1.05, DEEP = -4, SURE = 46;           // seconds out of the race after a fall; the bottom of the gaps; the speed that is always enough
   const HIGHWAY = { from: 372, to: 1186, merge: 52, lanes: [-6, 6, -14.6, 14.6], speed: 11, count: 15 };
-  const BEACH = { from: 1236, to: 1654 };
+  const BEACH = { from: 1236, to: 1654 }, CRAB = [3, 2.2];
   let me = null;
 
   function spot(out, s, d, turn, speed, flow) {                    // something with a place on the lap: the fields everybody reads
@@ -42,9 +42,10 @@
     const list = [], add = o => list.push({ id: list.length, toss: 0, wreck: false, hop: 0, ...o }), { count, lanes, speed, from, to } = HIGHWAY;
     const kinds = ['wagon', 'camper', 'ices', 'bus', 'wagon', 'truck', 'camper', 'wagon'];
     for (let i = 0; i < count; i++) { const kind = kinds[(i * 3) % kinds.length], [long, wide] = Traffic.KINDS[kind], n = i % 4; add({ kind, long, wide, put: ride, lane: lanes[n], speed: speed + [0, 0.6, -1.2, 1.4][n], start: (i + 0.3 * rand()) * (to - from) / count }); }
-    const cross = (kind, s, [long, wide], pace, rest, first, soft) => { const far = me.at(s).half + (soft ? 2 : 6), trip = 2 * far / pace; add({ kind, cow: true, soft, long, wide, put: wander, pace, home: { s, far, trip, rest, first: first * 2 * (trip + rest) } }); };
-    [[2592, 0], [2598, 0.03], [2662, 0.4], [2726, 0.7], [2731, 0.73]].forEach(([s, first]) => cross('crab', s, [2.4, 1], 4.6, 6, first + 0.1 * rand(), false));
-    [1300, 1348, 1402, 1466, 1520, 1572].forEach((s, i) => cross('crab', s, [1.3, 2], 7, 1.5, (i * 0.37 + 0.1 * rand()) % 1, true));
+    // big: how many times the crab in keys.js, which is CRAB long (it walks sideways) and wide with its claws; out: how far outside the road it rests
+    const crab = (s, big, out, pace, rest, first) => { const far = me.at(s).half + out, trip = 2 * far / pace; add({ kind: 'crab', cow: true, size: big, long: CRAB[0] * big, wide: CRAB[1] * big, put: wander, pace, home: { s, far, trip, rest, first: first * 2 * (trip + rest) } }); };
+    [[2592, 0], [2598, 0.03], [2662, 0.4], [2726, 0.7], [2731, 0.73]].forEach(([s, first]) => crab(s, 1.5, 6, 4.6, 6, first + 0.1 * rand()));
+    [1300, 1348, 1402, 1466, 1520, 1572].forEach((s, i) => crab(s, 1.15, 2, 7, 1.5, (i * 0.37 + 0.1 * rand()) % 1));
     return list;
   }
 
