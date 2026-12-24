@@ -11,7 +11,7 @@ Characters differ only in looks. Speed, acceleration, handling and weight come f
 | Puddles | Duck in a propeller beanie |
 | Sprocket | Boxy little repair robot |
 | Needles | Cactus with a prize-winning bloom |
-| Mochi | Rabbit who never brakes |
+| Mochi | Rabbit, owns the hat now |
 | Bruno | Bull, china shop owner |
 | Inka | Octopus, eight hands on the wheel |
 | Orbit | Astronaut on shore leave |
