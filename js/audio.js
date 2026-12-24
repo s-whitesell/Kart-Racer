@@ -40,7 +40,7 @@
     g.gain.setValueAtTime(0.0001, at); g.gain.exponentialRampToValueAtTime(vol, at + 0.012); g.gain.exponentialRampToValueAtTime(0.0001, at + len);
     o.connect(g); g.connect(to); o.start(at); o.stop(at + len + 0.02);
   }
-  const PLAYER = 5.6, RIVALS = 7, TRAFFIC = 5.5;                // how loud the recorded engines are
+  const PLAYER = 5.6, RIVALS = 7, TRAFFIC = 8;                  // how loud the recorded engines are
   const NEAR = 4, EARSHOT = 42;                                // how many rivals can be heard at once, and from how far
   const fresh = () => ({ gear: 0, shift: 0, revs: 0 });
   /* Gear and revs for a racer; e keeps them from frame to frame */
