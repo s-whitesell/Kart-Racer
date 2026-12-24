@@ -14,30 +14,28 @@
   const GROUND = 5;                                                // height of the airport
 
   /* The three roads with traffic. Lanes are metres left of the middle: the right half goes our way, the left half comes towards us.
-     Vehicles join by a ramp at one end and leave by one at the other, on their own side of the road. `each`: how many to a lane */
+     Vehicles drive in on a ramp, join the outside lane, move over one lane at a time to a lane of their own, and come back to the outside
+     lane before they leave by another ramp. All on one side of a road keep the same time, so they stay in line and never meet.
+     `ways`: 1 with us and -1 towards us; `on` and `off` are where its ramps meet the outside lane, `in` and `out` the ramps, as corners
+     [x, y, radius, height], farthest end first and last; `shift` is how long a change of lane takes, `count` how many vehicles there are */
   const ROADS = {
-    sr14: { from: 325, to: 945, merge: 46, speed: 14, lanes: [-9.9, -3.4, 3.4, 9.9], each: 2 },
-    i205: { from: 1002, to: 1476, merge: 48, speed: 21, lanes: [-22, -16.2, -10.4, -4.6, 4.6, 10.4, 16.2, 22], each: 3 },
-    i5: { from: 2372, to: 2794, merge: 46, speed: 21, lanes: [-16.4, -10, -3.6, 3.6, 10, 16.4], each: 3 },
+    sr14: { speed: 14, lanes: [3.4, 9.9], shift: 42, ways: {
+      1: { on: 356, off: 886, count: 6, in: [[-236, 246.4, 0, 8], [-190, 257, 90, 8]], out: [[418, 246, 60, 7], [444, 189, 34, 4.2], [560, 189, 60, 4.2], [742, 204, 0, 5]] },
+      [-1]: { on: 922, off: 352, count: 6, in: [[520, 452, 0, 8], [492, 330, 70, 8], [448, 286, 50, 8]], out: [[-166, 293, 17, 8], [-172, 350, 60, 8], [-166, 440, 0, 9]] },
+    } },
+    i205: { speed: 21, lanes: [4.6, 10.4, 16.2, 22], shift: 40, ways: {
+      1: { on: 1046, off: 1392, count: 15, in: [[453, 243, 0, 8.4], [468, 214, 40, 9.2]], out: [[479, -205, 32, 5.6], [420, -205, 0, 5], [226, -205, 0, 5]] },
+      [-1]: { on: 1448, off: 1046, count: 18, in: [[497, -476, 0, 5], [519, -330, 120, 5], [521, -250, 60, 5.2]], out: [[524, 228, 60, 9], [585, 300, 60, 8], [735, 330, 0, 8]] },
+    } },
+    i5: { speed: 21, lanes: [3.6, 10, 16.4], shift: 40, ways: {
+      1: { on: 2424, off: 2742, count: 14, in: [[-118, -206, 0, 5], [-250, -206, 0, 5], [-313.6, -206, 22, 5]], out: [[-312.5, 246, 36, 8.4], [-275, 246, 0, 8], [-254, 246, 0, 8]] },
+      [-1]: { on: 2752, off: 2398, count: 13, in: [[-376, 194, 0, 8.6], [-362, 190, 12, 9.4]], out: [[-346, -240, 120, 5], [-372, -330, 90, 5], [-452, -432, 0, 5]] },
+    } },
   };
   const KINDS = { hatch: [5.2, 2.6], wagon: [6, 2.8], pickup: [6.4, 2.9], van: [7.2, 3.1], bus: [13, 3.8], semi: [14, 3.9], plane: [27, 4.4], tug: [3.6, 2.3], cart: [3.8, 2.4], fuel: [8.6, 3.2], follow: [5, 2.6] };
   const MIX = { sr14: ['wagon', 'pickup', 'hatch', 'van', 'wagon', 'bus', 'hatch', 'pickup'], i205: ['wagon', 'semi', 'hatch', 'van', 'pickup', 'hatch', 'bus', 'wagon'], i5: ['hatch', 'pickup', 'semi', 'wagon', 'van', 'hatch', 'bus'] };
 
   let me = null;
-  /* A place on the lap: fills in the fields everybody reads */
-  function spot(out, s, d, turn, speed, flow) {
-    const c = me.at(s);
-    out.s = mod(s, me.L); out.d = d; out.i = c.i; out.x = c.x + Math.cos(c.h) * d; out.z = c.z - Math.sin(c.h) * d; out.y = c.y;
-    out.h = c.h + turn; out.speed = speed; out.flow = flow; out.vx = Math.sin(out.h) * speed; out.vz = Math.cos(out.h) * speed;
-    return out;
-  }
-  function ride(car, time, out) {
-    const { from, to, merge } = car.road, { way, pace } = car, span = to - from, u = mod(car.start + pace * time, span), left = span - u, s = way > 0 ? from + u : to - u;
-    const wall = -way * (me.at(s).half + 8), t = Math.min(1, Math.min(u, left) / merge), side = u < left ? 1 : -1, d = wall + (car.lane - wall) * smooth(t);
-    const lean = t < 1 ? Math.atan(side * (car.lane - wall) * 6 * t * (1 - t) / merge) : 0;
-    return spot(out, s, d, way > 0 ? lean : Math.PI - lean, pace, way * pace);
-  }
-
   /* ---------- timetables: where something on a round of its own is, every TICK seconds ----------
      Only the wheels at the front are led along a line; the axle behind is pulled after them, as on anything with wheels, so whatever
      turns swings round smoothly and cuts its corners a little. A cart hangs on the hitch of whatever is ahead of it. Backwards, the main wheels lead */
@@ -54,11 +52,11 @@
     return line;
   }
   /* When each point of a line is reached: slower in bends, stood still at `stops` [metres along, seconds] */
-  function clock(line, { top, accel, from = 0, to = 0, stops = [] }) {
+  function clock(line, { top, accel, from = 0, to = 0, stops = [], grip = () => GRIP }) {
     const n = line.length, tops = typeof top === 'function' ? top : () => top, R = 8, rest = new Map(stops.map(([u, t]) => [Math.min(n - 1, Math.round(u / STEP)), t]));
     const v = line.map((_, i) => {
       const a = line[Math.max(0, i - R)], b = line[i], c = line[Math.min(n - 1, i + R)], bend = Math.abs(wrapAngle(Math.atan2(c[0] - b[0], c[1] - b[1]) - Math.atan2(b[0] - a[0], b[1] - a[1]))) / (R * STEP);
-      return rest.has(i) ? 0 : Math.min(tops(i * STEP, n * STEP), i >= R && i < n - R && bend > 0.012 ? Math.sqrt(GRIP / bend) : 1e9);
+      return rest.has(i) ? 0 : Math.min(tops(i * STEP, n * STEP), i >= R && i < n - R && bend > 0.012 ? Math.sqrt(grip(i * STEP) / bend) : 1e9);
     });
     v[0] = Math.min(v[0], from); v[n - 1] = Math.min(v[n - 1], to);
     for (let i = 1; i < n; i++) v[i] = Math.min(v[i], Math.sqrt(v[i - 1] ** 2 + 2 * accel * STEP));
@@ -68,12 +66,12 @@
   }
   const haul = (p, q, long) => { const x = q[0] - p[0], z = q[1] - p[1], k = long / (Math.hypot(x, z) || 1); return [p[0] + x * k, p[1] + z * k]; };      // q, pulled along by p
   /* The rows for a line with its poses: poses[i] = { x, z, h } */
-  function rows(table, poses, { v, when, go }, y, back) {
+  function rows(table, poses, { v, when, go }, y, back, rate = 1) {
     const n = poses.length, end = go[n - 1];
-    for (let t = 0, i = 0; t < end - 1e-9; t += TICK) {
+    for (let t = 0, i = 0; t < end - 1e-9; t += TICK * rate) {
       while (i < n - 2 && when[i + 1] <= t) i++;
       const f = t <= go[i] ? 0 : Math.min(1, (t - go[i]) / (when[i + 1] - go[i])), a = poses[i], b = poses[i + 1], u = (i + f) * STEP, still = t < go[i] || i === n - 2 && t > when[n - 1];
-      table.push({ x: a.x + (b.x - a.x) * f, z: a.z + (b.z - a.z) * f, y: y(u, n * STEP), h: a.h + wrapAngle(b.h - a.h) * f, v: still ? 0 : (v[i] + (v[i + 1] - v[i]) * f) * (back ? -1 : 1), back: !!back });
+      table.push({ x: a.x + (b.x - a.x) * f, z: a.z + (b.z - a.z) * f, y: y(u, n * STEP), h: a.h + wrapAngle(b.h - a.h) * f, v: still ? 0 : (v[i] + (v[i + 1] - v[i]) * f) * rate * (back ? -1 : 1), back: !!back });
     }
   }
   const middle = (front, rear, ahead) => { const h = Math.atan2(front[0] - rear[0], front[1] - rear[1]); return { x: front[0] - Math.sin(h) * ahead, z: front[1] - Math.cos(h) * ahead, h }; };
@@ -87,6 +85,46 @@
     }
     return { line, units };
   }
+  /* A vehicle's whole way over one of the roads: in by its ramp, over to lane number `lane` and back, and out by the other ramp */
+  function drive(road, way, lane) {
+    const { on, off, in: into, out } = road.ways[way], { lanes, shift, speed } = road, last = lanes.length - 1, long = Math.abs(off - on), moves = last - lane, near = 12, line = [], ups = [], marks = [];
+    const corner = ([x, y, r]) => [-x, y, r], put = (x, z, y) => { line.push([x, z]); ups.push(y); }, across = u => -way * lanes.reduce((d, _, k) => (k < moves ? d + (lanes[last - k - 1] - lanes[last - k]) * (smooth((u - near - k * shift) / shift) - smooth((u - long + near + (moves - k) * shift) / shift)) : d), lanes[last]);
+    const main = u => { const p = me.point(on + way * u, across(u)); return [p.x, p.z, p.y]; };
+    const ramp = (points, first) => {                              // from a corner list with heights to a point every STEP metres
+      const raw = Track.streets(points.map(corner), false), all = []; let left = 0, total = 0;
+      for (let i = 1; i < raw.length; i++) { const [ax, az] = raw[i - 1], [bx, bz] = raw[i], l = Math.hypot(bx - ax, bz - az); let u = left; for (; u < l; u += STEP) all.push([ax + (bx - ax) * u / l, az + (bz - az) * u / l]); left = u - l; total += l; }
+      // the height follows the corners: where along the line each of them is nearest
+      const at = points.map(([x, y]) => { let best = 1e9, k = 0; all.forEach((p, i) => { const q = (p[0] + x) ** 2 + (p[1] - y) ** 2; if (q < best) { best = q; k = i; } }); return k; }); at[0] = 0; at[at.length - 1] = all.length;
+      all.forEach((p, i) => { let k = 0; while (k < at.length - 2 && i > at[k + 1]) k++; const f = (i - at[k]) / Math.max(1, at[k + 1] - at[k]); put(p[0], p[1], points[k][3] + (points[k + 1][3] - points[k][3]) * smooth(f)); });
+    };
+    const flat = ([x, z, y]) => [-x, z, 0, y];
+    ramp([...into, flat(main(0))]); const start = line.length;
+    let at = main(0); for (let u = 0, left = 0; u < long; u += 1) { const next = main(Math.min(long, u + 1)), l = Math.hypot(next[0] - at[0], next[1] - at[1]); for (; left < l; left += STEP) { const f = left / l; put(at[0] + (next[0] - at[0]) * f, at[1] + (next[1] - at[1]) * f, at[2] + (next[2] - at[2]) * f); marks[line.length] = u + f; } left -= l; at = next; }
+    const end = line.length; ramp([flat(main(long)), ...out]);
+    const n = line.length, W = 40, sum = [[0, 0, 0]], soft = []; for (let i = 0; i < n; i++) sum.push([sum[i][0] + line[i][0], sum[i][1] + line[i][1], sum[i][2] + ups[i]]);
+    const ease = i => { const w = Math.min(W, i, n - 1 - i), a = sum[i - w], b = sum[i + w + 1]; return [0, 1, 2].map(k => (b[k] - a[k]) / (2 * w + 1)); };      // the joints between road and ramp eased out
+    for (let i = 0; i < n; i++) soft.push(ease(i));
+    /* Signals: left to join and to move in, right to move out and to leave, from 2.5 seconds before */
+    const early = 2.5 * speed, sign = soft.map((_, i) => { if (i < start) return i > start - 45 / STEP ? 1 : 0; if (i >= end) return i < end + 40 / STEP ? -1 : 0; const u = marks[i] ?? 0, k = moves * shift; return u < 14 || moves && u < near + k ? 1 : u > long - near - k - early ? -1 : 0; });
+    return { line: soft, sign, start, end };
+  }
+  function highway(road, way) {
+    const { count } = road.ways[way], paths = road.lanes.map((_, lane) => drive(road, way, lane)), times = paths.map(({ line, start, end }) => clock(line, { top: road.speed, accel: 3, from: road.speed * 0.75, to: road.speed * 0.75, grip: u => (u < start * STEP - 4 || u > end * STEP + 4 ? 4.6 : 1e9) }));
+    const n = Math.round(times[times.length - 1].go.at(-1) / TICK / count) * count;                                          // rows of every table, whichever lane
+    const tables = paths.map(({ line, sign, start, end }, k) => {
+      const table = [], last = line.length - 1, time = times[k], rate = time.go[last] / (n * TICK);
+      const poses = line.map((p, i) => { const a = line[Math.max(0, i - 8)], b = line[Math.min(last, i + 8)]; return { x: p[0], z: p[1], h: Math.atan2(b[0] - a[0], b[1] - a[1]) }; });
+      rows(table, poses, time, u => line[Math.min(last, Math.round(u / STEP))][2], false, rate); table.length = n; let hint;
+      table.forEach((p, i) => {
+        const q = table[Math.min(n - 1, i + 1)], o = table[Math.max(0, i - 1)], at = me.project(p.x, p.z, hint); hint = at.i; p.turn = 0; p.air = 0; p.climb = Math.atan2(q.y - o.y, Math.max(0.5, Math.hypot(q.x - o.x, q.z - o.z)));
+        p.s = at.s; p.i = at.i; p.d = Math.abs(at.d) > at.half + 7 ? 999 : at.d; p.flow = p.v * Math.cos(p.h - me.pts[at.i].h);
+      });
+      // signals by place along the line
+      let j = 0; for (const p of table) { let best = 1e9; for (let i = j; i <= Math.min(last, j + 30); i++) { const q = (line[i][0] - p.x) ** 2 + (line[i][1] - p.z) ** 2; if (q < best) { best = q; j = i; } } p.sign = sign[j]; }
+      return table;
+    });
+    return { tables, paths };
+  }
   /* The side each row signals: 1 left, -1 right, 2 both (pushed backwards), from `early` seconds of driving before a bend until it is through */
   function signals(table, early) {
     const n = table.length, bend = table.map((p, k) => (p.air > 0.5 || Math.abs(p.turn) < 0.07 ? 0 : Math.sign(p.turn)));
@@ -99,16 +137,16 @@
   }
   /* Where on the lap every row is. Whatever is up in the air is in nobody's way: d = 999 */
   function locate(table) {
-    const n = table.length;
+    const n = table.length; let hint;
     table.forEach((p, k) => {
       const q = table[(k + 1) % n], o = table[(k + n - 1) % n]; p.air = p.y - GROUND; p.turn = wrapAngle(q.h - o.h) / (2 * TICK); p.climb = Math.atan2(q.y - o.y, Math.max(0.5, Math.hypot(q.x - o.x, q.z - o.z)));
-      if (p.air > 1) { p.s = 0; p.d = 999; p.i = 0; p.flow = 0; return; }
-      const at = me.project(p.x, p.z); p.s = at.s; p.d = at.d; p.i = at.i; p.flow = p.v * Math.cos(p.h - me.pts[at.i].h);
+      if (p.air > 1) { p.s = 0; p.d = 999; p.i = 0; p.flow = 0; hint = null; return; }
+      const at = me.project(p.x, p.z, hint); hint = at.i; p.s = at.s; p.d = at.d; p.i = at.i; p.flow = p.v * Math.cos(p.h - me.pts[at.i].h);
     });
     return table;
   }
   function round(car, time, out) {
-    const { table } = car, n = table.length, u = mod(car.start + time / TICK, n), i = Math.floor(u), f = u - i, a = table[i], b = table[(i + 1) % n], mix = k => a[k] + (b[k] - a[k]) * f, near = f < 0.5 ? a : b;
+    const { table } = car, n = table.length, u = mod(car.start + time / TICK, n), i = Math.floor(u), f = car.lane != null && i === n - 1 ? 0 : u - i, a = table[i], b = table[(i + 1) % n], mix = k => a[k] + (b[k] - a[k]) * f, near = f < 0.5 ? a : b;
     out.x = mix('x'); out.z = mix('z'); out.y = mix('y'); out.h = a.h + wrapAngle(b.h - a.h) * f; out.s = near.s; out.d = near.d; out.i = near.i; out.air = mix('air'); out.climb = mix('climb'); out.turn = mix('turn');
     out.sign = near.sign; out.speed = Math.abs(mix('v')); out.flow = near.flow; const v = mix('v'); out.vx = Math.sin(out.h) * v; out.vz = Math.cos(out.h) * v;
     return out;
@@ -151,13 +189,14 @@
   const { build, streets, keyed } = Track, FIELD = [1600, 2235], along = f => keyed(f);
   const RAMPS = [1795, 2050].map(s => ({ s, d: 0, long: 14, wide: 5, high: 2.8, pit: [-3, -20] }));      // no pit behind these
   Track.add({ id: 'columbia', name: 'Columbia Cloudburst', cup: 'star', order: 15, plan() {
-    let tables = null;
+    let tables = null, traffic = null;
+    const highways = () => (traffic ||= Object.fromEntries(Object.entries(ROADS).map(([name, road]) => [name, { 1: highway(road, 1), [-1]: highway(road, -1) }])));
     function movers(rand) {
       const list = [], add = o => { const [long, wide] = KINDS[o.kind]; list.push({ id: list.length, long, wide, toss: 0, wreck: false, hop: 0, ...o }); };
       tables ||= { planes: fleet(), service: SERVICE.map(crew) };
       for (const name in ROADS) {
-        const road = ROADS[name], span = road.to - road.from; let k = 0;
-        road.lanes.forEach((lane, j) => { const way = lane < 0 ? 1 : -1, pace = road.speed * (1 - 0.05 * (j % 3)); for (let i = 0; i < road.each; i++) add({ kind: MIX[name][k++ % MIX[name].length], put: ride, road, way, lane, pace, start: (i + 0.37 * j + 0.3 * rand()) * span / road.each }); });
+        const road = ROADS[name], many = road.lanes.length; let k = 0;
+        for (const way of [1, -1]) { const { count } = road.ways[way], { tables: lanes } = highways()[name][way], first = rand(); for (let i = 0; i < count; i++) { const lane = (i * (many > 2 ? many - 1 : 1) + (i / many | 0)) % many, table = lanes[lane]; add({ kind: MIX[name][k++ % MIX[name].length], put: round, table, way, lane, start: (i + first + 0.16 * (rand() - 0.5)) * table.length / count }); } }
       }
       for (let i = 0; i < FLEET; i++) { const table = tables.planes[i % GATES.length]; add({ kind: 'plane', big: true, way: 1, put: round, table, start: (i + 0.55) * table.length / FLEET, livery: i, quiet: Infinity }); }
       SERVICE.forEach((q, k) => { for (let i = 0; i < q.count; i++) tables.service[k].forEach((table, c) => add({ kind: c ? 'cart' : q.kind, way: 1, put: round, table, start: (q.start + i * q.every / q.count) / TICK })); });
@@ -180,9 +219,10 @@
       },
       movers, extra, untaught: true,
     });
-    me.roads = ROADS;
+    /* The ramps for the scenery: { name, way, out, points: [x, z, height], } from the edge of the road outwards */
+    let ramps = null; me.ramps = () => (ramps ||= Object.entries(highways()).flatMap(([name, ways]) => [1, -1].flatMap(way => { const { line, start, end } = ways[way].paths.at(-1), thin = l => l.filter((_, i) => i % 12 === 0 || i === l.length - 1); return [{ name, way, out: false, points: thin(line.slice(0, start + 80).reverse()) }, { name, way, out: true, points: thin(line.slice(end - 80)) }]; })));
     me.airport = { RUNWAY, GATES, STAND, ARRIVE, LEAVE, GROUND, CROSS: [90, 114, 250, 274] };
     return me;
   } });
-  globalThis.Columbia = { KINDS, ROADS, FORT, TERMINAL, PIER, CRUISE, round, SERVICE };
+  globalThis.Columbia = { KINDS, ROADS, FORT, TERMINAL, PIER, CRUISE, round, ROADS, SERVICE };
 }
