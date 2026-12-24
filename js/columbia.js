@@ -42,15 +42,20 @@ World.sets.columbia = renderer => {
     return Math.max(y - 196 - w, -190 - w * 0.7 - y, isle + w * 0.6);
   };
   const sideAt = alley.spans.flatMap((a, k) => pts.flatMap((p, i) => { if (i % 2 || !(a.d[i] === a.d[i])) return []; const q = Track.point(p.s, a.d[i]); return [[q.x, q.z, p.y]]; }));
+  /* The ramps the traffic comes and goes by, from beside the road to where they are out of sight: { x, y, z, h, out: metres from the edge of the road } */
+  const slips = Track.ramps().map(({ name, way, out, points }) => { const list = points.map(([x, z, y], i) => { const a = points[Math.max(0, i - 1)], b = points[Math.min(points.length - 1, i + 1)], q = nearest(x, z); return { x, y, z, h: Math.atan2(b[0] - a[0], b[1] - a[1]), s: q.s, out: Math.abs(q.y - y) > 3 ? 60 : q.dist - q.half }; }); return { name, way, leaving: out, list }; });
+  const offSlip = (x, z, r) => !slips.some(({ list }) => list.some(p => (p.x - x) ** 2 + (p.z - z) ** 2 < (4.6 + r) ** 2));
   const land = (() => {
-    const X0 = -760, Z0 = -540, CELL = 8, W = 196, H = 140, height = new Float32Array(W * H), dist = new Float32Array(W * H), inland = new Float32Array(W * H);
+    const X0 = -760, Z0 = -540, CELL = 8, W = 196, H = 140, slip = new Float32Array(W * H).fill(99), slipY = new Float32Array(W * H), height = new Float32Array(W * H), dist = new Float32Array(W * H), inland = new Float32Array(W * H);
+    for (const { list } of slips) for (const p of list) if (p.out > 2) for (let j = Math.max(0, Math.ceil((p.z - 20 - Z0) / CELL)); j < H && Z0 + j * CELL < p.z + 20; j++) for (let i = Math.max(0, Math.ceil((p.x - 20 - X0) / CELL)); i < W && X0 + i * CELL < p.x + 20; i++) { const q = j * W + i, away = Math.hypot(X0 + i * CELL - p.x, Z0 + j * CELL - p.z); if (away < slip[q]) { slip[q] = away; slipY[q] = p.y; } }
     for (let j = 0, q = 0; j < H; j++) for (let i = 0; i < W; i++, q++) {
       const x = X0 + i * CELL, z = Z0 + j * CELL, p = nearest(x, z), D = p.dist - p.half, over = bridge(p.s), e = shore(-x, z), w = Math.sin(x * 0.05 + 1) * Math.cos(z * 0.043) + 0.5 * Math.sin(x * 0.11 - z * 0.09);
       const flat = z < -180, base = Math.abs(z) < 90 ? 3.2 + 0.5 * w : flat ? G - 0.32 : 8.4 + 0.5 * w; let y = base;
       if (!over) y = lerp(p.y - 0.35, base + (flat ? 0 : smooth(40, 170, D) * 9 * (z > 300 && x < 260 ? 1 : 0.2)), smooth(12, 46, D));
       y = lerp(-3.5, y, smooth(-7, 9, e)); if (over) y = Math.min(y, p.y - 2.2 + 1.8 * smooth(0, 6, D));
       for (const [a, b, h] of sideAt) if (Math.abs(a - x) < 16 && Math.abs(b - z) < 16) y = Math.min(y, h - 0.5 + 1.2 * smooth(9, 16, Math.hypot(a - x, b - z)));
-      dist[q] = over ? 99 : D; inland[q] = e; height[q] = y - (!over && D < 1 ? 1.1 : 0);
+      if (slip[q] < 20) { const h = slipY[q]; y = Math.min(y, h - 0.55 + 6 * smooth(11.5, 22, slip[q])); if (h < 9.5 && (e > -4 || h < 6) && (!over || h < p.y - 4)) y = Math.max(y, h - 0.55 - 7 * smooth(8, 20, slip[q])); }
+      dist[q] = over || slip[q] < 14 && slipY[q] < p.y - 3 ? 99 : D; inland[q] = e; height[q] = y - (!over && D < 1 ? 1.1 : 0);
     }
     const y = (x, z) => { const fx = Math.max(0, Math.min(W - 1.001, (x - X0) / CELL)), fz = Math.max(0, Math.min(H - 1.001, (z - Z0) / CELL)), i = Math.floor(fx), j = Math.floor(fz), u = fx - i, v = fz - j, q = j * W + i; return lerp(lerp(height[q], height[q + 1], u), lerp(height[q + W], height[q + W + 1], u), v); };
     const P = [], C = [], idx = [], c = new T.Color(), [grass, lush, moss, rock, pave] = ['#5f9a55', '#7cb15f', '#477a4c', '#8c8f8b', '#a9b0b2'].map(col);
@@ -163,9 +168,9 @@ World.sets.columbia = renderer => {
     for (const [kind, a, b] of [['street', 0, 320], ['sr14', 320, 1000], ['i205', 1000, 1478], ['street', 1478, 1622], ['apron', 1622, 2205], ['street', 2205, 2345], ['i5', 2345, 2812], ['street', 2812, L]]) for (let s = a; s < b - 1; s += 160) stripMesh(o => strip(o, s, Math.min(b, s + 160), full, 0, 8, (f, q) => [f, q / 24]), skin(kind));
     const chequer = texture(canvas(1024, 192, (g, w, h) => { for (let i = 0; i < 20; i++) for (let j = 0; j < 4; j++) { g.fillStyle = (i + j) % 2 ? '#f6fbff' : '#17303c'; g.fillRect(i * w / 20, j * h / 4, w / 20 + 1, h / 4 + 1); } }), renderer);
     stripMesh(o => strip(o, 0, 6, full, 0.03, 6, (f, s, t) => [f, t]), wet(new T.MeshLambertMaterial({ map: chequer, ...decal }), 0.6));
-    // ramps on and off the busy roads
-    const ramp = wet(new T.MeshLambertMaterial({ color: '#525d6a' }));
-    for (const k in Track.roads) { const r = Track.roads[k]; for (const [a, b] of [[r.from - 12, r.from + r.merge], [r.to - r.merge, r.to + 12]]) for (const e of [-1, 1]) stripMesh(o => strip(o, a, b, c => e > 0 ? [c.half + 13, c.half - 0.2] : [-c.half + 0.2, -c.half - 13], -0.04, 1, (f, s, t) => [f, t]), ramp); }
+    // ramps on and off the busy roads, all in one
+    const lane = texture(canvas(128, 256, (g, w, h) => { g.fillStyle = '#4d5966'; g.fillRect(0, 0, w, h); for (let i = 0; i < 500; i++) { g.fillStyle = i % 2 ? 'rgba(235,245,255,.06)' : 'rgba(20,30,50,.07)'; g.fillRect(rnd(0, w), rnd(0, h - 5), rnd(1, 4), rnd(2, 5)); } g.fillStyle = '#f6fbff'; g.fillRect(w * 0.925, 0, 3, h); g.fillStyle = '#ffc93a'; g.fillRect(w * 0.055, 0, 3, h); }), renderer, true);
+    stripMesh(o => slips.forEach(({ list, leaving }) => { let long = 0; const base = o.pos.length / 3; list.forEach((p, i) => { if (i) long += Math.hypot(p.x - list[i - 1].x, p.z - list[i - 1].z); for (const e of [1, -1]) { const x = p.x + Math.cos(p.h) * 4.6 * e, z = p.z - Math.sin(p.h) * 4.6 * e, q = p.out < 8 && nearest(x, z); o.pos.push(x, q ? (q.dist < q.half + 0.2 ? q.y - 0.7 : lerp(q.y - 0.05, p.y, smooth(1, 6, q.dist - q.half))) : p.y, z); o.nor.push(0, 1, 0); o.uv.push(e > 0 === leaving ? 0 : 1, long / 18); } if (i) { const q = base + i * 2; o.idx.push(q - 2, q - 1, q, q, q - 1, q + 1); } }); }), wet(new T.MeshLambertMaterial({ map: lane })));
     const glow = new T.ShaderMaterial({ uniforms: { time }, transparent: true, depthWrite: false, ...decal,
       vertexShader: 'varying vec2 v; void main(){ v = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
       fragmentShader: `varying vec2 v; uniform float time; void main(){ vec2 p = (v - .5) * vec2(6.8, 7.), q = abs(p) - vec2(2.6, 2.7); float edge = length(max(q, 0.)) + min(max(q.x, q.y), 0.) - .7, aa = fwidth(edge) + .02;
@@ -202,6 +207,8 @@ World.sets.columbia = renderer => {
     sr14: [[0, -0.1, '#7d8890'], [0, 0.35, '#e3eaee'], [0, 0.95, '#b9c4ca'], [0.35, 0.95, '#7d8890'], [0.35, -0.2, '#6f9a5c'], [4.5, -0.9]],
     i205: [[0, -0.1, '#aeb6ba'], [0.25, 0.45, '#dfe4e6'], [0.4, 1.05, '#eef1f2'], [0.8, 1.05, CONCRETE], [0.8, -0.9, '#a9b1b5'], [-6, -1.7, '#98a1a6'], [-9, -6, '#7f898f'], [-22, -6]],
     apron: [[0, -0.1, '#e8683c'], [0, 0.8, '#f8f4ec'], [0.6, 0.8, '#e8683c'], [0.6, -0.4]],
+    gate: [[-0.5, 0.02, '#e8453c'], [-0.5, 0.05, '#e8453c'], [0.3, 0.05, '#e8453c'], [0.3, -0.1]],
+    slip: [[0, -0.1, '#8f9aa2'], [0, 0.7, '#dfe6e8'], [0.35, 0.7, '#8f9aa2'], [0.35, -1.7]],
     flush: [[0, -0.1, '#ffc93a'], [0, 0.07, '#ffc93a'], [0.6, 0.07, '#ffc93a'], [0.6, -0.4]],
     i5: [[0, -0.1, '#7d8890'], [0, 0.95, '#8fc7a6'], [0.35, 0.95, STEEL], [0.35, -1.4, STEEL2], [-20, -1.9]],
     fort: [[0, -0.1, '#7a5a40'], [0, 1.15, '#a98058'], [0.4, 1.15, '#7a5a40'], [0.4, -0.5]],
@@ -211,27 +218,28 @@ World.sets.columbia = renderer => {
   const kindAt = s => inside([318, 1002], s) ? 'sr14' : inside([1002, 1478], s) ? 'i205' : inside([1600, 2235], s) ? 'apron' : inside([2360, 2800], s) ? 'i5' : 'street';
   const crossing = (p, side) => { const x = -Track.point(p.s, side * p.half).x; return side > 0 ? airport.GATES.some(g => Math.abs(g - x) < 5) || airport.CROSS.some(g => Math.abs(g - x) < 3.4) : Math.abs(x - 350) < 9 || Math.abs(x + 160) < 9; };
   const mouth = (i, side) => { if (side < 0) return false; const d = alley.d[i]; return d === d && d + wide > pts[i].half + 0.3 && d - wide < pts[i].half + 1; };
-  const door = s => Object.values(Track.roads).some(r => inside([r.from - 6, r.from + r.merge * 0.6], s) || inside([r.to - r.merge * 0.6, r.to + 6], s));
+  const door = (p, side) => { const q = Track.point(p.s, side * p.half); return slips.some(({ list }) => list.some(o => o.out < 14 && Math.abs(o.y - q.y) < 3 && (o.x - q.x) ** 2 + (o.z - q.z) ** 2 < 30)); };
   const face = new T.Color();
   function edging(b, ends, off, side, form, i) {
     for (let k = 0; k + 1 < form.length; k++) {
-      const [d0, y0, c] = form[k], [d1, y1] = form[k + 1], len = Math.hypot(d1 - d0, y1 - y0), nd = -(y1 - y0) / len * side, ny = (d1 - d0) / len, q = b.size; face.set(c); if (form === EDGES.apron && i % 4 < 2 && k < 2) face.set(k ? '#e8683c' : '#f8f4ec'); else face.multiplyScalar(i % 4 < 2 ? 1 : 0.92);
+      const [d0, y0, c] = form[k], [d1, y1] = form[k + 1], len = Math.hypot(d1 - d0, y1 - y0), nd = -(y1 - y0) / len * side, ny = (d1 - d0) / len, q = b.size; face.set(c); if (form === EDGES.apron && i % 4 < 2 && k < 2) face.set(k ? '#e8683c' : '#f8f4ec'); else if (form === EDGES.gate && i % 2) face.set('#f8f4ec'); else face.multiplyScalar(i % 4 < 2 ? 1 : 0.92);
       for (const p of ends) { const cs = Math.cos(p.h), sn = Math.sin(p.h), e = off(p); for (const [d, y] of [[(e + d0) * side, y0], [(e + d1) * side, y1]]) b.vertex(p.x + cs * d, p.y + y, p.z - sn * d, cs * nd, ny, -sn * nd, face); }
       if (side > 0) b.idx.push(q, q + 2, q + 1, q + 1, q + 2, q + 3); else b.idx.push(q, q + 1, q + 2, q + 1, q + 3, q + 2);
     }
   }
-  for (let i = 0; i < N; i++) for (const side of [1, -1]) { const p = pts[i], kind = kindAt(p.s); if (mouth(i, side) || door(p.s)) continue; let form = EDGES[kind]; const d = alley.d[i]; if (side > 0 && kind === 'street' && d === d) form = form.slice(0, 4); if (kind === 'sr14' && side > 0 && d === d) form = form.slice(0, 5); if (kind === 'apron' && crossing(p, side)) form = EDGES.flush; edging(at(near, p.s), [p, pts[(i + 1) % N]], q => q.half, side, form, i); }
+  for (let i = 0; i < N; i++) for (const side of [1, -1]) { const p = pts[i], kind = kindAt(p.s); if (mouth(i, side)) continue; let form = door(p, side) ? EDGES.gate : EDGES[kind]; const d = alley.d[i]; if (side > 0 && kind === 'street' && d === d) form = form.slice(0, 4); if (kind === 'sr14' && side > 0 && d === d) form = form.slice(0, 5); if (kind === 'apron' && crossing(p, side)) form = EDGES.flush; if (form === EDGES.sr14) { const q = Track.point(p.s, side * (p.half + 3)); if (!offSlip(q.x, q.z, 4)) form = form.slice(0, 5); } edging(at(near, p.s), [p, pts[(i + 1) % N]], q => q.half, side, form, i); }
   lanes.forEach((lane, k) => { for (let i = 1; i < lane.length; i++) if (lane[i].apart) for (const side of [1, -1]) edging(at(near, lane[i].s), [lane[i - 1], lane[i]], () => wide, side, EDGES[['fort', 'hall', 'pier'][k]], i); });
 
-  /* Where the traffic comes from and goes to: concrete underpasses beside the road */
-  for (const k in Track.roads) for (const [s, way] of [[Track.roads[k].from, 1], [Track.roads[k].to, -1]]) for (const e of [-1, 1]) {
-    const c = Track.at(s), p = Track.point(s, e * (c.half + 8)), o = new Batch(), z = -way;
-    for (const x of [-5.6, 5.6]) o.box(CONCRETE, [x, 2.6, z * 8], [1.4, 8, 17]); o.box(CONCRETE, [0, 7.2, z * 8], [12.6, 1.7, 17]).box('#1b242b', [0, 2.6, z * 5], [10, 7.8, 0.4]).box('#e8edf0', [0, 8.3, z * 0.2], [12.8, 0.8, 0.5]).box('#6f9a5c', [0, 8.2, z * 9], [12.4, 0.7, 15]); for (let i = 0; i < 4; i++) o.ball(i % 2 ? '#5f9a55' : '#4a8450', [-4.5 + i * 3, 8.9, z * (5 + (i * 5) % 9)], [1.9, 1.3, 1.9], 7, 5);
-    at(near, s).stamp(o, p.x, p.y, p.z, c.h); const q = Track.point(s - way * 9, e * (c.half + 8)); claim(q.x, q.z, 12); claim(p.x, p.z, 9); for (const x of [-3, 3]) { const l = new Batch().box('#ffe9b0', [x, 6.2, z * 0.4], [1.6, 0.25, 0.3]); at(bright, s).stamp(l, p.x, p.y, p.z, c.h); }
+  /* The ramps' own rails, and the street bridges they disappear under */
+  for (const { list, name, way, leaving } of slips) {
+    let last = null; list.forEach((p, i) => { if (i % 2 && i < list.length - 1) return; if (last && last.out > 5.4 && p.out > 5.4) for (const side of [1, -1]) edging(at(far, p.s), [last, p], () => 4.6, side, EDGES.slip, i); last = p; if (i % 3 === 0 && p.out > 2) claim(p.x, p.z, 6.5); });
+    let k = list.length - 1, gone = 0; const end = list[k]; while (k > 1 && gone < 14) { gone += Math.hypot(list[k].x - list[k - 1].x, list[k].z - list[k - 1].z); k--; } const p = list[k], turn = Math.atan2(end.x - p.x, end.z - p.z), o = new Batch(), W = !leaving && (name === 'i205' && way > 0 || name === 'i5' && way < 0) ? 14 : 34;      // z grows away from the road
+    for (const x of [-6.2, 6.2]) o.box(CONCRETE, [x, 2.4, 8], [1.6, 8.4, 17]);  if (W > 20) for (const x of [-11.8, 11.8]) o.box(CONCRETE, [x, 3.4, 1.4], [10, 6.4, 1.2]); o.box(CONCRETE, [0, 7.3, 8], [14, 1.7, 17]).box('#1b242b', [0, 2.6, 4.5], [11, 8, 0.4]).box('#e8edf0', [0, 8.5, -0.3], [W, 0.9, 0.5]).box('#6d7a86', [0, 8.2, 8], [W, 0.3, 15]).box('#e8edf0', [0, 8.5, 16.4], [W, 0.9, 0.5]); for (let i = 0; i < 4; i++) o.ball(i % 2 ? '#5f9a55' : '#4a8450', [(i < 2 ? -1 : 1) * ((W > 20 ? 11 : 9.5) + i % 2 * 4), W > 20 ? 5.4 : 2.5, -0.4], [3, 2.6, 2.2], 7, 5);
+    at(near, p.s).stamp(o, p.x, p.y, p.z, turn); claim(p.x + Math.sin(turn) * 8, p.z + Math.cos(turn) * 8, 17); const l = new Batch(); for (const x of [-3, 3]) l.box('#ffe9b0', [x, 6.3, 0.2], [1.6, 0.25, 0.3]); at(bright, p.s).stamp(l, p.x, p.y, p.z, turn);
   }
 
   /* ---------- lamps and signs ---------- */
-  const lampAt = (s, e, gap, tall, arm, tone = STEEL2) => { const c = Track.at(s), p = Track.point(s, e * (c.half + gap)); if (mouth(c.i, e) || door(s) || !offLane(p.x, p.z, 0.8)) return; const o = new Batch().cyl(tone, [0, tall / 2, 0], 0.16, tall, { top: 0.6, sides: 6 }).box(tone, [-e * arm / 2, tall, 0], [arm, 0.16, 0.18]), l = new Batch().box(LAMP, [-e * arm, tall - 0.12, 0], [1, 0.2, 0.4]); at(minor, s).stamp(o, p.x, p.y, p.z, p.h); at(bright, s).stamp(l, p.x, p.y, p.z, p.h); const q = Track.point(s, e * (c.half + gap - arm)); halo(q.x, p.y + tall - 0.2, q.z, 4.2); claim(p.x, p.z, 0.8); };
+  const lampAt = (s, e, gap, tall, arm, tone = STEEL2) => { const c = Track.at(s), p = Track.point(s, e * (c.half + gap)); if (mouth(c.i, e) || !offSlip(p.x, p.z, 1.2) || !offLane(p.x, p.z, 0.8)) return; const o = new Batch().cyl(tone, [0, tall / 2, 0], 0.16, tall, { top: 0.6, sides: 6 }).box(tone, [-e * arm / 2, tall, 0], [arm, 0.16, 0.18]), l = new Batch().box(LAMP, [-e * arm, tall - 0.12, 0], [1, 0.2, 0.4]); at(minor, s).stamp(o, p.x, p.y, p.z, p.h); at(bright, s).stamp(l, p.x, p.y, p.z, p.h); const q = Track.point(s, e * (c.half + gap - arm)); halo(q.x, p.y + tall - 0.2, q.z, 4.2); claim(p.x, p.z, 0.8); };
   for (let s = 1064, i = 0; s < 1440; s += 34, i++) for (const e of [-1, 1]) lampAt(s, e, 0.6, 9.5, 3, '#8d989e'); for (let s = 350; s < 960; s += 52) lampAt(s, -1, 1.2, 9, 3, '#8d989e');
   const post = new Batch().cyl('#24403f', [0, 2.3, 0], 0.12, 4.6, { sides: 6 }).cyl('#24403f', [0, 0.35, 0], 0.32, 0.7, { top: 0.5, sides: 6 }).box('#24403f', [0, 3.6, 0], [1.9, 0.09, 0.09]), globe = new Batch().ball(LAMP, [0, 4.85, 0], 0.42, 8, 6); for (const e of [-1, 1]) post.ball('#e0559a', [e * 0.95, 3.1, 0], [0.5, 0.42, 0.5], 7, 5).ball('#5fae5a', [e * 0.95, 2.8, 0], [0.45, 0.35, 0.45], 6, 4);
   for (const [a, b] of [[8, 318], [2850, L - 4]]) for (let s = a, i = 0; s < b; s += 15, i++) { const e = i % 2 ? 1 : -1, c = Track.at(s), p = Track.point(s, e * (c.half + 1.6)); if (!offLane(p.x, p.z, 1) || nearest(p.x, p.z).dist < c.half + 1.2) continue; at(minor, s).stamp(post, p.x, p.y + 0.1, p.z, p.h); at(bright, s).stamp(globe, p.x, p.y + 0.1, p.z, p.h); halo(p.x, p.y + 4.95, p.z, 3); claim(p.x, p.z, 1); }
@@ -241,7 +249,7 @@ World.sets.columbia = renderer => {
   }
   gantry(306, [['sr14', -5.5]]); gantry(940, [['i205', -7.4], ['pdx', 7.4]]); gantry(1492, [['pdx', -6]]); gantry(2340, [['i5', -6.6]]);
   const board = (s, d, name, w = 9) => { const p = Track.point(s, d), o = new Batch(), y = 4.4; for (const x of [-w * 0.35, w * 0.35]) o.cyl('#8d989e', [x, y / 2 - 1, 0.25], 0.18, y + 2.4, { sides: 6 }); o.box('#66727a', [0, y + 0.8, 0.12], [w + 0.2, w / 2 + 0.2, 0.2]); at(near, s).stamp(o, p.x, p.y, p.z, p.h); sign(p.x - Math.sin(p.h) * 0.04, p.y + y + 0.8, p.z - Math.cos(p.h) * 0.04, p.h, w, w / 2, name); claim(p.x, p.z, 4); };
-  board(1512, -21, 'oregon', 11); board(2836, -20, 'washington', 11); board(350, 21.5, 'fort', 9); board(2816, 20, 'center', 9);
+  board(1512, -21, 'oregon', 11); board(2836, -20, 'washington', 11); board(350, 21.5, 'fort', 9);
   { // the start
     const c = Track.at(0), o = new Batch(), x = c.half + 1.6; for (const e of [-1, 1]) o.box('#a5563f', [e * x, 5.4, 0], [1.7, 10.8, 1.7]).box('#f0e6d6', [e * x, 11, 0], [2.2, 0.6, 2.2]).box('#f0e6d6', [e * x, 0.5, 0], [2.2, 1, 2.2]); o.box('#0d4a5c', [0, 9.6, 0], [x * 2, 2.9, 0.8]); at(near, 0).stamp(o, c.x, c.y, c.z, c.h); for (const f of [0, Math.PI]) sign(c.x - Math.sin(c.h + f) * 0.46, c.y + 9.6, c.z - Math.cos(c.h + f) * 0.46, c.h + f, x * 2 - 1.8, 2.5, 'start');
   }
@@ -421,14 +429,14 @@ World.sets.columbia = renderer => {
     fuel(P) { P.cyl('#eef1f2', [0, 2.15, -1.2], 1.35, 1.35, 5.8, [Math.PI / 2, 0, 0], 16).box('#e8683c', [0, 2.15, -1.2], [2.78, 0.4, 5.6], 0.08).box('#2f8a6a', [0, 1.8, 3], [2.8, 2.2, 2.2], 0.36).box(GLASS, [0, 2.25, 4], [2.4, 0.8, 0.3], 0.1).box('#4a565e', [0, 0.85, -0.4], [2.4, 0.4, 7.6], 0.05); P.ball('#ff8a2f', [0, 3.1, 3], 0.26); return [1.15, 2.9, -2.8, 0.62]; },
     follow(P) { P.box('#ffc93a', [0, 1, 0], [2.5, 1, 4.9], 0.32).box(GLASS, [0, 1.8, -0.2], [2.2, 0.95, 2.6], 0.3).box('#2c3840', [0, 2.75, -0.7], [2.3, 0.85, 0.3], 0.06).box('#ffd98f', [0, 2.75, -0.88], [2, 0.55, 0.1], 0.02).ball('#ff8a2f', [0, 2.45, 0.5], 0.26); for (let i = 0; i < 4; i++) P.box('#2c3840', [1.27, 1, -1.8 + i * 1.2], [0.04, 0.6, 0.6], 0.01).box('#2c3840', [-1.27, 1, -1.8 + i * 1.2], [0.04, 0.6, 0.6], 0.01); return [0.95, 1.5, -1.5, 0.52]; },
   };
-  /* Turn signals of whatever works at the airport: where its lamps are on one side, [out, up, ahead of the middle] */
-  const AIRSIDE = { tug: 1, cart: 1, fuel: 1, follow: 1 }, BLINK = { plane: [[12.75, 4.45, -2.9], [2.3, 3.6, 8.6], [2, 4.2, -8.4]] };
-  for (const k in AIRSIDE) { const [long, wideness] = Columbia.KINDS[k]; BLINK[k] = [1, -1].map(f => [wideness / 2 + 0.12, 1.3, f * (long / 2 - 0.2)]); }
+  /* Turn signals: where its lamps are on one side, [out, up, ahead of the middle] */
+  const LAMPED = { hatch: 1, wagon: 1, pickup: 1, van: 1, bus: 1, semi: 1, tug: 1, cart: 1, fuel: 1, follow: 1 }, BLINK = { plane: [[12.75, 4.45, -2.9], [2.3, 3.6, 8.6], [2, 4.2, -8.4]] };
+  for (const k in LAMPED) { const [long, wideness] = Columbia.KINDS[k]; BLINK[k] = [1, -1].map(f => [wideness / 2 + 0.12, 1.3, f * (long / 2 - 0.2)]); }
   function vehicle(kind, c, n) {
     const P = plain(new Kit.Parts()), [track, front, rear, r] = SHAPES[kind](P, c, n), [long, wideness] = Columbia.KINDS[kind];
     for (const z of [front, rear]) for (const e of [-1, 1]) P.cyl('#262c34', [e * track, r, z], r, r, 0.5, [0, 0, Math.PI / 2], 12).cyl('#c3cacd', [e * (track + 0.24), r, z], r * 0.5, r * 0.5, 0.1, [0, 0, Math.PI / 2], 8);
     if (kind !== 'cart') for (const e of [-1, 1]) P.box('#ff3040', [e * wideness * 0.36, 1.25, -long / 2 + 0.06], [0.55, 0.36, 0.16], 0.05).ball('#fff6d0', [e * wideness * 0.34, 1.1, long / 2 - 0.08], [0.32, 0.28, 0.16]);
-    if (AIRSIDE[kind]) for (const e of [-1, 1]) for (const f of [-1, 1]) P.add(new T.BoxGeometry(0.34, 0.3, 0.34), '#ff9a1f', [e * (wideness / 2 - 0.04), 1.3, f * (long / 2 - 0.2)]);
+    if (LAMPED[kind]) for (const e of [-1, 1]) for (const f of [-1, 1]) P.add(new T.BoxGeometry(0.34, 0.3, 0.34), '#ff9a1f', [e * (wideness / 2 - 0.04), 1.3, f * (long / 2 - 0.2)]);
     return P.build();
   }
   function plane(n) {
@@ -442,8 +450,8 @@ World.sets.columbia = renderer => {
     for (const e of [-1, 1]) for (const [x, h, z] of BLINK.plane) P.add(new T.BoxGeometry(0.4, 0.4, 0.5), '#ff9a1f', [e * (x - 0.15), h, z]); const g = P.build(), Q = new Kit.Parts(); for (const [x, z] of [[0, 9], [-1.9, -1.6], [1.9, -1.6]]) { Q.cyl('#8d989e', [x, 1.5, z], 0.16, 0.16, 2.4, [0, 0, 0], 8); for (const e of [-1, 1]) Q.cyl('#262c34', [x + e * 0.34, 0.6, z], 0.6, 0.6, 0.4, [0, 0, Math.PI / 2], 12); }
     const gear = Q.build(); g.add(gear); g.userData.gear = gear; return g;
   }
-  const LAMPS = 190, beam = new T.InstancedMesh(new T.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), new T.MeshBasicMaterial({ map: texture(canvas(64, 64, g => { const c = g.createRadialGradient(32, 32, 0, 32, 32, 32); c.addColorStop(0, 'rgba(255,255,255,1)'); c.addColorStop(0.4, 'rgba(255,255,255,.42)'); c.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = c; g.fillRect(0, 0, 64, 64); }), renderer), transparent: true, opacity: 0.5, depthWrite: false, blending: T.AdditiveBlending, fog: false, ...decal }), LAMPS); beam.frustumCulled = false; beam.raycast = () => {}; group.add(beam);
-  const FLASHES = 96, flashAt = new T.BufferAttribute(new Float32Array(FLASHES * 4), 4).setUsage(T.DynamicDrawUsage), flashes = (() => {       // [x, y, z, size]
+  const LAMPS = 260, beam = new T.InstancedMesh(new T.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), new T.MeshBasicMaterial({ map: texture(canvas(64, 64, g => { const c = g.createRadialGradient(32, 32, 0, 32, 32, 32); c.addColorStop(0, 'rgba(255,255,255,1)'); c.addColorStop(0.4, 'rgba(255,255,255,.42)'); c.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = c; g.fillRect(0, 0, 64, 64); }), renderer), transparent: true, opacity: 0.5, depthWrite: false, blending: T.AdditiveBlending, fog: false, ...decal }), LAMPS); beam.frustumCulled = false; beam.raycast = () => {}; group.add(beam);
+  const FLASHES = 160, flashAt = new T.BufferAttribute(new Float32Array(FLASHES * 4), 4).setUsage(T.DynamicDrawUsage), flashes = (() => {       // [x, y, z, size]
     const g = new T.BufferGeometry(); g.setAttribute('position', flashAt);
     const o = new T.Points(g, new T.ShaderMaterial({ uniforms: { screen }, transparent: true, depthWrite: false,
       vertexShader: 'uniform float screen; attribute vec4 position4; void main(){ vec4 p = modelViewMatrix * vec4(position4.xyz, 1.); p.xyz *= 1. - .5 / max(1., -p.z); gl_PointSize = clamp(position4.w * screen * 1.3 / max(-p.z, 1.), 7. * screen / 540., screen * .4); gl_Position = projectionMatrix * p; }',
@@ -460,12 +468,12 @@ World.sets.columbia = renderer => {
       let o = live[i]; if (!o || o.userData.key !== key) { if (o) group.remove(o); const src = models[key] ||= car.kind === 'plane' ? plane(car.livery) : vehicle(car.kind, set && set[car.id % set.length], car.id % 3); o = live[i] = car.kind === 'plane' ? src : src.clone(); o.userData = { ...src.userData, key, meshes: [] }; o.traverse(m => m.isMesh && o.userData.meshes.push(m)); o.rotation.order = 'YXZ'; group.add(o); }
       const p = Traffic.put(car, now, where), away = focus ? Math.hypot(p.x - focus.x, p.z - focus.z) : 0, jet = car.kind === 'plane', blown = car.toss > 0 && car.wreck ? Math.min(1, (Race.K.WRECK - car.toss) / Traffic.gone) : 0, u = car.toss > 0 && !car.wreck ? 1 - car.toss / Race.K.TOSS : 0;
       o.visible = away < (jet ? 700 : 360) && blown < 1; if (!o.visible) return; const detail = away < (jet ? 110 : 62); if (o.userData.detail !== detail) { o.userData.detail = detail; for (const m of o.userData.meshes) if (m.userData.outline) m.visible = detail; else m.castShadow = detail; }
-      if (jet && p.air < 1) flash(car, p, u > 0 ? 26 * u * (1 - u) : 0, away); else if (AIRSIDE[car.kind] && !(car.toss > 0)) flash(car, p, 0, away);
+      if (jet && p.air < 1) flash(car, p, u > 0 ? 26 * u * (1 - u) : 0, away); else if (LAMPED[car.kind] && !(car.toss > 0)) flash(car, p, 0, away);
       if (jet) {                                                   // whatever hits it on the ground makes it hop
         const hop = u > 0 ? 26 * u * (1 - u) : 0, bank = p.air > 1 ? -Math.max(-0.42, Math.min(0.42, p.turn * 1.2)) : 0, flare = p.air > 1 ? -p.climb * 0.7 - 0.05 : 0; o.position.set(p.x, p.y + hop, p.z); o.rotation.set(flare, p.h, bank + (hop ? 0.16 * Math.sin(u * 25) : 0)); o.userData.gear.visible = p.air < 26;
         const s = Math.sin(p.h), c = Math.cos(p.h); if (Math.sin(t * 5 + i * 2) > 0.75) { light(p.x - s * 1, p.y + 7.2 + hop, p.z - c * 1, p.h, 5, 5, RED); for (const e of [-1, 1]) light(p.x + c * 12.5 * e - s * 3, p.y + 4.6 + hop, p.z - s * 12.5 * e - c * 3, p.h, 4, 4, STROBE); } if (p.air < 1 && p.speed > 0.5) light(p.x + s * 22, p.y + 0.12, p.z + c * 22, p.h, 10, 22, WARM); return;
       }
-      const slope = Math.atan2(Track.at(p.s + 3).y - Track.at(p.s - 3).y, 6) * Math.cos(p.h - Track.at(p.s).h); o.position.set(p.x, p.y + 34 * u * (1 - u), p.z); o.rotation.set(-slope - u * TAU * 2, p.h, 0); if (blown > 0) { o.position.y += 40 * blown * (1 - blown * 0.8); o.rotation.set(-blown * 7, p.h + blown * 5, blown * 4); } o.scale.setScalar(1 - blown ** 3 || 0.001);
+      const slope = p.climb; o.position.set(p.x, p.y + 34 * u * (1 - u), p.z); o.rotation.set(-slope - u * TAU * 2, p.h, 0); if (blown > 0) { o.position.y += 40 * blown * (1 - blown * 0.8); o.rotation.set(-blown * 7, p.h + blown * 5, blown * 4); } o.scale.setScalar(1 - blown ** 3 || 0.001);
       if (away > 190 || car.toss > 0 || car.kind === 'cart') return; const s = Math.sin(p.h), c = Math.cos(p.h), tail = car.long / 2 + 2.6, nose = car.long / 2 + 5.5;
       light(p.x - s * tail, p.y + 0.1 - Math.sin(slope) * tail, p.z - c * tail, p.h, car.wide * 1.1, 6.5, RED, -slope); light(p.x + s * nose, p.y + 0.1 + Math.sin(slope) * nose, p.z + c * nose, p.h, car.wide * 1.3, 11, WARM, -slope); if ((car.kind === 'tug' || car.kind === 'fuel' || car.kind === 'follow') && Math.sin(t * 7 + i) > 0.2) light(p.x, p.y + 3.1, p.z, p.h, 5, 5, AMBER);
     });
