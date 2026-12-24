@@ -239,7 +239,7 @@ World.sets.columbia = renderer => {
   }
   gantry(306, [['sr14', -5.5]]); gantry(940, [['i205', -7.4], ['pdx', 7.4]]); gantry(1492, [['pdx', -6]]); gantry(2340, [['i5', -6.6]]);
   const board = (s, d, name, w = 9) => { const p = Track.point(s, d), o = new Batch(), y = 4.4; for (const x of [-w * 0.35, w * 0.35]) o.cyl('#8d989e', [x, y / 2 - 1, 0.25], 0.18, y + 2.4, { sides: 6 }); o.box('#66727a', [0, y + 0.8, 0.12], [w + 0.2, w / 2 + 0.2, 0.2]); at(near, s).stamp(o, p.x, p.y, p.z, p.h); sign(p.x - Math.sin(p.h) * 0.04, p.y + y + 0.8, p.z - Math.cos(p.h) * 0.04, p.h, w, w / 2, name); claim(p.x, p.z, 4); };
-  board(1512, -21, 'oregon', 11); board(2836, -20, 'washington', 11); board(378, 20.5, 'fort', 9); board(2816, 20, 'center', 9);
+  board(1512, -21, 'oregon', 11); board(2836, -20, 'washington', 11); board(350, 21.5, 'fort', 9); board(2816, 20, 'center', 9);
   { // the start
     const c = Track.at(0), o = new Batch(), x = c.half + 1.6; for (const e of [-1, 1]) o.box('#a5563f', [e * x, 5.4, 0], [1.7, 10.8, 1.7]).box('#f0e6d6', [e * x, 11, 0], [2.2, 0.6, 2.2]).box('#f0e6d6', [e * x, 0.5, 0], [2.2, 1, 2.2]); o.box('#0d4a5c', [0, 9.6, 0], [x * 2, 2.9, 0.8]); at(near, 0).stamp(o, c.x, c.y, c.z, c.h); for (const f of [0, Math.PI]) sign(c.x - Math.sin(c.h + f) * 0.46, c.y + 9.6, c.z - Math.cos(c.h + f) * 0.46, c.h + f, x * 2 - 1.8, 2.5, 'start');
   }
