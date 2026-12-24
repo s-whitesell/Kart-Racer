@@ -12,8 +12,9 @@
   const linear = keys => s => { let k = 1; while (k < keys.length - 1 && keys[k][0] < s) k++; const [a, p] = keys[k - 1], [b, q] = keys[k], t = Math.max(0, Math.min(1, (s - a) / (b - a))); return p + (q - p) * t; };
 
   /* ---------- the city ---------- */
-  const BLOCK = 60, STREET = 20, STEP = (BLOCK + STREET) / Math.SQRT2, TIP = BLOCK / Math.SQRT2, CUT = 8 / Math.SQRT2, EDGE = 64;      // sides of a block and width of a street; from a crossing to the next corner; from the middle of a block to its corners; how much of those is cut off; where the city ends
-  const NODES = [0, 1, 2, 3, 4].map(k => 95 + 2 * STEP * k), MIDS = NODES.slice(0, 4).map(s => s + STEP), PARK = 1;
+  /* Sized for people at 150cc: a kart at full speed turns with a radius of about 40 m, and a normal line round these corners has one of about 50 */
+  const BLOCK = 80, STREET = 30, STEP = (BLOCK + STREET) / Math.SQRT2, TIP = BLOCK / Math.SQRT2, CUT = 24 / Math.SQRT2, EDGE = STEP + STREET / Math.SQRT2 - 12;      // sides of a block and width of a street; from a crossing to the next corner; from the middle of a block to its corners; how much of those is cut off; where the city ends
+  const NODES = [0, 1, 2, 3, 4].map(k => 95 + 2 * STEP * k), MIDS = NODES.slice(0, 4).map(s => s + STEP), PARK = 1, POOL = 10;                  // POOL: radius of the fountain
   /* A block of the grid with its middle at s, d: pointed fore and aft, with the corners at either side cut off */
   const square = (s, d) => { const side = e => [[s - TIP, d], [s - CUT, d + e * (TIP - CUT)], [s + CUT, d + e * (TIP - CUT)], [s + TIP, d]]; return { up: side(1), down: side(-1) }; };
   /* The ones at the city's edge, as far as they can be seen from the streets */
@@ -21,15 +22,15 @@
   const grove = (s, e) => { const near = TIP - CUT - 14, a = [s - TIP + near, e * near], b = [s + TIP - near, e * near], far = [a, [s - CUT, e * (TIP - CUT)], [s + CUT, e * (TIP - CUT)], b]; return { kind: 'grove', ...(e > 0 ? { up: far, down: [a, b] } : { up: [a, b], down: far }) }; };
   const round = (kind, s, d, r) => { const side = e => [[s - r * 1.2, d], [s - r * 0.5, d + e * r * 0.92], [s + r * 0.5, d + e * r * 0.92], [s + r * 1.2, d]]; return { kind, up: side(1), down: side(-1) }; };
   const CITY = [
-    ...MIDS.flatMap((s, k) => (k === PARK ? [round('fountain', s, 0, 5), grove(s, 1), grove(s, -1)] : [{ kind: 'block', n: k, ...square(s, 0) }])),
+    ...MIDS.flatMap((s, k) => (k === PARK ? [round('fountain', s, 0, POOL), grove(s, 1), grove(s, -1)] : [{ kind: 'block', n: k, ...square(s, 0) }])),
     ...[1, 2, 3].flatMap(k => [1, -1].map(e => ({ kind: 'outer', n: k, e, ...outer(NODES[k], e) }))),
   ];
   const away = (k, u, e, side = 0) => [NODES[k] + u - e * side * 0.7, e * u + side * 0.7, e * DIAGONAL], back = (k, u, e) => [MIDS[k] + u, e * (STEP - u), -e * DIAGONAL];      // in the street leaving crossing k on side e, u metres of the lap on; and in the one that leads to the next crossing
   /* Two one-way streets with cars, each straight across the city through one crossing: which one, and to which side they go. spare: the car that is left out, as it would meet everybody at once just after the start */
-  const CARS = [{ node: 1, to: 1, kinds: ['taxi', 'wagon', 'taxi', 'van'], spare: 0 }, { node: 3, to: -1, kinds: ['taxi', 'bus', 'wagon', 'taxi'], spare: 3 }], PACE = 12, OUT = 34, LANE = 5;
+  const CARS = [{ node: 1, to: 1, kinds: ['taxi', 'wagon', 'taxi', 'van'], spare: 0 }, { node: 3, to: -1, kinds: ['taxi', 'bus', 'wagon', 'taxi'], spare: 3 }], PACE = 12, OUT = 34, LANE = 8;
 
   /* ---------- the farms ---------- */
-  const FROM = 2180, LONG = 763, B = 36, C = 108;                  // where the farmland begins, how long it is; the second and the third farm lie this much further on than the first plan had them
+  const FROM = 2398, LONG = 763, B = 36, C = 108;                  // where the farmland begins, how long it is; the second and the third farm lie this much further on than the first plan had them
   const at = u => FROM + u, isle = (kind, up, down, by = 0) => ({ kind, up: up.map(([u, d]) => [at(u + by), d]), down: down.map(([u, d]) => [at(u + by), d]) });
   const FARMS = [
     isle('paddock', [[36, 10], [70, 28], [128, 28], [148, 12]], [[36, 10], [78, 5.5], [124, 5.5], [148, 12]]),
@@ -53,8 +54,8 @@
   /* ---------- ways through, for computer drivers (ways.js) and for the paths in the grass ----------
      Each step of a route is a choice between ways: often: how often they are taken; keen: that much more by racers without an item, for the boxes there;
      through: [s, d] points that say between which walls it goes; keep: [from, to, lo, hi], where it has to be to meet a ramp or miss some mud */
-  const side = (k, e, more = {}) => ({ often: 1, through: [[MIDS[k], e * 48], [NODES[k + 1], 0]], ...more });
-  const lawn = e => ({ often: 0.5, through: [[MIDS[PARK] - 5, e * 9], [MIDS[PARK] + 5, e * 9], [NODES[PARK + 1], 0]] });
+  const side = (k, e, more = {}) => ({ often: 1, through: [[MIDS[k], e * STEP * 0.85], [NODES[k + 1], 0]], ...more });
+  const lawn = e => ({ often: 0.5, through: [[MIDS[PARK] - 8, e * 15], [MIDS[PARK] + 8, e * 15], [NODES[PARK + 1], 0]] });
   const lane = (points, keep = [], more = {}) => ({ often: 1, through: points.map(([u, d]) => [at(u), d]), keep: keep.map(([a, b, lo, hi]) => [at(a), at(b), lo, hi]), ...more });
   const DAIRY = [
     lane([[36, 11], [70, 43], [128, 43], [148, 20]], [[71, 77, 31.5, 36]]), lane([[36, 0], [148, 0]]),
@@ -66,9 +67,9 @@
   ];
   const ORCHARD = [lane([[566, 6], [616, 42], [638, 42], [664, 14]], [[598, 616, 41, 45]]), lane([[566, -9], [616, -34], [638, -34], [664, -7]], [[635, 641, -40, -36]])];
   const PATCH = [lane([[686, 5], [712, 24], [744, 4]], [[711, 717, 17, 23]]), lane([[686, -14], [712, -28], [744, -9]], [[711, 717, -27, -22]])];
-  const ROOM = 4.6;                                                 // metres from the houses
+  const ROOM = 5.4;                                                 // metres from the houses
   const ROUTES = [
-    { from: [58, 0], to: [606, 0], steps: [[side(0, 1), side(0, -1, { keen: 1.8 })], [side(1, 1, { keen: 1.5 }), side(1, -1, { keen: 1.5 }), lawn(1), lawn(-1)], [side(2, 1, { keen: 1.8 }), side(2, -1)], [side(3, 1), side(3, -1)]] },
+    { from: [58, 0], to: [776, 0], steps: [[side(0, 1), side(0, -1, { keen: 1.8 })], [side(1, 1, { keen: 1.5 }), side(1, -1, { keen: 1.5 }), lawn(1), lawn(-1)], [side(2, 1, { keen: 1.8 }), side(2, -1)], [side(3, 1), side(3, -1)]] },
     { from: [at(-14), 0], to: [at(LONG + 6), 0], steps: [DAIRY, GRAIN, ORCHARD, PATCH] },
   ];
 
@@ -119,7 +120,7 @@
   /* Seconds until a car is in the way at a crossing with cars; 0 while one is */
   function busy(race, node, time = race.time) {
     let soon = Infinity;
-    for (const car of race.traffic) if (car.street?.node === node && !(car.toss > 0)) { const u = mod(car.start + PACE * time, RUN + GAP) - RUN / 2; if (u < 13) soon = Math.min(soon, Math.max(0, (-13 - u) / PACE)); }
+    for (const car of race.traffic) if (car.street?.node === node && !(car.toss > 0)) { const u = mod(car.start + PACE * time, RUN + GAP) - RUN / 2; if (u < 17) soon = Math.min(soon, Math.max(0, (-17 - u) / PACE)); }
     return soon;
   }
 
@@ -135,14 +136,14 @@
   }
 
   const PADS = [
-    [40, 0], away(0, 27, 1), [NODES[1], 0], back(1, 22, 1), back(1, 22, -1), away(2, 27, -1), [NODES[3], 0], away(3, 27, 1), away(3, 27, -1), [582, 0],
-    [803, 0], [1038, 4], [1146, -5], [1383, 0], [1783, -3.5], [1998, 4], [2118, 0],
+    [40, 0], away(0, 34, 1), [NODES[1], 0], back(1, 31, 1), back(1, 31, -1), away(2, 34, -1), [NODES[3], 0], away(3, 34, 1), away(3, 34, -1), [752, 0],
+    [1021, 0], [1256, 4], [1364, -5], [1601, 0], [2001, -3.5], [2216, 4], [2336, 0],
     [at(74), 34], [at(120), 34], [at(108), 0], [at(66), -33], [at(278), 36], [at(346), 35], [at(416), 46], [at(330), 4.5], [at(652), 34], [at(714), 20], [at(714), -25],
-    [2958, 0], [3060, 3], [3190, 3],
+    [3176, 0], [3276, 0], [3430, 3],
   ];
   const across = d => [-9, -4.5, 0, 4.5, 9].map(x => d + x), BOXES = [
-    [NODES[0] + 36, across(-36)], [NODES[1] + 26, across(26)], [NODES[1] + 40, across(-40)], [NODES[2] + 36, across(36)], [668], [1270], [1883],
-    [at(180), [-34, -17, 0, 17, 34]], [at(356), [3.2, 0.2, -2.8, -5.8, -8.8]], [at(552), [30, 24, 0, -24, -30]], [3085], [3222],
+    [NODES[0] + 50, across(-50)], [NODES[1] + 38, across(38)], [NODES[1] + 54, across(-54)], [NODES[2] + 50, across(50)], [884], [1488], [2101],
+    [at(180), [-34, -17, 0, 17, 34]], [at(356), [3.2, 0.2, -2.8, -5.8, -8.8]], [at(552), [30, 24, 0, -24, -30]], [3322], [3618],
   ];
   const plan = () => {
     tables = null;
@@ -150,13 +151,13 @@
     course = Track.build({
       id: 'redwood', name: 'Redwood Ramble',
       dense: Track.streets(flip([
-        [415, -330], [-235, -330, 60], [-275, -208, 56], [-398, -238, 48], [-446, -118, 60], [-328, -62, 50], [-345, 62, 50], [-482, 72, 50], [-505, 195, 58], [-392, 226, 55],
-        [-368, 412, 38], [-245, 392, 50], [-196, 282, 50], [-78, 284, 52], [-35, 374, 50], [200, 372, 100], [447, 164, 100], [447, -186, 60], [500, -246, 45], [500, -330, 42],
+        [600.4, -375], [-220.2, -375, 60], [-275, -208, 56], [-398, -238, 48], [-446, -118, 60], [-328, -62, 50], [-345, 62, 50], [-482, 72, 50], [-505, 195, 58], [-392, 226, 55],
+        [-368, 412, 38], [-245, 392, 50], [-196, 282, 50], [-78, 284, 52], [-35, 374, 50], [200, 372, 100], [447, 164, 100], [447, -200, 56], [680, -262, 44], [680, -375, 42],
       ])),
-      height: Track.keyed([[0, 6], [600, 6], [708, 9], [868, 15], [1038, 23], [1198, 27], [1368, 36], [1528, 40], [1708, 43], [1858, 42], [1998, 34], [2108, 26], [2240, 17], [2400, 13], [2560, 13], [2760, 9.5], [2900, 9], [2965, 10.5], [3019, 10.5], [3110, 7], [3190, 6]]),
-      half: linear([[0, 13], [NODES[0], STEP - TIP], [NODES[0] + EDGE - STEP + TIP, EDGE], [NODES[4] - EDGE + STEP - TIP, EDGE], [NODES[4], STEP - TIP], [588, STEP - TIP], [606, 12], [1688, 12], [1758, 10.5], [2118, 10.5], [FROM, 11], [at(20), 18], [at(80), 58], [at(548), 58], [at(588), 52], [at(688), 52], [at(LONG), 12], [3205, 12], [3240, 13], [3300, 13]]),
+      height: Track.keyed([[0, 6], [776, 6], [926, 9], [1086, 15], [1256, 23], [1416, 27], [1586, 36], [1746, 40], [1926, 43], [2076, 42], [2216, 34], [2326, 26], [2458, 17], [2618, 13], [2778, 13], [2978, 9.5], [3118, 9], [3183, 10.5], [3237, 10.5], [3328, 7], [3500, 6]]),
+      half: linear([[0, 13], [NODES[0] - 19, 14], [NODES[0], STEP - TIP], [NODES[0] + EDGE - STEP + TIP, EDGE], [NODES[4] - EDGE + STEP - TIP, EDGE], [NODES[4], STEP - TIP], [NODES[4] + 19, 14], [758, 14], [776, 12], [1906, 12], [1976, 10.5], [2336, 10.5], [FROM, 11], [at(20), 18], [at(80), 58], [at(548), 58], [at(588), 52], [at(688), 52], [at(LONG), 12], [3600, 12], [3640, 13], [3900, 13]]),
       pads: PADS, rows: BOXES.map(r => r[0]), boxes: Object.fromEntries(BOXES.filter(r => r[1])),
-      zones: { town: 606, detour: 1708, forest: 2138, dirt: [1708, FROM + LONG + 14], bridge: [2962, 3010] },
+      zones: { town: 776, detour: 1926, forest: 2356, dirt: [1926, FROM + LONG + 14], bridge: [3180, 3228] },
       blocks: [...CITY, ...FARMS], lawns: [square(MIDS[PARK], 0)],
       field: {
         from: FROM, to: FROM + LONG, path: 5.2, sure: 38, pads: [], ramps: RAMPS,
@@ -168,10 +169,10 @@
         mud: [[at(56), -36, 9, 5], [at(386), -48, 13, 7], [at(594), -45, 9, 4]],
       },
       // two-way traffic on the highway: s where a side road starts to bend, the way it leaves (+1 onwards), how sharply, and metres of straight before the dark; early: moved on by this much of the gap between them, so that nobody pulls out into the pack just after the start
-      traffic: { lane: 5.5, speed: 19.6, slow: 12, fast: 0, count: 6, early: 0.75, ends: [{ s: 770, way: -1, angle: 1.08, radius: 26, out: 34 }, { s: 1600, way: 1, angle: 1.08, radius: 26, out: 34 }] },
+      traffic: { lane: 5.5, speed: 19.6, slow: 12, fast: 0, count: 6, early: 0.75, ends: [{ s: 988, way: -1, angle: 1.08, radius: 26, out: 34 }, { s: 1818, way: 1, angle: 1.08, radius: 26, out: 34 }] },
       cows: COWS, hazards, extra, untaught: true,
       routes: ROUTES.map((q, k) => ({ steps: q.steps, line: picks => line(k, picks) })),
-      city: { NODES, MIDS, STEP, TIP, CUT, EDGE, BLOCK, STREET, PARK, CARS, OUT, busy }, farm: { at, FROM, LONG, B, C, ISLES: FARMS, BURST, LOOPS, OPEN },
+      city: { NODES, MIDS, STEP, TIP, CUT, EDGE, BLOCK, STREET, PARK, POOL, CARS, OUT, LANE, busy }, farm: { at, FROM, LONG, B, C, ISLES: FARMS, BURST, LOOPS, OPEN },
     });
     return course;
   };

@@ -61,7 +61,7 @@ A longer drift gives a bigger boost. Driving close behind another kart builds up
 | `tactics.js` | When rivals use their power-ups |
 | `world.js` | Scenery for Sunway Loop |
 | `coast-cliffs.js`, `coast.js` | Scenery for Pelican Coast |
-| `redwood-city.js`, `redwood-farms.js`, `redwood.js` | Scenery for Redwood Ramble. The first two load between `coast.js` and `redwood.js` |
+| `redwood-fountain.js`, `redwood-city.js`, `redwood-farms.js`, `redwood.js` | Scenery for Redwood Ramble. The first three load between `coast.js` and `redwood.js` |
 | `tokyo.js`, `iceland.js`, `bayou.js`, `canyon.js`, `keys.js`, `columbia.js` | Scenery for the Prototype Cup and Star Cup tracks |
 | `kit.js`, `characters.js`, `vehicles.js` | The modelling kit, and the characters and vehicles built with it |
 | `items.js`, `powerups.js` | Power-up models and visual effects |

@@ -4,8 +4,8 @@
    Everything here is placed by s and d, metres along the lap and left of the centre line, which is straight all the way through.
    Houses are plain prisms with a picture of windows on them, all in one mesh: a street of towers costs less to draw than one of the old cottages. */
 World.tools.redwoodCity = ({ Track, renderer, group, near, small, bright, plain, sectorOf, panels, trees, plants, rnd, pick, claim, person }) => {
-  const T = THREE, { Batch, canvas, texture, fitText, decal } = World.tools, { NODES, MIDS, STEP, TIP, EDGE, PARK, CARS } = Track.city, R2 = Math.SQRT2, TAU = Math.PI * 2, FONT = '"Arial Black", "Arial Rounded MT Bold", "Trebuchet MS", Arial, sans-serif';
-  const O = Track.at(NODES[2]), SIN = Math.sin(O.h), COS = Math.cos(O.h), Y = O.y, PORTAL = 93;            // PORTAL: how far from the centre line the side streets go into a building
+  const T = THREE, { Batch, canvas, texture, fitText, decal, redwoodFountain } = World.tools, { NODES, MIDS, STEP, TIP, CUT, EDGE, BLOCK, STREET, PARK, POOL, CARS } = Track.city, HALF = STREET / 2, TURN = 39, R2 = Math.SQRT2, TAU = Math.PI * 2, FONT = '"Arial Black", "Arial Rounded MT Bold", "Trebuchet MS", Arial, sans-serif';
+  const O = Track.at(NODES[2]), SIN = Math.sin(O.h), COS = Math.cos(O.h), Y = O.y, PORTAL = EDGE + 29;            // PORTAL: how far from the centre line the side streets go into a building. TURN: metres along a street from the middle of a crossing until its corners are behind you
   const at = (s, d) => ({ x: O.x + SIN * (s - NODES[2]) + COS * d, z: O.z + COS * (s - NODES[2]) - SIN * d }), sector = (list, s) => list[sectorOf(list === plain ? NODES[2] : s)];      // pavements and kerbs are few and flat: all in one piece
   const stamp = (list, src, s, d, turn = 0, lift = 0, size = 1) => { const p = at(s, d); sector(list, s).stamp(src, p.x, Y + lift, p.z, O.h + turn, size); };
   /* Local axes of the grid: a and b run along the streets, away from the middle of a block at s, d */
@@ -116,14 +116,14 @@ World.tools.redwoodCity = ({ Track, renderer, group, near, small, bright, plain,
   }
   const paving = (ring, lift = 0.14, c = WALK[0]) => { const o = sector(plain, ring[0][0]), b = o.size; for (const q of ring) { const p = at(...q); o.vertex(p.x, Y + lift, p.z, 0, 1, 0, c); } for (let i = 1; i + 1 < ring.length; i++) o.idx.push(b, b + i, b + i + 1); };
   /* Houses round a block of the grid. lots: which of its nine places are built on; a from the back left to the front right, as grid() has it */
-  const ROOM = 26.6, LOT = ROOM * 2 / 3;
-  function fill(s, d, heights, { skip = () => false, shops = true, kinds = null } = {}) {
+  const ROOM = BLOCK / 2 - 3.4, LOT = ROOM * 2 / 3;
+  function fill(s, d, heights, { skip = () => false, shops = true, kinds = null, round = [1, -1] } = {}) {      // round: which corners racers go round, the left one (+1) and the right one
     const g = grid(s, d), tall = (i, j) => (i < 0 || j < 0 || i > 2 || j > 2 || i === 1 && j === 1 || skip(i, j) ? 0 : heights[i * 3 + j]);
     for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) {
-      const h = tall(i, j); if (!h) continue; const a0 = -ROOM + i * LOT, a1 = a0 + LOT, b0 = -ROOM + j * LOT, b1 = b0 + LOT, cut = 3.4;
+      const h = tall(i, j); if (!h) continue; const a0 = -ROOM + i * LOT, a1 = a0 + LOT, b0 = -ROOM + j * LOT, b1 = b0 + LOT, slim = 3.4, wide = CUT * R2 - 2;        // the corners where racers turn are cut off wide, as the pavement is
       // walls in the order round: towards -b, +a, +b, -a; a corner of the block is cut off
       const list = [], put = (a, b, corner, before) => { if (!corner) list.push([a, b]); else list.push(...before); };
-      put(a0, b0, i === 0 && j === 0, [[a0, b0 + cut], [a0 + cut, b0]]); put(a1, b0, i === 2 && j === 0, [[a1 - cut, b0], [a1, b0 + cut]]); put(a1, b1, i === 2 && j === 2, [[a1, b1 - cut], [a1 - cut, b1]]); put(a0, b1, i === 0 && j === 2, [[a0 + cut, b1], [a0, b1 - cut]]);
+      const left = round.includes(1) ? wide : slim, right = round.includes(-1) ? wide : slim; put(a0, b0, i === 0 && j === 0, [[a0, b0 + slim], [a0 + slim, b0]]); put(a1, b0, i === 2 && j === 0, [[a1 - left, b0], [a1, b0 + left]]); put(a1, b1, i === 2 && j === 2, [[a1, b1 - slim], [a1 - slim, b1]]); put(a0, b1, i === 0 && j === 2, [[a0 + right, b1], [a0, b1 - right]]);
       let ring = list.map(q => g(...q)); const same = area(ring) > 0; if (!same) ring.reverse(); const pts = same ? list : [...list].reverse();
       const low = [], shop = []; pts.forEach((p, k) => { const q = pts[(k + 1) % pts.length], ma = (p[0] + q[0]) / 2, mb = (p[1] + q[1]) / 2, straight = Math.abs(p[0] - q[0]) < 0.01 || Math.abs(p[1] - q[1]) < 0.01, ni = straight && Math.abs(p[0] - q[0]) < 0.01 ? (ma > (a0 + a1) / 2 ? 1 : -1) : 0, nj = straight && !ni ? (mb > (b0 + b1) / 2 ? 1 : -1) : 0; const out = i + ni < 0 || i + ni > 2 || j + nj < 0 || j + nj > 2 || !straight; low[k] = out ? 0 : i + ni === 1 && j + nj === 1 ? 14 : tall(i + ni, j + nj); shop[k] = shops && out; });
       const mid = house(ring, h, { low, shop, ...(kinds ? { kind: pick(kinds) } : null) }); if (h < 34 && rnd() < 0.7) stamp(near, rnd() < 0.55 ? tank : cooler, mid[0], mid[1], rnd(0, TAU), h + 1.2);
@@ -134,60 +134,61 @@ World.tools.redwoodCity = ({ Track, renderer, group, near, small, bright, plain,
   const corner = (s, d) => MIDS.some(m => Math.abs(d) < 5 && Math.abs(Math.abs(s - m) - TIP) < 5);
   for (const b of Track.blocks) if (b.kind === 'block') { const ring = ringOf(b); paving(ring); ring.forEach((p, i) => kerb(p, ring[(i + 1) % ring.length], corner)); }
   for (const k of [0, 1, 2, 3, 4]) for (const e of [1, -1]) {
-    const s = NODES[k], d = e * STEP, g = grid(s, d), H = 30; paving(around([g(-H, -H), g(H, -H), g(H, H), g(-H, H)].map((p, i) => p)));
-    const cut = 4, inner = [s, e * (STEP - TIP)], c0 = [s - cut, inner[1] + e * cut], c1 = [s + cut, inner[1] + e * cut], back = [s - TIP, d], fore = [s + TIP, d], edges = k > 0 && k < 4 ? [[back, c0], [c0, c1], [c1, fore]] : k ? [[back, inner]] : [[inner, fore]];
+    const s = NODES[k], d = e * STEP, inner = [s, e * (STEP - TIP)], c0 = [s - CUT, inner[1] + e * CUT], c1 = [s + CUT, inner[1] + e * CUT], back = [s - TIP, d], fore = [s + TIP, d], open = k > 0 && k < 4;
+    paving(around([back, ...(open ? [c0, c1] : [inner]), fore, [s, d + e * TIP]]));
+    const edges = open ? [[back, c0], [c0, c1], [c1, fore]] : k ? [[back, inner]] : [[inner, fore]];
     for (const [a, b] of edges) kerb(...(e > 0 ? [a, b] : [b, a]));
   }
-  for (const s of MIDS) for (const e of [1, -1]) { const g = grid(s, e * 2 * STEP); paving(around([g(-30, -30), g(30, -30), g(30, 30), g(-30, 30)])); }
+  for (const s of MIDS) for (const e of [1, -1]) { const g = grid(s, e * 2 * STEP); const H = BLOCK / 2; paving(around([g(-H, -H), g(H, -H), g(H, H), g(-H, H)])); }
 
   /* ---------- houses ---------- */
   // block 0: the Flatiron at the first crossing, the tallest thing in view from the start
   {
-    const g = grid(MIDS[0], 0), r = -ROOM, w = 17.7, ring = around([[r + w, r], [r + 5, r], [r + 2, r + 0.9], [r + 0.9, r + 2], [r, r + 5], [r, r + w], [r + w * 0.6, r + w], [r + w, r + w * 0.6]].map(q => g(...q)));
-    house(ring, 58, { kind: 1, tint: '#fff4e2', trim: '#fff4dc', step: false, shop: ring.map(() => true) }); fill(MIDS[0], 0, [0, 26, 30, 24, 0, 22, 34, 24, 38], { skip: (i, j) => !i && !j });
-    ledge(ring, 40, 0.8, 1.2, '#f0dcb4'); ledge(ring, 12, 0.6, 1, '#f0dcb4'); stamp(near, new Batch().cyl('#fff4dc', [0, 4, 0], 0.16, 8, { sides: 5 }).box('#ff7a3a', [1.8, 6.8, 0], [3.4, 2, 0.1]), MIDS[0] - TIP + 9, 0, 0, 59);
+    const g = grid(MIDS[0], 0), r = -ROOM, w = LOT, ring = around([[r + w, r], [r + 5, r], [r + 2, r + 0.9], [r + 0.9, r + 2], [r, r + 5], [r, r + w], [r + w * 0.6, r + w], [r + w, r + w * 0.6]].map(q => g(...q)));
+    house(ring, 64, { kind: 1, tint: '#fff4e2', trim: '#fff4dc', step: false, shop: ring.map(() => true) }); fill(MIDS[0], 0, [0, 30, 34, 28, 0, 26, 38, 28, 43], { skip: (i, j) => !i && !j });
+    ledge(ring, 44, 0.8, 1.2, '#f0dcb4'); ledge(ring, 12, 0.6, 1, '#f0dcb4'); stamp(near, new Batch().cyl('#fff4dc', [0, 4, 0], 0.16, 8, { sides: 5 }).box('#ff7a3a', [1.8, 6.8, 0], [3.4, 2, 0.1]), MIDS[0] - TIP + 9, 0, 0, 65);
   }
-  fill(MIDS[2], 0, [26, 22, 34, 28, 0, 24, 30, 27, 20]); fill(MIDS[3], 0, [18, 24, 28, 24, 0, 30, 28, 32, 40]);
+  fill(MIDS[2], 0, [30, 25, 39, 32, 0, 28, 35, 31, 24]); fill(MIDS[3], 0, [21, 28, 32, 28, 0, 34, 32, 36, 45]);
   // the edge of the city, and what can be seen of the blocks beyond it
-  NODES.forEach((s, k) => { for (const e of [1, -1]) fill(s, e * STEP, high(k ? 20 : 14, k === 4 ? 30 : 40), { skip: (i, j) => k === 4 && e > 0 && i === 1 + e && j === 1 - e }); });
-  MIDS.forEach(s => { for (const e of [1, -1]) fill(s, e * 2 * STEP, high(16, 34), { shops: true, skip: (i, j) => (e > 0 ? i - j > 0 : j - i > 0) }); });
+  NODES.forEach((s, k) => { for (const e of [1, -1]) fill(s, e * STEP, high(k ? 23 : 16, k === 4 ? 34 : 44), { round: k > 0 && k < 4 ? [-e] : [], skip: (i, j) => (k === 4 && e > 0 && i === 1 + e && j === 1 - e) || (!k && e > 0 && i > j) }); });      // the road home passes behind the first one on the left
+  MIDS.forEach(s => { for (const e of [1, -1]) fill(s, e * 2 * STEP, high(18, 38), { round: [], skip: (i, j) => (e > 0 ? i - j > 0 : j - i > 0) || (s === MIDS[0] && e > 0 && !i && !j) }); });
   { const g = grid(NODES[4], STEP), ring = r => around([[-r, -r], [r, -r], [r, r], [-r, r]].map(([a, b]) => g(ROOM - LOT / 2 + a, -ROOM + LOT / 2 + b)));     // the tallest tower, at the last crossing
-    for (const [r, y0, y1, kind] of [[8.8, 0, 40, 7], [7.2, 41, 66, 7], [5, 67, 82, 2]]) { const q = ring(r); q.forEach((a, i) => walls.windows(a, q[(i + 1) % 4], y0, y1, kind, '#f0f6ff')); ledge(q, y1 - 0.4, 0.6, 1.6, '#ffe6b0'); }
-    stamp(near, new Batch().cyl('#ffcf5a', [0, 4, 0], 3.4, 9, { top: 0.06, sides: 4 }).cyl('#ffcf5a', [0, 13, 0], 0.18, 12, { sides: 5 }), ...g(ROOM - LOT / 2, -ROOM + LOT / 2), Math.PI / 4, 83); }
+    for (const [r, y0, y1, kind] of [[11.5, 0, 44, 7], [9.2, 45, 72, 7], [6.2, 73, 90, 2]]) { const q = ring(r); q.forEach((a, i) => walls.windows(a, q[(i + 1) % 4], y0, y1, kind, '#f0f6ff')); ledge(q, y1 - 0.4, 0.6, 1.6, '#ffe6b0'); }
+    stamp(near, new Batch().cyl('#ffcf5a', [0, 4, 0], 3.4, 9, { top: 0.06, sides: 4 }).cyl('#ffcf5a', [0, 13, 0], 0.18, 12, { sides: 5 }), ...g(ROOM - LOT / 2, -ROOM + LOT / 2), Math.PI / 4, 91); }
   // the streets in and out: shoulder to shoulder, lower towards the edge of town
   const row = (from, to, lo, hi) => { for (const e of [1, -1]) for (let s = from; s < to - 6;) { const w = Math.min(to - s, rnd(11, 17)), deep = 14, d0 = e * 18.6, d1 = e * (18.6 + deep), t = (s - from) / (to - from), ring = around([[s, d0], [s + w, d0], [s + w, d1], [s, d1]]), front = ring.map((p, i) => Math.abs(p[1]) < 19 && Math.abs(ring[(i + 1) % 4][1]) < 19); house(ring, lo + (hi - lo) * t + rnd(-3, 3), { shop: front, step: false }); const p = at(s + w / 2, e * 26); claim(p.x, p.z, 9); s += w; } };
-  row(-26, 76, 12, 24); row(568, 594, 22, 13);
-  for (const s of [...NODES, ...MIDS]) for (const e of [1, -1]) for (const d of [56, 90, 118]) { const p = at(s, e * d); claim(p.x, p.z, 30); }
+  row(-26, 76, 12, 24); row(738, 766, 24, 14);
+  for (const s of [...NODES, ...MIDS]) for (const e of [1, -1]) for (const d of [72, 112, 142]) { const p = at(s, e * d); claim(p.x, p.z, s < 100 && e > 0 && d > 100 ? 8 : 41); }
 
   /* ---------- where the side streets end: under a house ---------- */
   const arms = MIDS.flatMap((m, k) => [1, -1].flatMap(e => [1, -1].map(way => ({ m, k, e, way })))), rail = { from: -1 };
   const LINE = 2;                                                  // the crossing that the railway goes over
   for (const { m, k, e, way } of arms) {
-    const far = PORTAL - STEP, c = [m + way * far, e * PORTAL], u = [way / R2, e / R2], v = [u[1] * -1, u[0]], spot = (t, w) => [c[0] + u[0] * t + v[0] * w, c[1] + u[1] * t + v[1] * w], trains = way === (e > 0 ? 1 : -1) && (e > 0 ? k === LINE : k === LINE - 1);
-    const a = spot(0, 14), b = spot(0, -14), flip = area([a, b, spot(20, -14)]) > 0, order = (p, q) => (flip ? [p, q] : [q, p]), kind = Math.floor(rnd(0, 8)), tint = pick(TINTS), top = rnd(18, 26), arch = trains ? 8.4 : 7;
-    walls.windows(...order(a, b), trains ? 15.4 : 7, top, kind, tint); walls.face(...order(spot(0.01, 9.5), spot(0.01, -9.5)), 0, 7, 'tunnel'); for (const w of [11.75, -11.75]) walls.face(...order(spot(0, w + 2.25), spot(0, w - 2.25)), 0, 7, 'blank', '#d9c3a0');
-    if (trains) { walls.face(...order(a, b), 7, 9, 'blank', '#d9c3a0'); walls.face(...order(spot(0, 5), spot(0, -5)), 9, 15.4, 'tunnel'); for (const w of [9.5, -9.5]) walls.face(...order(spot(0, w + 4.5), spot(0, w - 4.5)), 9, 15.4, 'blank', '#d9c3a0'); }
-    walls.face(...order(spot(-0.3, 10), spot(-0.3, -10)), 6.6, 7.6, 'blank', '#fff4dc'); const shell = around([a, b, spot(16, -14), spot(16, 14)]); walls.flat(shell, top, pick(roofs));
+    const SIDE = HALF + 4, GAP = HALF - 0.5, far = PORTAL - STEP, c = [m + way * far, e * PORTAL], u = [way / R2, e / R2], v = [u[1] * -1, u[0]], spot = (t, w) => [c[0] + u[0] * t + v[0] * w, c[1] + u[1] * t + v[1] * w], trains = way === (e > 0 ? 1 : -1) && (e > 0 ? k === LINE : k === LINE - 1);
+    const a = spot(0, SIDE), b = spot(0, -SIDE), flip = area([a, b, spot(20, -SIDE)]) > 0, order = (p, q) => (flip ? [p, q] : [q, p]), kind = Math.floor(rnd(0, 8)), tint = pick(TINTS), top = rnd(18, 26), arch = trains ? 8.4 : 7;
+    walls.windows(...order(a, b), trains ? 15.4 : 7, top, kind, tint); walls.face(...order(spot(0.01, GAP), spot(0.01, -GAP)), 0, 7, 'tunnel'); for (const w of [HALF + 1.75, -HALF - 1.75]) walls.face(...order(spot(0, w + 2.25), spot(0, w - 2.25)), 0, 7, 'blank', '#d9c3a0');
+    if (trains) { walls.face(...order(a, b), 7, 9, 'blank', '#d9c3a0'); walls.face(...order(spot(0, 5), spot(0, -5)), 9, 15.4, 'tunnel'); for (const w of [HALF - 3, 3 - HALF]) walls.face(...order(spot(0, w + 7), spot(0, w - 7)), 9, 15.4, 'blank', '#d9c3a0'); }
+    walls.face(...order(spot(-0.3, HALF), spot(-0.3, -HALF)), 6.6, 7.6, 'blank', '#fff4dc'); const shell = around([a, b, spot(16, -SIDE), spot(16, SIDE)]); walls.flat(shell, top, pick(roofs));
     shell.forEach((p, i) => { const q = shell[(i + 1) % 4]; if (Math.max(p[1] * e, q[1] * e) > e * c[1] + 8) walls.windows(p, q, 0, top, kind, tint); });
   }
   const facades = walls.mesh(new T.MeshLambertMaterial({ map: atlas, vertexColors: true, emissive: '#ffffff', emissiveMap: atlas, emissiveIntensity: 0.13, side: T.DoubleSide })); facades.castShadow = true; facades.receiveShadow = true;
 
   /* ---------- on the road: ground beyond the barriers, crossings, arrows ---------- */
-  const asphalt = o => { for (const e of [1, -1]) { const b = o.pos.length / 3; for (const [s, d] of [[NODES[0] - 45, EDGE - 45], [NODES[4] + 45, EDGE - 45], [NODES[4] + 45, 125], [NODES[0] - 45, 125]]) { const p = at(s, e * d); o.pos.push(p.x, Y - 0.05, p.z); o.nor.push(0, 1, 0); o.uv.push(d / 24, s / 24); } o.idx.push(...(e > 0 ? [b, b + 1, b + 2, b, b + 2, b + 3] : [b, b + 2, b + 1, b, b + 3, b + 2])); } };
+  const asphalt = o => { for (const e of [1, -1]) { const b = o.pos.length / 3; for (const [s, d] of [[NODES[0] - 45, EDGE - 60], [NODES[4] + 45, EDGE - 60], [NODES[4] + 45, EDGE + 60], [NODES[0] - 45, EDGE + 60]]) { const p = at(s, e * d); o.pos.push(p.x, Y - 0.05, p.z); o.nor.push(0, 1, 0); o.uv.push(d / 24, s / 24); } o.idx.push(...(e > 0 ? [b, b + 1, b + 2, b, b + 2, b + 3] : [b, b + 2, b + 1, b, b + 3, b + 2])); } };
   const paint = new Batch(), WHITE = color('#fff8e8'), GOLD = color('#ffc640');
   const patch = (list, c = WHITE) => { const b = paint.size, ring = around(list); for (const q of ring) { const p = at(...q); paint.vertex(p.x, Y + 0.035, p.z, 0, 1, 0, c); } for (let i = 1; i + 1 < ring.length; i++) paint.idx.push(b, b + i, b + i + 1); };
   /* In a street through s, d in direction (us, ud): t metres on, w to the left */
   const street = (s, d, us, ud) => (t, w) => [s + us * t - ud * w, d + ud * t + us * w], bar = (f, t0, t1, w, wide, c) => patch([f(t0, w - wide / 2), f(t1, w - wide / 2), f(t1, w + wide / 2), f(t0, w + wide / 2)], c);
-  const zebra = (f, t) => { for (let k = -4; k <= 4; k++) bar(f, t - 1.6, t + 1.6, k * 2.05, 1.1); }, head = (f, t, w, size) => patch([f(t, w - size), f(t + size * 1.5, w), f(t, w + size)]);
+  const zebra = (f, t) => { const n = Math.floor((HALF - 1) / 2.05); for (let k = -n; k <= n; k++) bar(f, t - 1.6, t + 1.6, k * 2.05, 1.1); }, head = (f, t, w, size) => patch([f(t, w - size), f(t + size * 1.5, w), f(t, w + size)]);
   /* A big arrow, two metres wide: straight on, or round a corner to the left (+1) or the right (-1) */
   const arrow = (f, t, w, turn, long = 9) => { if (!turn) { bar(f, t, t + long - 3.2, w, 0.9); head(f, t + long - 3.4, w, 1.9); return; } bar(f, t, t + long - 2, w, 0.9); patch([f(t + long - 2.9, w), f(t + long - 2, w), f(t + long - 2, w + turn * 3), f(t + long - 2.9, w + turn * 3)]); patch([f(t + long - 4.4, w + turn * 2.8), f(t + long - 0.5, w + turn * 2.8), f(t + long - 2.45, w + turn * 5.6)]); };
   NODES.forEach((s, k) => { for (const e of [1, -1]) for (const way of [1, -1]) {
-    if (k === 0 && way < 0 || k === 4 && way > 0) continue; const f = street(s, 0, way / R2, e / R2); zebra(f, 13.5); if (way < 0) bar(f, 16.2, 17, 0, 18.6);
-    for (let t = 20; t < 60; t += 7) bar(f, t, t + 3.4, 0, 0.3);
-    if (way < 0) { const q = street(s, 0, 1 / R2, -e / R2); for (const w of [-4.8, 4.8]) if (k < 4 && w * e > 0) arrow(q, -31, w, e); else arrow(q, -31, w, k < 4 ? 0 : e); }      // over the crossing, or round to the same side again; at the last one everybody turns
+    if (k === 0 && way < 0 || k === 4 && way > 0) continue; const f = street(s, 0, way / R2, e / R2); zebra(f, TURN); if (way < 0) bar(f, TURN + 2.8, TURN + 3.6, 0, STREET - 1.4);
+    for (let t = TURN + 6.5; t < STEP * R2 - TURN - 6; t += 7) bar(f, t, t + 3.4, 0, 0.3);
+    if (way < 0) { const q = street(s, 0, 1 / R2, -e / R2); for (const w of [-7, 7]) arrow(q, -TURN - 15, w, k < 4 && w * e < 0 ? 0 : e); }      // over the crossing, or round to the same side again; at the last one everybody turns
   } });
-  for (const s of MIDS) for (const e of [1, -1]) { const q = street(s, e * STEP, 1 / R2, e / R2), o = street(s, e * STEP, 1 / R2, -e / R2); zebra(q, -13.5); zebra(o, 13.5); for (const w of [-4.8, 4.8]) arrow(q, -31, w, -e); }
-  { const f = street(NODES[0], 0, 1, 0); for (const e of [1, -1]) arrow(f, -30, e * 5, e, 12); for (let s = 14; s < 60; s += 7) bar(street(0, 0, 1, 0), s, s + 3.4, 0, 0.3); zebra(f, -13); bar(f, -17, -16, 0, 24); const o = street(NODES[4], 0, 1, 0); zebra(o, 13); for (const d of [-0.3, 0.3]) bar(street(0, 0, 1, 0), 568, 604, d, 0.24, GOLD); arrow(o, 24, 5, 0); arrow(o, 24, -5, 0); }
+  for (const s of MIDS) for (const e of [1, -1]) { const q = street(s, e * STEP, 1 / R2, e / R2), o = street(s, e * STEP, 1 / R2, -e / R2); zebra(q, -TURN); zebra(o, TURN); for (const w of [-7, 7]) arrow(q, -TURN - 15, w, -e); }
+  { const f = street(NODES[0], 0, 1, 0); for (const e of [1, -1]) arrow(f, -38, e * 5, e, 12); for (let s = 14; s < 60; s += 7) bar(street(0, 0, 1, 0), s, s + 3.4, 0, 0.3); bar(f, -23, -22.2, 0, 26); const o = street(NODES[4], 0, 1, 0); for (const d of [-0.3, 0.3]) bar(street(0, 0, 1, 0), 738, 774, d, 0.24, GOLD); arrow(o, 24, 5, 0); arrow(o, 24, -5, 0); }
   const lines = paint.mesh(new T.MeshLambertMaterial({ vertexColors: true, ...decal })); lines.receiveShadow = true;
 
   /* ---------- barriers across the side streets, with red arrows that point the way the race turns ---------- */
@@ -197,43 +198,44 @@ World.tools.redwoodCity = ({ Track, renderer, group, near, small, bright, plain,
     for (let i = 0; i < many; i++) { const mix = f => [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f], p = mix(i / many), q = mix((i + 1) / many); if (e > 0) signs.face(q, p, -0.1, 1.9, 'chevron', '#ffffff', [1, 0, 0, 1]); else signs.face(p, q, -0.1, 1.9, 'chevron'); signs.face(...(e > 0 ? [push(p, 0.5), push(q, 0.5)] : [push(q, 0.5), push(p, 0.5)]), -0.1, 1.9, 'blank', '#e8dcc8'); }
     signs.flat(around([a, b, push(b, 0.5), push(a, 0.5)]), 1.9, '#ffd23a');
   };
-  const booms = [], cut = 7.43, posts = new Batch().box('#fffaf0', [0, 0.6, 0], [0.9, 1.9, 0.9]).box('#e23a2e', [0, 1.62, 0], [1, 0.25, 1]);
+  const booms = [], cut = EDGE - STEP, posts = new Batch().box('#fffaf0', [0, 0.6, 0], [0.9, 1.9, 0.9]).box('#e23a2e', [0, 1.62, 0], [1, 0.25, 1]);
   for (const [k, m] of MIDS.entries()) for (const e of [1, -1]) {
-    const back = STEP - TIP, p = [[m - back, e * STEP], [m - back + cut, e * EDGE], [m + back - cut, e * EDGE], [m + back, e * STEP]];
+    const back = HALF * R2, p = [[m - back, e * STEP], [m - back + cut, e * EDGE], [m + back - cut, e * EDGE], [m + back, e * STEP]];
     // cars come in through the middle piece, and leave through the one across their street
     const into = CARS.some(c => c.node === k + 1 && c.to === -e), away = CARS.some(c => c.node === k && c.to === e), car = CARS.find(c => into ? c.node === k + 1 : c.node === k);
     for (let i = 0; i < 3; i++) if (into && i === 1 || away && i === 2) { booms.push({ a: p[i], b: p[i + 1], street: car, out: i === 2 }); for (const q of [p[i], p[i + 1]]) stamp(near, posts, q[0], q[1] + e * 0.45, 0); } else stop(p[i], p[i + 1], e);
-    for (let i = 0; i < 9; i++) crowd.push([m + rnd(-9, 9), e * (EDGE + rnd(1.6, 4)), into || away]);
+    for (let i = 0; i < 9; i++) crowd.push([m + rnd(-13, 13), e * (EDGE + rnd(1.6, 4)), into || away]);
   }
   const boards = signs.mesh(new T.MeshLambertMaterial({ map: atlas, vertexColors: true, side: T.DoubleSide, emissive: '#ffffff', emissiveMap: atlas, emissiveIntensity: 0.2 })); boards.receiveShadow = true; boards.castShadow = true;
   for (const [s, d, cars] of crowd) if (!cars) { const p = at(s, d); person(p.x, Y, p.z, s, null); }
   const cab = c => { const b = new Batch().box(c, [0, 0.95, 0], [2.7, 0.9, 6]).box(c, [0, 1.7, -0.3], [2.4, 0.9, 3.2]).box('#6f9ab0', [0, 1.72, -0.3], [2.46, 0.6, 2.7]).box('#fffbe8', [0, 2.35, -0.3], [1.2, 0.35, 0.5]); for (const e of [-1, 1]) for (const z of [-1.9, 1.9]) b.cyl('#26242c', [e * 1.15, 0.5, z], 0.5, 0.5, { sides: 9, r: [0, 0, Math.PI / 2] }); return b; }, CABS = ['#ffc62e', '#4f9fb8', '#e8574a', '#fff0d8'].map(cab);
-  for (const { m, k, e, way } of arms) if (!CARS.some(c => c.node === (way > 0 ? k : k + 1) && c.to === (way > 0 ? e : -e))) for (const [t, w] of [[24, 7.4], [33, -7.4], [42, 7.4]]) stamp(near, pick(CABS), m + way * t / R2 - e / R2 * w, e * STEP + e * t / R2 + way / R2 * w, Math.atan2(e, way));      // parked in the streets that are closed
+  for (const { m, k, e, way } of arms) if (!CARS.some(c => c.node === (way > 0 ? k : k + 1) && c.to === (way > 0 ? e : -e))) for (const [t, w] of [[26, 11], [35, -11], [44, 11]]) stamp(near, pick(CABS), m + way * t / R2 - e / R2 * w, e * STEP + e * t / R2 + way / R2 * w, Math.atan2(e, way));      // parked in the streets that are closed
 
-  /* ---------- the park: grass one can drive on either side of a fountain, trees in the corners ---------- */
+  /* ---------- the park: grass one can drive on either side of the fountain (redwood-fountain.js), trees in the corners ---------- */
+  const fountain = redwoodFountain(plants);
   {
-    const m = MIDS[PARK], lawn = around([[m - TIP, 0], [m - 5.66, TIP - 5.66], [m + 5.66, TIP - 5.66], [m + TIP, 0], [m + 5.66, 5.66 - TIP], [m - 5.66, 5.66 - TIP]]), green = (ring, c, lift) => paving(around(ring), lift, color(c));
+    const m = MIDS[PARK], lawn = around([[m - TIP, 0], [m - CUT, TIP - CUT], [m + CUT, TIP - CUT], [m + TIP, 0], [m + CUT, CUT - TIP], [m - CUT, CUT - TIP]]), green = (ring, c, lift) => paving(around(ring), lift, color(c));
     green(lawn, '#fff4dc', 0.02); green(lawn.map(([s, d]) => [m + (s - m) * 0.965, d * 0.965]), '#7fc04b', 0.035);
-    for (let i = -5; i < 5; i += 2) { const w = 3.6, x = i * 7.3, h = Math.max(0, TIP * 0.95 - Math.abs(x) - 1), g = Math.max(0, TIP * 0.95 - Math.abs(x + 7.3) - 1); green([[m + x, -h], [m + x + 7.3, -g], [m + x + 7.3, g], [m + x, h]], '#8bcb55', 0.045); }      // mown in stripes
-    for (const e of [1, -1]) { const list = [[-TIP + 6, 0], [-20, e * 7.4], [-6, e * 9.5], [6, e * 9.5], [20, e * 7.4], [TIP - 6, 0]]; for (let i = 0; i + 1 < list.length; i++) { const [a, b] = [list[i], list[i + 1]]; green([[m + a[0], a[1] - 2.6], [m + b[0], b[1] - 2.6], [m + b[0], b[1] + 2.6], [m + a[0], a[1] + 2.6]], '#e2c691', 0.055); } }
-    const b = new Batch(), l = new Batch();                         // the fountain: 5 m across, as wide as what stops a kart
-    b.cyl('#d6bd92', [0, 0.4, 0], 4.9, 1.5, { sides: 20 }).cyl('#fff4dc', [0, 1.15, 0], 5.05, 0.25, { sides: 20 }).cyl('#e6d2ac', [0, 2.2, 0], 0.8, 3, { sides: 8 }).cyl('#e6d2ac', [0, 3.6, 0], 1.3, 0.7, { top: 2, sides: 14 }).cyl('#d6bd92', [0, 4.9, 0], 0.4, 2.2, { sides: 8 }).ball('#ffcf3a', [0, 6.3, 0], 0.6, 8, 6);
-    l.cyl('#a8dcec', [0, 1.2, 0], 4.5, 0.2, { sides: 20 }).cyl('#c8ecf4', [0, 3.96, 0], 2.4, 0.1, { sides: 14 }); for (let i = 0; i < 8; i++) { const a = i * TAU / 8; l.cyl('#d8f2f8', [Math.cos(a) * 2.6, 2.6, Math.sin(a) * 2.6], 0.14, 2.8, { sides: 4, open: true }); }
-    stamp(near, b, m, 0); stamp(bright, l, m, 0);
+    for (let i = -7; i < 7; i += 2) { const w = 7.6, x = i * w, tall = x => Math.max(0, Math.min(TIP * 0.95 - Math.abs(x) - 1, TIP - CUT - 1.5)), h = tall(x), g = tall(x + w); green([[m + x, -h], [m + x + w, -g], [m + x + w, g], [m + x, h]], '#8bcb55', 0.045); }      // mown in stripes
+    const bend = s => 17.5 * Math.min(1, 1.25 * Math.cos(Math.min(1, Math.abs(s) / (TIP - 5)) * Math.PI / 2) ** 1.5), wide = 2.9; for (const e of [1, -1]) for (let s = -TIP + 5; s < TIP - 5.1; s += (TIP - 5) / 14) { const q = s + (TIP - 5) / 14, a = e * bend(s), b = e * bend(q); green([[m + s, a - wide], [m + q, b - wide], [m + q, b + wide], [m + s, a + wide]], '#e2c691', 0.055); }      // paths
+    const around8 = (r, k) => Array.from({ length: k }, (_, i) => [m + Math.cos(i / k * TAU) * r * 1.15, Math.sin(i / k * TAU) * r]); green(around8(POOL + 2.6, 20), '#f4e2bd', 0.065); green(around8(POOL + 1.9, 20), '#d98a5c', 0.07);      // a round of tiles about it
+    stamp(near, fountain.still, m, 0, 0, 0, fountain.size); const p = at(m, 0); fountain.group.position.set(p.x, Y, p.z); fountain.group.rotation.y = O.h; group.add(fountain.group);
     for (const q of Track.blocks) if (q.kind === 'grove') {
       const ring = ringOf(q), e = Math.sign(q.up[1][1] + q.down[1][1]); ring.forEach((p, i) => kerb(p, ring[(i + 1) % ring.length])); paving(ring, 0.3, color('#6fae42'));
-      for (const [s, d, k] of [[-9, 21, 0], [9, 21, 1], [0, 28, 2], [0, 20, 3], [-3, 33, 1], [5, 32, 0]]) { const w = TIP - 5.66 - Math.abs(d); if (Math.abs(s) > w + 5) continue; stamp(near, [plants.round, trees.oak, plants.lolly, trees.cypress][k], m + s, e * d, rnd(0, TAU), 0.2, k === 1 ? 0.7 : 0.9); }
-      const p = at(m, e * 16.5); for (const w of [-2.2, 2.2]) sector(near, m).cyl('#7a5a40', [p.x + SIN * w, Y + 1, p.z + COS * w], 0.12, 2, { sides: 5 });
+      for (const [s, d, k] of [[-22, 28.5, 0], [22, 28.5, 1], [0, 35, 2], [-7, 28.5, 3], [7, 28.5, 3], [-13, 34.5, 1], [13, 34.5, 0]]) stamp(near, [plants.round, trees.oak, plants.lolly, trees.cypress][k], m + s, e * d, rnd(0, TAU), 0.2, k === 1 ? 0.75 : 1);
+      for (let s = -26; s <= 26; s += 4) if (Math.abs(s) > 9) stamp(near, plants.flowers?.[2] || plants.bush, m + s, e * 26.6, 0, 0.3, 1.5);
     }
-    for (const e of [1, -1]) for (const s of [-24, 24]) stamp(near, plants.flowers?.[2] || plants.bush, m + s, e * 14, 0, 0.05, 1.6);
   }
 
   /* ---------- the elevated railway: over one of the streets, on steel legs in the pavement ---------- */
-  const DECK = 9.4, line = (t, w = 0) => [NODES[LINE] + (t - w) / R2, (t + w) / R2], REACH = PORTAL * R2, TRAIN = { cars: 4, long: 13.4, speed: 15, every: 26 };
+  const DECK = 9.6, line = (t, w = 0) => [NODES[LINE] + (t - w) / R2, (t + w) / R2], REACH = PORTAL * R2, TRAIN = { cars: 4, long: 13.4, speed: 17, every: 26 };
   {
     const steel = '#4f7f78', dark = '#3c625e', beamTo = (t0, t1, w, y, tall, wide, c) => { const m = line((t0 + t1) / 2, w), o = new Batch().box(c, [0, 0, 0], [wide, tall, t1 - t0]); stamp(near, o, m[0], m[1], Math.PI / 4, y); };
     for (let t = -REACH; t < REACH - 1; t += REACH / 9) { for (const w of [-3.4, 3.4]) beamTo(t, t + REACH / 9, w, DECK - 0.7, 1.4, 0.4, steel); for (const w of [-0.9, 0.9]) beamTo(t, t + REACH / 9, w, DECK + 0.12, 0.2, 0.2, '#c9b8a8'); beamTo(t, t + REACH / 9, 0, DECK - 0.1, 0.2, 5.4, '#7a5a48'); for (const w of [-4.1, 4.1]) beamTo(t, t + REACH / 9, w, DECK + 0.9, 0.12, 0.12, dark); }
-    for (const t of [-112, -98, -64, -48, -32, -16, 16, 32, 48, 64, 98, 112]) { const m = line(t), o = new Batch(); const open = t === -16 || t === -32; for (const e of open ? [-1] : [-1, 1]) o.box(steel, [e * 12, 4.1, 0], [0.7, 8.4, 0.7]).box(dark, [e * 12, 0.4, 0], [1.2, 1, 1.2]).box(steel, [e * 9.9, 7.4, 0], [4.6, 0.5, 0.5], [0, 0, e * -0.55]); o.box(steel, [open ? -4 : 0, 8.2, 0], [open ? 17 : 25, 0.8, 0.8]);          // no legs on the lawn, where karts drive
+    // legs on both sides where there is pavement, on one where racers cut a corner or drive over the lawn
+    for (const [t, sides] of [[-154, [-1, 1]], [-138, [-1, 1]], [-94, [-1]], [-80, [-1]], [-62, [-1]], [-44, [-1]], [18, [-1]], [31, [-1]], [44, [-1, 1]], [57, [-1, 1]], [70, [-1, 1]], [90, [1]], [138, [-1, 1]], [154, [-1, 1]]]) {
+      const m = line(t), o = new Batch(), leg = HALF + 1.4; for (const e of sides) o.box(steel, [e * leg, 4.1, 0], [0.7, 8.4, 0.7]).box(dark, [e * leg, 0.4, 0], [1.2, 1, 1.2]).box(steel, [e * (leg - 2.1), 7.4, 0], [4.6, 0.5, 0.5], [0, 0, e * -0.55]);
+      o.box(steel, [sides.length > 1 ? 0 : sides[0] * (leg - 5) / 2, 8.2, 0], [sides.length > 1 ? leg * 2 + 1 : leg + 6, 0.8, 0.8]);
       stamp(near, o, m[0], m[1], Math.PI / 4); }
   }
   const coach = new Batch().box('#d8dde0', [0, 1.9, 0], [2.9, 2.9, 13]).box('#e8574a', [0, 1.05, 0], [2.96, 0.6, 13.04]).box('#33465f', [0, 2.4, 0], [2.98, 1, 11.6]).box('#b9c0c6', [0, 3.5, 0], [2.4, 0.4, 12]).box('#33465f', [0, 2.3, 0], [2, 1.2, 13.1]).box('#3a3a44', [0, 0.35, 0], [2.2, 0.5, 11]);
@@ -245,20 +247,20 @@ World.tools.redwoodCity = ({ Track, renderer, group, near, small, bright, plain,
   /* ---------- lights over the crossings that cars go through ---------- */
   const signals = [];
   for (const { node } of CARS) for (const e of [1, -1]) {           // for those who come from the left and from the right
-    const f = street(NODES[node], 0, 1 / R2, -e / R2), c = f(-12.5, 0), b = new Batch(), turn = -e * Math.PI / 4; for (const w of [-1]) b.cyl('#3f4a50', [w * 11.4, 4, 0], 0.2, 8.2, { sides: 6 }).box('#3f4a50', [w * 5.6, 7.9, 0], [11.8, 0.24, 0.24]); b.box('#23262c', [0, 6.6, 0], [1.7, 4.4, 0.7]).box('#ffd23a', [0, 6.6, 0.1], [2.1, 4.8, 0.4]);
-    stamp(near, b, c[0], c[1], turn); for (const k of [0, 1, 2]) { const p = f(-12.95, 0); stamp(near, new Batch().ball(['#5a2420', '#5a4a20', '#1f4a2c'][k], [0, 0, 0], [0.56, 0.56, 0.16], 9, 6), p[0], p[1], turn, 7.95 - k * 1.35); }
-    signals.push({ node, p: at(...f(-13.05, 0)), y: Y + 7.95 });
+    const f = street(NODES[node], 0, 1 / R2, -e / R2), c = f(-20, 0), b = new Batch(), turn = -e * Math.PI / 4, pole = HALF + 1.2; b.cyl('#3f4a50', [-e * pole, 4.4, 0], 0.24, 8.9, { sides: 6 }).box('#3f4a50', [-e * pole / 2, 8.6, 0], [pole, 0.28, 0.28]); b.box('#23262c', [0, 6.6, 0], [1.7, 4.4, 0.7]).box('#ffd23a', [0, 6.6, 0.1], [2.1, 4.8, 0.4]);
+    stamp(near, b, c[0], c[1], turn); for (const k of [0, 1, 2]) { const p = f(-20.45, 0); stamp(near, new Batch().ball(['#5a2420', '#5a4a20', '#1f4a2c'][k], [0, 0, 0], [0.56, 0.56, 0.16], 9, 6), p[0], p[1], turn, 7.95 - k * 1.35); }
+    signals.push({ node, p: at(...f(-20.55, 0)), y: Y + 7.95 });
   }
   /* ---------- signs, lamps, planters, people ---------- */
   const blade = (s, d, turn, name, y, w, tall) => { const p = at(s, d), h = O.h + turn; for (const back of [0, Math.PI]) signs2.push([p, h + back, name, y, w, tall]); }, signs2 = [];
   blade(MIDS[3] - TIP + 6.7, 0, 0, 'rialto', 17, 4, 16);
-  for (const [s, d, turn, name, y] of [[MIDS[0] - 12, 24.5, 0.6, 'pizza', 10], [MIDS[0] - 12, -24.5, -0.6, 'hotel', 11], [MIDS[2] - 13, 23, 0.6, 'jazz', 10], [MIDS[2] - 13, -23, -0.6, 'diner', 10], [NODES[1] + 13, 33, -0.6, 'bank', 11], [NODES[1] + 13, -33, 0.6, 'jazz', 11], [NODES[3] + 13, 33, -0.6, 'hotel', 12], [NODES[3] + 13, -33, 0.6, 'pizza', 11]]) blade(s, d, turn, name, y, 1.9, 7.6);
+  for (const [s, d, turn, name, y] of [[MIDS[0] - 22, 29, 0.6, 'pizza', 10], [MIDS[0] - 22, -29, -0.6, 'hotel', 11], [MIDS[2] - 23, 28, 0.6, 'jazz', 10], [MIDS[2] - 23, -28, -0.6, 'diner', 10], [NODES[1] + 23, STEP - 28, -0.6, 'bank', 11], [NODES[1] + 23, 28 - STEP, 0.6, 'jazz', 11], [NODES[3] + 23, STEP - 28, -0.6, 'hotel', 12], [NODES[3] + 23, 28 - STEP, 0.6, 'pizza', 11]]) blade(s, d, turn, name, y, 1.9, 7.6);
   const hang = new Walls(), sheet = (p, h, name, y, w, tall) => { const r = [-Math.cos(h) * w / 2, Math.sin(h) * w / 2]; hang.quad([[p.x - r[0], Y + y - tall / 2, p.z - r[1]], [p.x + r[0], Y + y - tall / 2, p.z + r[1]], [p.x + r[0], Y + y + tall / 2, p.z + r[1]], [p.x - r[0], Y + y + tall / 2, p.z - r[1]]], name); };
   for (const [p, h, ...q] of signs2) sheet({ x: p.x - Math.sin(h) * 0.16, z: p.z - Math.cos(h) * 0.16 }, h, ...q);
   { const s = MIDS[3] - TIP + 5.4, p = at(s, 0); stamp(near, new Batch().box('#8a1f3a', [0, 6.4, 1.2], [13, 3, 2.4]).box('#ffd23a', [0, 4.8, 1.2], [13.4, 0.3, 2.8]).box('#c22f4a', [0, 17, 1.35], [4.3, 16.4, 0.24]), s, 0); sheet({ x: p.x - SIN * 0.05, z: p.z - COS * 0.05 }, O.h, 'marquee', 6.4, 12.8, 2.8); }
-  for (const e of [1, -1]) { const s = MIDS[PARK] - 17, d = e * 25, p = at(s, d), h = O.h + e * 0.4; stamp(near, new Batch().box('#5a4a3a', [0, 1.7, 0.1], [5.3, 2.1, 0.16]).box('#5a4a3a', [-2, 0.5, 0.2], [0.2, 1.4, 0.2]).box('#5a4a3a', [2, 0.5, 0.2], [0.2, 1.4, 0.2]), s, d, e * 0.4); sheet({ x: p.x - Math.sin(h) * 0.02, z: p.z - Math.cos(h) * 0.02 }, h, 'works', 1.7, 5, 1.8); }
+  for (const e of [1, -1]) { const s = MIDS[PARK] - 23, d = e * 29, p = at(s, d), h = O.h + e * 0.4; stamp(near, new Batch().box('#5a4a3a', [0, 1.7, 0.1], [5.3, 2.1, 0.16]).box('#5a4a3a', [-2, 0.5, 0.2], [0.2, 1.4, 0.2]).box('#5a4a3a', [2, 0.5, 0.2], [0.2, 1.4, 0.2]), s, d, e * 0.4); sheet({ x: p.x - Math.sin(h) * 0.02, z: p.z - Math.cos(h) * 0.02 }, h, 'works', 1.7, 5, 1.8); }
   for (const [k, s] of NODES.entries()) if (k && k < 4) for (const e of [1, -1]) {      // no entry, beside the arms that the others come out of
-    const f = street(s, 0, -1 / R2, e / R2), c = f(18, -e * 11.2), p = at(...c), h = O.h + e * Math.PI / 4 + Math.PI; stamp(near, new Batch().cyl('#8a8a90', [0, 1.6, 0], 0.09, 3.2, { sides: 5 }).box('#8a8a90', [0, 3.2, 0], [1.5, 1.5, 0.1]), c[0], c[1], h - O.h); sheet({ x: p.x - Math.sin(h) * 0.08, z: p.z - Math.cos(h) * 0.08 }, h, 'stop', 3.2, 1.5, 1.5);
+    const f = street(s, 0, -1 / R2, e / R2), c = f(TURN + 3, -e * (HALF + 1.3)), p = at(...c), h = O.h + e * Math.PI / 4 + Math.PI; stamp(near, new Batch().cyl('#8a8a90', [0, 1.6, 0], 0.09, 3.2, { sides: 5 }).box('#8a8a90', [0, 3.2, 0], [1.5, 1.5, 0.1]), c[0], c[1], h - O.h); sheet({ x: p.x - Math.sin(h) * 0.08, z: p.z - Math.cos(h) * 0.08 }, h, 'stop', 3.2, 1.5, 1.5);
   }
   for (const [k, m] of MIDS.entries()) if (k !== PARK) {           // where the street parts, an arrow either way, low enough to see over
     const p = at(m - TIP + 2.6, 0); stamp(near, new Batch().box('#3a3a44', [0, 0.9, 0.12], [3.4, 1.8, 0.16]), m - TIP + 2.6, 0); panels.add(p.x, Y + 1.1, p.z, O.h, 3.2, 1.6, 'either');
@@ -266,22 +268,23 @@ World.tools.redwoodCity = ({ Track, renderer, group, near, small, bright, plain,
   const signsMesh = hang.mesh(new T.MeshBasicMaterial({ map: atlas, color: '#f6f0e2' }));
   const lamp = new Batch().cyl('#33524c', [0, 2.8, 0], 0.13, 5.6, { sides: 5 }).cyl('#33524c', [0, 0.3, 0], 0.3, 0.8, { sides: 6 }).ball('#fff3c8', [0, 5.7, 0], 0.46, 7, 5), pot = new Batch().cyl('#c9764a', [0, 0.45, 0], 0.7, 0.9, { top: 1.15, sides: 8 }).ball('#5f9a3a', [0, 1.05, 0], [0.8, 0.5, 0.8], 7, 4).ball('#ff6f7a', [0.3, 1.45, 0.1], 0.24, 5, 3).ball('#ffd04a', [-0.3, 1.4, -0.15], 0.24, 5, 3), hydrant = new Batch().cyl('#e23a2e', [0, 0.45, 0], 0.24, 0.9, { sides: 7 }).ball('#e23a2e', [0, 0.95, 0], 0.26, 7, 4).box('#ffd23a', [0, 0.62, 0], [0.76, 0.2, 0.2]);
   const along = (a, b, from = 9) => { const l = Math.hypot(b[0] - a[0], b[1] - a[1]); let i = Math.floor(rnd(0, 3)); for (let u = from; u < l - 6; u += 6.5) { const f = u / l, n = [-(b[1] - a[1]) / l, (b[0] - a[0]) / l], p = [a[0] + (b[0] - a[0]) * f + n[0] * 1.5, a[1] + (b[1] - a[1]) * f + n[1] * 1.5]; stamp(small, [lamp, pot, hydrant, pot][i++ % 4], p[0], p[1], 0, 0.12, 1); for (let k = 0; k < 2; k++) { const q = at(p[0] + (b[0] - a[0]) / l * rnd(1.4, 5) + n[0] * rnd(-0.3, 0.9), p[1] + (b[1] - a[1]) / l * rnd(1.4, 5) + n[1] * rnd(-0.3, 0.9)); person(q.x, Y + 0.14, q.z, p[0], null); } } };
-  for (const b of Track.blocks) if (b.kind === 'block') { const ring = ringOf(b); ring.forEach((p, i) => { const q = ring[(i + 1) % ring.length]; if (Math.hypot(q[0] - p[0], q[1] - p[1]) > 20) along(p, q, 15); }); }
-  for (const [k, s] of NODES.entries()) for (const e of [1, -1]) for (const way of [1, -1]) { if (k === 0 && way < 0 || k === 4 && way > 0) continue; const a = [s, e * (STEP - TIP)], b = [s + way * TIP, e * STEP]; along(...(e * way > 0 ? [a, b] : [b, a])); }
+  for (const b of Track.blocks) if (b.kind === 'block') { const ring = ringOf(b); ring.forEach((p, i) => { const q = ring[(i + 1) % ring.length]; if (Math.hypot(q[0] - p[0], q[1] - p[1]) > 20) along(p, q, 9); }); }
+  for (const [k, s] of NODES.entries()) for (const e of [1, -1]) for (const way of [1, -1]) { if (k === 0 && way < 0 || k === 4 && way > 0) continue; const round = k > 0 && k < 4 ? CUT : 0, a = [s + way * round, e * (STEP - TIP + round)], b = [s + way * TIP, e * STEP]; along(...(e * way > 0 ? [a, b] : [b, a])); }
 
   /* ---------- what moves: the train, the booms, the lights ---------- */
   const arm = new Batch(); for (let i = 0; i < 8; i++) arm.box(i % 2 ? '#fffaf0' : '#e23a2e', [0, 0, (i + 0.5) / 8], [0.24, 0.46, 1 / 8]);
   const boom = new T.InstancedMesh(arm.geometry(), Kit.toon, booms.length * 2), glow = new T.InstancedMesh(new T.SphereGeometry(0.62, 10, 7), new T.MeshBasicMaterial(), signals.length); boom.frustumCulled = glow.frustumCulled = false; boom.castShadow = true;
   const RED = color('#ff3b30'), AMBER = color('#ffc62e'), GREEN = color('#46e06a'), m = new T.Matrix4(), q = new T.Quaternion(), e = new T.Euler(0, 0, 0, 'YXZ'), v = new T.Vector3(), one = new T.Vector3(1, 1, 1), size = new T.Vector3();
   const ends = booms.flatMap(({ a, b, street, out }) => { const p = at(...a), r = at(...b), long = Math.hypot(r.x - p.x, r.z - p.z) / 2, turn = Math.atan2(r.x - p.x, r.z - p.z), mid = { x: (p.x + r.x) / 2, z: (p.z + r.z) / 2 }; return [[p, turn], [r, turn + Math.PI]].map(([o, h]) => ({ ...o, h, long, mid, street, up: 0 })); });
-  const parts = [lines, boards, signsMesh, train, boom, glow]; group.add(facades, ...parts);
+  const parts = [lines, boards, signsMesh, train, boom, glow]; group.add(facades, ...parts); parts.push(fountain.group);
   let before = 0;
   function update(time, race, lag, focus) {
-    const now = race ? Math.max(0, race.time + lag / 60) : time, c = at(NODES[2], 0), seen = !focus || Math.hypot(focus.x - c.x, focus.z - c.z) < 460; for (const o of parts) o.visible = seen; if (!seen) return;
+    const now = race ? Math.max(0, race.time + lag / 60) : time, c = at(NODES[2], 0), seen = !focus || Math.hypot(focus.x - c.x, focus.z - c.z) < 560; for (const o of parts) o.visible = seen; if (!seen) return;
+    { const p = fountain.group.position; fountain.update(now, focus ? Math.hypot(focus.x - p.x, focus.z - p.z) : 0); }
     const dt = Math.min(0.1, Math.max(0, time - before)); before = time;
     const t = trainAt(now); train.visible = !!t;
     if (t) { for (let i = 0; i < TRAIN.cars; i++) { const u = t.head - t.way * (i + 0.5) * TRAIN.long, p = at(...line(Math.max(-REACH - 10, Math.min(REACH + 10, u)))); train.setMatrixAt(i, m.compose(v.set(p.x, Y + DECK + 0.2, p.z), q.setFromEuler(e.set(0, O.h + Math.PI / 4, 0)), Math.abs(u) > REACH + 9 ? size.setScalar(0.001) : one)); } train.instanceMatrix.needsUpdate = true; }
-    ends.forEach((o, i) => { let open = 0; for (const car of race?.traffic || []) if (car.street === o.street && !(car.toss > 0) && Math.hypot(car.x - o.mid.x, car.z - o.mid.z) < 30) open = 1; o.up += Math.max(-dt * 1.6, Math.min(dt * 2.4, open - o.up)); boom.setMatrixAt(i, m.compose(v.set(o.x, Y + 1.15, o.z), q.setFromEuler(e.set(-o.up * 1.4, o.h, 0)), size.set(1, 1, o.long - 0.1))); }); boom.instanceMatrix.needsUpdate = true;
+    ends.forEach((o, i) => { let open = 0; for (const car of race?.traffic || []) if (car.street === o.street && !(car.toss > 0) && Math.hypot(car.x - o.mid.x, car.z - o.mid.z) < 34) open = 1; o.up += Math.max(-dt * 1.6, Math.min(dt * 2.4, open - o.up)); boom.setMatrixAt(i, m.compose(v.set(o.x, Y + 1.15, o.z), q.setFromEuler(e.set(-o.up * 1.4, o.h, 0)), size.set(1, 1, o.long - 0.1))); }); boom.instanceMatrix.needsUpdate = true;
     signals.forEach((o, i) => { const wait = race?.traffic?.length ? Track.city.busy(race, o.node, now) : 9, k = wait < 1.1 ? 0 : wait < 2.2 ? 1 : 2; glow.setMatrixAt(i, m.makeTranslation(o.p.x, o.y - k * 1.35, o.p.z)); glow.setColorAt(i, [RED, AMBER, GREEN][k]); }); glow.instanceMatrix.needsUpdate = true; glow.instanceColor.needsUpdate = true;
   }
   Object.assign(Track.city, { train: time => { const t = trainAt(time); if (!t) return null; const p = at(...line(Math.max(-REACH, Math.min(REACH, t.head - t.way * LONG / 2)))), h = O.h + Math.PI / 4 + (t.way < 0 ? Math.PI : 0); return { ...p, y: Y + DECK, vx: Math.sin(h) * TRAIN.speed, vz: Math.cos(h) * TRAIN.speed }; } });

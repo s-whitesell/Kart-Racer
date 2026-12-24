@@ -4,7 +4,7 @@
 {
   const T = THREE, Track = globalThis.Track.course('redwood'), { pts, N, L, zones, field, city, farm } = Track, TAU = Math.PI * 2;
   const { Batch, shape, unitBall, saucer, canvas, texture, fitText, makePlants, makeSun, smooth, lerp, clamp01, decal, BUILD, redwoodCity, redwoodFarms, addTraffic, prism, hip, arch, plane, beam } = World.tools;
-  const SECTORS = 26, { bridge: BRIDGE, dirt: DIRT } = zones, HAZE = '#f1e7c8', BLOCKED = [1683, 1734];      // BLOCKED: where barriers stand along the left edge, across the old highway
+  const SECTORS = 25, HOME = L - 49, { bridge: BRIDGE, dirt: DIRT } = zones, HAZE = '#f1e7c8', BLOCKED = [1901, 1952];      // BLOCKED: where barriers stand along the left edge, across the old highway
   const SUN = new T.Vector3(-0.62, 0.62, 0.48).normalize();
   const LAMP = '#ffe9a8', RED = '#b8402f', CREAM = '#fff4dc', WOOD = '#9a6a42';
 
@@ -13,7 +13,7 @@
   const pick = list => list[Math.floor(rnd() * list.length)];
   const map = (x, y) => ({ x: -x, z: y });
   const inside = ([a, b], s) => s >= a && s <= b;
-  const kindAt = s => (s < zones.town || s > 3222 ? 'street' : s < DIRT[0] ? 'highway' : s < DIRT[1] ? 'dirt' : 'country');
+  const kindAt = s => (s < zones.town || s > HOME ? 'street' : s < DIRT[0] ? 'highway' : s < DIRT[1] ? 'dirt' : 'country');
   /* No fence where cows and a tractor go in and out of the farmland. e: side of the road */
   const EXITS = [[farm.at(100), 1], [farm.at(668), 1], [farm.at(668), -1], [farm.at(681), 1], [farm.at(681), -1]], gapAt = (s, e, pad = 0) => EXITS.some(([q, side]) => side === e && Math.abs(s - q) < 4.4 + pad);
 
@@ -25,7 +25,7 @@
   }
   const wave = (x, z) => 0.55 * Math.sin(x * 0.021 + 0.7) * Math.cos(z * 0.023 + 1.4) + 0.3 * Math.sin(x * 0.05 - z * 0.043) + 0.15 * Math.cos(x * 0.1 + z * 0.09);
   const woods = (x, z) => { const edge = -190 + (z + 322) * 0.225; return smooth(edge + 38, edge - 30, -x + 14 * Math.sin(z * 0.03)); };       // 1 in the forest, 0 in the valley
-  const townness = (x, z) => smooth(-138, -178, z) * smooth(-212, -170, -x) * smooth(580, 540, -x) * smooth(-470, -430, z);
+  const townness = (x, z) => smooth(-138, -178, z) * smooth(-212, -170, -x) * smooth(750, 710, -x) * smooth(-545, -505, z);
   /* The creek comes out of a pond, runs under the covered bridge and away to the east */
   const POND = { ...map(330, -146), r: 28 }, CREEK = [[330, -146], [378, -136], [414, -130], [447, -129], [486, -122], [540, -132], [640, -108]].map(([x, y]) => map(x, y)), WATER = 5;
   function water(x, z) {                                          // metres from the water's edge
@@ -39,15 +39,15 @@
   const slips = (l => [...l[-1].slips, ...l[1].slips])(Highway.line('redwood'));
   const slipAt = (x, z) => { let best = Infinity, y = 0; for (const q of slips) for (let i = 0; i < q.list.length; i += 3) { const p = q.list[i], e = (p.x - x) ** 2 + (p.z - z) ** 2; if (e < best) { best = e; y = p.y; } } return { D: Math.sqrt(best), y }; };
   /* The old highway runs straight on behind the roadblock */
-  const END = Track.at(1682), ahead = (u, d = 0) => ({ x: END.x + Math.sin(END.h) * u + Math.cos(END.h) * d, z: END.z + Math.cos(END.h) * u - Math.sin(END.h) * d, y: END.y });
+  const END = Track.at(1900), ahead = (u, d = 0) => ({ x: END.x + Math.sin(END.h) * u + Math.cos(END.h) * d, z: END.z + Math.cos(END.h) * u - Math.sin(END.h) * d, y: END.y });
   const closedAt = (x, z) => { const dx = x - END.x, dz = z - END.z, u = dx * Math.sin(END.h) + dz * Math.cos(END.h), d = dx * Math.cos(END.h) - dz * Math.sin(END.h); return Math.hypot(Math.max(0, -u, u - 120), Math.max(0, Math.abs(d) - 13)); };
 
   /* Metres outside the paved city, and the strip of level ground on which cows and tractors turn round beside the farmland */
-  const MIDDLE = Track.at(city.NODES[2]), cityAt = (x, z) => { const dx = x - MIDDLE.x, dz = z - MIDDLE.z, u = dx * Math.sin(MIDDLE.h) + dz * Math.cos(MIDDLE.h), d = dx * Math.cos(MIDDLE.h) - dz * Math.sin(MIDDLE.h); return Math.hypot(Math.max(0, Math.abs(u) - 285), Math.max(0, Math.abs(d) - 128)); };
+  const MIDDLE = Track.at(city.NODES[2]), cityAt = (x, z) => { const dx = x - MIDDLE.x, dz = z - MIDDLE.z, u = dx * Math.sin(MIDDLE.h) + dz * Math.cos(MIDDLE.h), d = dx * Math.cos(MIDDLE.h) - dz * Math.sin(MIDDLE.h); return Math.hypot(Math.max(0, Math.abs(u) - 372), Math.max(0, Math.abs(d) - city.EDGE - 62)); };
   const levelAt = p => Math.max(1 - smooth(16, 26, Math.abs(p.s - farm.at(674.5))), p.d > 0 ? 1 - smooth(8, 18, Math.abs(p.s - farm.at(100))) : 0) * (1 - smooth(32, 46, p.dist - p.half));
 
   function makeLand() {
-    const X0 = -712, Z0 = -496, CELL = 6.5, W = 207, H = 164, count = W * H;
+    const X0 = -855.5, Z0 = -561, CELL = 6.5, W = 229, H = 174, count = W * H;
     const height = new Float32Array(count), seen = new Float32Array(count), dist = new Float32Array(count), road = new Uint8Array(count), wet = new Float32Array(count);
     for (let j = 0, q = 0; j < H; j++) for (let i = 0; i < W; i++, q++) {
       const x = X0 + i * CELL, z = Z0 + j * CELL, p = nearest(x, z), D = p.dist, w = wave(x, z), over = inside([BRIDGE[0] + 4, BRIDGE[1] - 4], p.s), room = p.half, F = woods(x, z), t = townness(x, z);
@@ -55,10 +55,10 @@
       if (D > room + 6) for (let k = 0; k < N; k += 16) { const r = pts[k], u = 1 / ((r.x - x) ** 2 + (r.z - z) ** 2) ** 2; sum += r.y * u; weight += u; }
       let y = D > room + 6 ? lerp(p.y, sum / weight, smooth(room + 6, room + 46, D)) : p.y;
       y += -0.35 + w * lerp(2.6, 0.5, t) * smooth(room + 6, room + 34, D);
-      if (kindAt(p.s) === 'highway' || F > 0.4 && p.s < 2100) y += F * (p.d < 0 ? 6.5 : -5) * Math.sin(p.s * 0.0062 + 0.4) * smooth(room + 4, room + 26, D);      // cut into the hillside, now on one side, now on the other
+      if (kindAt(p.s) === 'highway' || F > 0.4 && p.s < 2318) y += F * (p.d < 0 ? 6.5 : -5) * Math.sin(p.s * 0.0062 + 0.4) * smooth(room + 4, room + 26, D);      // cut into the hillside, now on one side, now on the other
       y += F * (16 + 13 * w) * smooth(room + 14, room + 90, D);
       // golden hills all round the valley
-      const rim = Math.max(smooth(565, 680, -x), smooth(425, 560, z), smooth(-425, -496, z) * 0.6);
+      const rim = Math.max(smooth(745, 850, -x), smooth(425, 560, z), smooth(-490, -561, z) * 0.6);
       y += (1 - F * 0.6) * rim * (44 + 20 * w) * smooth(room + 10, room + 80, D); if (D > room) y = lerp(y, p.y - 0.3, levelAt(p)); y = lerp(MIDDLE.y - 0.5, y, smooth(0, 44, cityAt(x, z)));
       const s = slipAt(x, z), c = closedAt(x, z);
       if (s.D < 24) y = lerp(y, s.y - 0.35, 1 - smooth(8, 24, s.D));
@@ -274,7 +274,7 @@
 
   function addRoad(group, renderer, asphalt) {
     const full = p => [p.half + 0.05, -p.half - 0.05], tile = (f, s) => [f, s / 24], skins = {};
-    for (const [kind, a, b] of [['town', 0, zones.town], ['highway', zones.town, DIRT[0]], ['dirt', DIRT[0], field.from], ['dirt', field.to, DIRT[1]], ['country', DIRT[1], 3222], ['street', 3222, L]]) {
+    for (const [kind, a, b] of [['town', 0, zones.town], ['highway', zones.town, DIRT[0]], ['dirt', DIRT[0], field.from], ['dirt', field.to, DIRT[1]], ['country', DIRT[1], HOME], ['street', HOME, L]]) {
       const skin = skins[kind] ||= new T.MeshLambertMaterial({ map: surface(kind, renderer) });
       for (let s = a; s < b - 1; s += 200) group.add(stripMesh(o => strip(o, s, Math.min(b, s + 200), full, 0, 4, kind === 'town' ? (f, s) => [(0.5 - f) * Track.at(s).half / 12, s / 24] : tile), skin));
     }
@@ -489,7 +489,7 @@
       if (hang) panels.add(x + Math.sin(ry) * (d / 2 + 0.45), y + hang[0], z + Math.cos(ry) * (d / 2 + 0.45), ry + Math.PI, hang[1], hang[1] / 4, 'shop' + shopNo++ % 16);
     };
     const KINDS = ['house', 'casa', 'front', 'brick', 'shop', 'front'];
-    for (const [a, b, sides, kinds] of [[3150, L - 28, [-1, 1], KINDS]]) for (const e of sides) for (let s = a; s < b;) {
+    for (const [a, b, sides, kinds] of [[L - 121, L - 28, [-1, 1], KINDS]]) for (const e of sides) for (let s = a; s < b;) {
       const w = rnd(9.5, 14), d = rnd(8.5, 11), here = s + w / 2, p = spot(here, e, 6.6 + d / 2), q = nearest(p.x, p.z), k = Track.at(here).k * e;
       s += w * (1 + Math.max(0, k) * 17) + rnd(0.3, 1.1);
       if (q.dist < q.half + 5.4 + d / 2 || !free(p.x, p.z, w * 0.5)) continue;
@@ -497,30 +497,30 @@
     }
     const across = (s, d, half, make, list = near) => { const p = Track.point(s, d), o = new Batch(), l = new Batch(); make(o, l, half + 0.9); list[sectorOf(s)].stamp(o, p.x, p.y, p.z, p.h); shine(s).stamp(l, p.x, p.y, p.z, p.h); return p; };
     // roofs all round the city
-    for (let gx = 0; gx < 42; gx++) for (let gy = 0; gy < 13; gy++) {
-      const p = map(-165 + gx * 17 + rnd(-3, 3), -450 + gy * 17 + rnd(-3, 3)), q = nearest(p.x, p.z), back = q.dist - q.half;
-      if (q.s > zones.town && q.s < 3000 || cityAt(p.x, p.z) > 0 || back < 24 || rnd() < 0.2 || !free(p.x, p.z, 7.5)) continue;
+    for (let gx = 0; gx < 53; gx++) for (let gy = 0; gy < 15; gy++) {
+      const p = map(-165 + gx * 17 + rnd(-3, 3), -515 + gy * 17 + rnd(-3, 3)), q = nearest(p.x, p.z), back = q.dist - q.half;
+      if (q.s > zones.town && q.s < 3250 || cityAt(p.x, p.z) > 0 || back < 24 || rnd() < 0.2 || !free(p.x, p.z, 7.5)) continue;
       claim(p.x, p.z, 7); const o = new Batch(), lit = new Batch(), ry = facing(Track.at(q.s), Math.sign(q.d)); BUILD[pick(['house', 'casa', 'house'])](o, lit, rnd(9, 12), rnd(8, 11), rnd(6.5, 10));
       far[sectorOf(q.s)].stamp(o, p.x, land.y(p.x, p.z) + 0.3, p.z, ry); shine(q.s).stamp(lit, p.x, land.y(p.x, p.z) + 0.3, p.z, ry);
     }
     // bunting across the streets, lamps with flower baskets, wine barrels, people
-    for (const [s, d, half] of [[34, 0, 13], [62, 0, 13], [3236, 0, 13], [3254, 0, 13]]) across(s, d, half, (b, l, x) => {
+    for (const [s, d, half] of [[34, 0, 13], [62, 0, 13], [L - 35, 0, 13], [L - 17, 0, 13]]) across(s, d, half, (b, l, x) => {
       const tall = 8.2; for (const e of [-1, 1]) b.cyl('#4f6b5a', [e * x, tall / 2, 0], 0.14, tall, { sides: 6 }).ball('#ffcf3a', [e * x, tall + 0.1, 0], 0.3, 6, 4);
       const n = 18; for (let i = 0; i < n; i++) { const u = (i + 0.5) / n * 2 - 1, y = tall - 1.6 * (1 - u * u); b.box('#5a4a50', [u * x, y + 0.02, 0], [2 * x / n + 0.05, 0.06, 0.06], [0, 0, Math.atan2(3.2 * u, x)]).add(shape('flag', () => { const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute([-0.5, 0, 0, 0.5, 0, 0, 0, -1, 0, -0.5, 0, 0, 0.5, 0, 0, 0, -1, 0], 3)); g.setAttribute('normal', new T.Float32BufferAttribute([0, 0, -1, 0, 0, -1, 0, 0, -1, 0, 0, 1, 0, 0, 1, 0, 0, 1], 3)); g.setIndex([0, 1, 2, 4, 3, 5]); return g; }), ['#ff5f4e', '#ffcf3a', '#4f9fb8', '#fffaf0', '#7ab548'][i % 5], [u * x, y, 0], [0, 0, 0], [0.9, 1.1, 1]); }
     }, small);
     const lamp = new Batch().cyl('#3f5a50', [0, 2.6, 0], 0.13, 5.4, { sides: 6 }).cyl('#3f5a50', [0, 0.3, 0], 0.32, 0.8, { sides: 8 }).ball('#fff3c8', [0, 5.5, 0], [0.42, 0.5, 0.42], 8, 6).cyl('#3f5a50', [0, 5.95, 0], 0.62, 0.35, { top: 0.3, sides: 8 }); for (const e of [-1, 1]) lamp.ball('#74b54e', [e * 0.75, 3.7, 0], [0.5, 0.36, 0.5], 7, 4).ball('#ff6f9a', [e * 0.85, 3.95, 0.2], 0.22, 5, 3).ball('#ffcf3a', [e * 0.6, 3.95, -0.2], 0.2, 5, 3).ball('#ff6f9a', [e * 0.7, 3.8, -0.38], 0.2, 5, 3);
     const cask = new Batch().cyl('#a86a3c', [0, 0.65, 0], 0.55, 1.3, { sides: 10 }); for (const y of [0.2, 1.1]) cask.cyl('#5b4a40', [0, y, 0], 0.58, 0.14, { sides: 10, open: true }); cask.ball('#74b54e', [0, 1.4, 0], [0.6, 0.35, 0.6], 7, 4).ball('#ff8a4a', [0.2, 1.65, 0.1], 0.2, 5, 3).ball('#ff8a4a', [-0.25, 1.6, -0.1], 0.2, 5, 3);
     for (let s = 14; s < L; s += 14) { if (kindAt(s) !== 'street' || inside([city.NODES[0], city.NODES[4]], s)) continue; const e = Math.round(s / 14) % 2 ? 1 : -1; for (const [src, side, at] of [[lamp, e, s], [cask, -e, s + 5]]) { const p = spot(at, side, 1.7); if (mouthAt(at, side) || mouthAt(at + 5, side) || mouthAt(at - 5, side) || !free(p.x, p.z, 0.5)) continue; detail(at).stamp(src, p.x, p.y + 0.1, p.z, 0); claim(p.x, p.z, 0.8); } }
-    for (let i = 0; i < 90; i++) { const s = pick([rnd(-75, 60), rnd(-20, 85), rnd(562, 600)]), e = pick([1, -1]), p = spot(s, e, rnd(1.8, 4.6)); if (!mouthAt(s, e) && free(p.x, p.z, 0.4)) person(p.x, p.y + 0.12, p.z, s, i % 4 ? null : pick(['#e9d3a0', '#a5703f'])); }
+    for (let i = 0; i < 90; i++) { const s = pick([rnd(-75, 60), rnd(-20, 85), rnd(738, 770)]), e = pick([1, -1]), p = spot(s, e, rnd(1.8, 4.6)); if (!mouthAt(s, e) && free(p.x, p.z, 0.4)) person(p.x, p.y + 0.12, p.z, s, i % 4 ? null : pick(['#e9d3a0', '#a5703f'])); }
 
     /* ----- the highway: signs, a fallen giant across the road, roadworks ----- */
     const board = (s, e, name, w = 5.8, tall = 2.9, up = 4, out = 3.6, turn = 0.25, post = WOOD) => { const p = spot(s, e, out), o = new Batch(), foot = land.y(p.x, p.z) - p.y; for (const x of [-w * 0.38, w * 0.38]) o.cyl(post, [x, (up + foot) / 2 - 0.4, 0.2], 0.2, up - foot + 1, { sides: 7 }); o.box(post, [0, up, 0.14], [w + 0.4, tall + 0.4, 0.2]); sector(s).stamp(o, p.x, p.y, p.z, p.h - e * turn); panels.add(p.x, p.y + up, p.z, p.h - e * turn, w, tall, name); claim(p.x, p.z, w * 0.55); const q = spot(s - 9, e, out); claim(q.x, q.z, 3); };
     const diamond = (s, e, name, size = 2.7) => { const p = spot(s, e, 2.2), o = new Batch().cyl('#8a8a90', [0, 1.5, 0.15], 0.1, 5, { sides: 6 }).box('#5a5a60', [0, 3.5, 0.08], [size + 0.15, size + 0.15, 0.1], [0, 0, Math.PI / 4]); sector(s).stamp(o, p.x, p.y, p.z, p.h - e * 0.2); panels.add(p.x, p.y + 3.5, p.z, p.h - e * 0.2, size, size, name, Math.PI / 4); claim(p.x, p.z, 2); const q = spot(s - 7, e, 2.2); claim(q.x, q.z, 2.5); };
-    atRoad(628, (b, l, half) => { for (const e of [-1, 1]) b.cyl('#96503a', [e * (half + 2), 5, 0], 0.5, 15, { sides: 8 }); for (const y of [10, 12.2]) b.cyl('#a55a3c', [0, y, 0.3], 0.28, half * 2 + 6, { sides: 7, r: [0, 0, Math.PI / 2] }); for (const x of [-6, 6]) b.box(CREAM, [x, 11.2, -0.1], [10.4, 5.3, 0.3]); });
-    for (const [d, n] of [[6, 1], [-6, 0]]) { const p = Track.point(627.7, d); panels.add(p.x, p.y + 11.2, p.z, p.h, 10, 5, 'road' + n); }
-    diamond(1428, -1, 'work'); diamond(1508, -1, 'slow'); diamond(1648, -1, 'dirt'); diamond(1428, 1, 'work');
+    atRoad(846, (b, l, half) => { for (const e of [-1, 1]) b.cyl('#96503a', [e * (half + 2), 5, 0], 0.5, 15, { sides: 8 }); for (const y of [10, 12.2]) b.cyl('#a55a3c', [0, y, 0.3], 0.28, half * 2 + 6, { sides: 7, r: [0, 0, Math.PI / 2] }); for (const x of [-6, 6]) b.box(CREAM, [x, 11.2, -0.1], [10.4, 5.3, 0.3]); });
+    for (const [d, n] of [[6, 1], [-6, 0]]) { const p = Track.point(845.7, d); panels.add(p.x, p.y + 11.2, p.z, p.h, 10, 5, 'road' + n); }
+    diamond(1646, -1, 'work'); diamond(1726, -1, 'slow'); diamond(1866, -1, 'dirt'); diamond(1646, 1, 'work');
     {
-      const s = 1146, p = Track.at(s), y = p.y + 11.2, o = new Batch(), long = 74;
+      const s = 1364, p = Track.at(s), y = p.y + 11.2, o = new Batch(), long = 74;
       o.cyl('#96503a', [0, 0, 0], 3.4, long, { top: 0.72, sides: 14, r: [0, 0, Math.PI / 2 - 0.05] }); for (let i = 0; i < 9; i++) { const a = i * TAU / 9; o.cyl(i % 2 ? '#7d4030' : '#ab6248', [0, Math.sin(a) * 2.75, Math.cos(a) * 2.75], 0.5, long * 0.98, { top: 0.8, sides: 4, r: [0, 0, Math.PI / 2 - 0.05] }); }
       for (let i = 0; i < 17; i++) { const x = -30 + i * 3.8; o.ball(i % 3 ? '#7f9a48' : '#6f8b3c', [x, 2.9 - x * 0.05 * 0.3, rnd(-1, 1)], [rnd(2, 3.4), 0.55, 1.7], 7, 4); if (i % 2) o.stamp(trees.fern, x + 1, 3.1, rnd(-1, 1), i, rnd(1, 1.6)); }
       o.cyl('#7d4030', [-long / 2 - 0.5, 1, 0], 5.6, 1.6, { sides: 11, r: [0, 0, Math.PI / 2] }); for (let i = 0; i < 11; i++) { const a = i * TAU / 11; o.cyl('#8a4a34', [-long / 2 - 1, 1 + Math.sin(a) * 6, Math.cos(a) * 6], 0.6, 6, { top: 0.15, sides: 5, r: [Math.PI / 2 - a, 0, 0] }); }
@@ -542,7 +542,7 @@
        and lorries stand behind them, so nothing sticks out in front of what stops a kart */
     const flash = [];
     {
-      const q = sectorOf(1700), stampAt = (build, u, d, turn = 0) => { const p = ahead(u, d), o = new Batch(), l = new Batch(); build(o, l); near[q].stamp(o, p.x, p.y, p.z, END.h + turn); bright[q].stamp(l, p.x, p.y, p.z, END.h + turn); return p; };
+      const q = sectorOf(1918), stampAt = (build, u, d, turn = 0) => { const p = ahead(u, d), o = new Batch(), l = new Batch(); build(o, l); near[q].stamp(o, p.x, p.y, p.z, END.h + turn); bright[q].stamp(l, p.x, p.y, p.z, END.h + turn); return p; };
       const [from, to] = BLOCKED, many = 11, long = (to - from) / many;
       for (let i = 0; i < many; i++) {
         const s = from + (i + 0.5) * long, half = Track.at(s).half, p = Track.point(s, half + 1.1), a = Track.point(s - long / 2, half + 1.1), b = Track.point(s + long / 2, half + 1.1), w = Math.hypot(b.x - a.x, b.z - a.z) - 0.2, turn = Math.atan2(b.x - a.x, b.z - a.z) - Math.PI / 2, o = new Batch();
@@ -551,7 +551,7 @@
         if (i % 2) { const r = Track.point(s, half + 2), turned = p.h + 0.85 - (i / many) * 0.3; near[q].stamp(new Batch().box('#3a3a42', [0, 3.6, 0.14], [2.7, 2.7, 0.14]).box('#d9d6cf', [0, 1.2, 0.2], [0.2, 2.6, 0.2]), r.x, r.y, r.z, turned); panels.add(r.x, r.y + 3.6, r.z, turned, 2.5, 2.5, 'bendRight'); }
       }
       const sign = (name, u, d, up, w, tall, turn = 0) => { const p = stampAt(b => { for (const x of [-w * 0.36, w * 0.36]) b.box('#d9d6cf', [x, up / 2, 0.2], [0.24, up + 1, 0.24]); b.box('#3a3a42', [0, up, 0.12], [w + 0.3, tall + 0.3, 0.14]); }, u, d, turn); panels.add(p.x, p.y + up, p.z, END.h + turn, w, tall, name); };
-      const edge = d => { for (let u = 0; u < 70; u += 0.5) { const p = ahead(u, d), r = Track.project(p.x, p.z, Track.at(1700).i); if (r.d > r.half) return u; } return 70; };      // where the old highway leaves the road, so many metres left of its middle
+      const edge = d => { for (let u = 0; u < 70; u += 0.5) { const p = ahead(u, d), r = Track.project(p.x, p.z, Track.at(1918).i); if (r.d > r.half) return u; } return 70; };      // where the old highway leaves the road, so many metres left of its middle
       const wall = edge(0); sign('closed', edge(5) + 8, 5, 8, 8.2, 3.4, 0.05); sign('detour', edge(-5) + 8, -5, 8, 8.2, 3.4, -0.1);
       stampAt((b, l) => {                                          // tipper lorry, side on, half as big again as anything in the traffic
         const Y = '#ffb81f'; b.box('#3a3a42', [0, 2, 0], [4.6, 0.9, 15]).box(Y, [0, 4.2, 5.3], [5.2, 4.2, 4.2]).box(Y, [0, 2.6, 8], [4.8, 2.2, 1.6]).box('#8fd3e8', [0, 5, 7.42], [4.2, 1.7, 0.1]).box('#8fd3e8', [0, 5, 5.7], [5.26, 1.5, 2.2]).box('#e5a010', [0, 6.6, 5.3], [5.4, 0.4, 4.6]);
@@ -565,13 +565,13 @@
       }, wall + 34, -7, 2.4);
       stampAt(b => b.ball('#8a6340', [0, 0, 0], [6.5, 3.6, 5.5], 12, 7).ball('#a37a50', [4, 0, 2], [4, 2.4, 3.6], 10, 6).ball('#7a5636', [-4, -0.2, 1], [3.6, 2.2, 3.6], 9, 5), wall + 42, -2);
       for (let d = -10; d <= 10; d += 4) stampAt(b => b.stamp(d % 8 ? trees.cone : trees.barrel, 0, 0, 0, 0, 1.1), edge(d) + 9, d);
-      for (const [u, d] of [[12, -3], [13, -1.4], [12, 7.5], [16, 9.5]]) { const p = ahead(wall + u, d), b = detail(1700); b.cyl('#ff7a1f', [p.x, p.y + 0.75, p.z], 0.46, 1.4, { top: 0.62, sides: 7, open: true }).box('#fff36a', [p.x, p.y + 0.8, p.z], [0.8, 0.16, 0.8]).ball('#e2b48c', [p.x, p.y + 1.75, p.z], 0.42, 7, 5).ball('#ffd21f', [p.x, p.y + 1.98, p.z], [0.48, 0.34, 0.48], 8, 5); }
+      for (const [u, d] of [[12, -3], [13, -1.4], [12, 7.5], [16, 9.5]]) { const p = ahead(wall + u, d), b = detail(1918); b.cyl('#ff7a1f', [p.x, p.y + 0.75, p.z], 0.46, 1.4, { top: 0.62, sides: 7, open: true }).box('#fff36a', [p.x, p.y + 0.8, p.z], [0.8, 0.16, 0.8]).ball('#e2b48c', [p.x, p.y + 1.75, p.z], 0.42, 7, 5).ball('#ffd21f', [p.x, p.y + 1.98, p.z], [0.48, 0.34, 0.48], 8, 5); }
       for (let u = wall + 50; u < 118; u += 9) for (const e of [-1, 1]) stampAt(b => b.stamp(trees.cone, 0, 0, 0), u, e * 8);
     }
 
     /* ----- Grandmother Tree: the dirt road goes straight through it ----- */
     {
-      const s = 2109, p = Track.at(s), o = new Batch(), RA = 72, RB = 26, W = p.half + 1.9, TOP = 11.5, open = x => (Math.abs(x) < W ? TOP * Math.sqrt(1 - (x / W) ** 2 * 0.62) : -9), tall = 74;
+      const s = 2327, p = Track.at(s), o = new Batch(), RA = 72, RB = 26, W = p.half + 1.9, TOP = 11.5, open = x => (Math.abs(x) < W ? TOP * Math.sqrt(1 - (x / W) ** 2 * 0.62) : -9), tall = 74;
       const tones = ['#a55a3c', '#8f4c36', '#b56a4c', '#9a5239'].map(c => new T.Color(c)), hide = y => 1 + 0.75 * Math.exp(-y / 7);
       const V = (i, j) => { const a = i / RA * TAU, f = j / RB, y = -4 + (tall + 4) * f ** 1.35, ridge = 1 + 0.045 * Math.sin(i * 2.4) + 0.03 * Math.sin(i * 0.9 + j * 0.35), taper = lerp(1, 0.34, f ** 0.9) * ridge; return [Math.cos(a) * (W + 1.5) * 1.02 * hide(Math.max(0, y)) ** 0.75 * taper, y, Math.sin(a) * 9.5 * hide(Math.max(0, y)) * taper]; };
       const na = new T.Vector3(), nb = new T.Vector3(), nn = new T.Vector3();
@@ -588,7 +588,7 @@
       for (const e of [-1, 1]) for (const z of [-1, 1]) { o.ball('#8f4c36', [e * (W + 5), 0, z * 11], [5, 6.5, 6], 9, 6).ball('#7f9a48', [e * (W + 6), 3.4, z * 13], [3.4, 1.4, 3], 8, 4); for (let i = 0; i < 3; i++) o.stamp(trees.fern, e * (W + 3 + i * 2.5), 0.4, z * (17.5 + i), i, 1.7); }
       const LEAF = ['#2f7a48', '#3a8a4c', '#276a42', '#4b9a50']; for (let i = 0; i < 26; i++) { const a = i * 2.4, y = 34 + i * 1.75, r = lerp(12, 5, i / 26); o.add(unitBall(7, 5), LEAF[i % 4], [Math.cos(a) * r * 0.75, y, Math.sin(a) * r * 0.75], [0, -a, -0.22], [r * 0.85, 2.4, r * 0.55]); } o.cyl(LEAF[1], [0, tall + 8, 0], 6, 16, { top: 0.05, sides: 9 });
       sector(s).stamp(o, p.x, p.y, p.z, p.h); for (const e of [-1, 1]) { const q = Track.point(s, e * 24); claim(q.x, q.z, 15); }
-      board(2060, 1, 'road5'); board(2156, -1, 'road2');
+      board(2278, 1, 'road5'); board(2374, -1, 'road2');
     }
 
     /* ----- the forest ----- */
@@ -597,12 +597,12 @@
       const q = nearest(p.x, p.z), F = woods(p.x, p.z); if (q.dist < q.half + clear + r || wood === true && F < 0.55 || wood === false && F > 0.35 || !free(p.x, p.z, r) || water(p.x, p.z) < r + 2) return false;
       claim(p.x, p.z, r * 0.85); (list || (q.dist < q.half + 22 ? near : far))[sectorOf(q.s)].stamp(src, p.x, land.y(p.x, p.z) - sink, p.z, turn, scale, tinted ? shade() : null); return true;
     };
-    for (let i = 0; i < 1500; i++) { const e = pick([-1, 1]), out = 5 + rnd() ** 1.7 * 60, s = rnd(604, 2148); plant(out < 34 ? pick(trees.giants) : pick(trees.far), spot(s, e, out), 2.7, rnd(0.78, 1.25), { clear: 3.4, wood: true, sink: 0.6 }); }
+    for (let i = 0; i < 1500; i++) { const e = pick([-1, 1]), out = 5 + rnd() ** 1.7 * 60, s = rnd(794, 2366); plant(out < 34 ? pick(trees.giants) : pick(trees.far), spot(s, e, out), 2.7, rnd(0.78, 1.25), { clear: 3.4, wood: true, sink: 0.6 }); }
     for (let i = 0; i < 1500; i++) plant(pick(trees.remote), map(rnd(-600, -40), rnd(-420, 540)), 4.2, rnd(0.85, 1.4), { clear: 26, wood: true, sink: 0.8 });
-    for (let i = 0; i < 170; i++) plant(trees.young, spot(rnd(608, 2160), pick([-1, 1]), rnd(4, 30)), 1.9, rnd(0.6, 1.15), { clear: 2.4, wood: true });
-    for (let i = 0; i < 1500; i++) plant(trees.fern, spot(rnd(604, 2138), pick([-1, 1]), 2.2 + rnd() ** 1.8 * 20), 0.75, rnd(0.9, 1.9), { clear: 1.4, list: small, sink: 0 });
-    for (let i = 0; i < 70; i++) plant(pick([trees.stump, trees.rock, trees.rock]), spot(rnd(608, 2138), pick([-1, 1]), rnd(4, 24)), 2, rnd(0.6, 1.2), { clear: 2, wood: true });
-    for (let i = 0; i < 26; i++) { const p = spot(rnd(628, 2068), pick([-1, 1]), rnd(12, 30)); if (free(p.x, p.z, 5) && nearest(p.x, p.z).dist > 24) { const o = new Batch().cyl('#8f4c36', [0, 1, 0], 1.3, 15, { top: 0.7, sides: 8, r: [0, 0, Math.PI / 2] }).ball('#7f9a48', [0, 2.1, 0], [5, 0.5, 0.9], 8, 4); claim(p.x, p.z, 4); put(near, o, p.x, p.z, rnd(0, TAU)); } }
+    for (let i = 0; i < 170; i++) plant(trees.young, spot(rnd(798, 2378), pick([-1, 1]), rnd(4, 30)), 1.9, rnd(0.6, 1.15), { clear: 2.4, wood: true });
+    for (let i = 0; i < 1500; i++) plant(trees.fern, spot(rnd(794, 2356), pick([-1, 1]), 2.2 + rnd() ** 1.8 * 20), 0.75, rnd(0.9, 1.9), { clear: 1.4, list: small, sink: 0 });
+    for (let i = 0; i < 70; i++) plant(pick([trees.stump, trees.rock, trees.rock]), spot(rnd(798, 2356), pick([-1, 1]), rnd(4, 24)), 2, rnd(0.6, 1.2), { clear: 2, wood: true });
+    for (let i = 0; i < 26; i++) { const p = spot(rnd(846, 2286), pick([-1, 1]), rnd(12, 30)); if (free(p.x, p.z, 5) && nearest(p.x, p.z).dist > 24) { const o = new Batch().cyl('#8f4c36', [0, 1, 0], 1.3, 15, { top: 0.7, sides: 8, r: [0, 0, Math.PI / 2] }).ball('#7f9a48', [0, 2.1, 0], [5, 0.5, 0.9], 8, 4); claim(p.x, p.z, 4); put(near, o, p.x, p.z, rnd(0, TAU)); } }
 
     /* ----- the valley ----- */
     // the farms that the race goes through; wooden fences along the dirt road and round the farmland, white ones on the way home, open where the cows and the tractor come out
@@ -639,8 +639,8 @@
     build(238, -96, 14, -0.4, b => FARM.barn(b)); build(214, -90, 4, 0, b => FARM.silo(b, 2.8, 12)); build(262, -84, 9, 0.6, FARM.farmhouse);
     const mill = yard(440, 1, 15, 6, 0, b => { for (const x of [-1, 1]) for (const z of [-1, 1]) b.cyl('#d9d6cf', [x * 1.7, 8, z * 1.7], 0.16, 17, { sides: 4, r: [z * -0.13, 0, x * 0.13] }); for (const y of [4, 8, 12]) { const w = 5.2 - y * 0.26; for (const e of [-1, 1]) b.box('#d9d6cf', [0, y, e * w / 2], [w, 0.14, 0.14]).box('#d9d6cf', [e * w / 2, y, 0], [0.14, 0.14, w]); } b.box('#8a8a90', [0, 16.6, 0], [0.7, 0.7, 1.4]).box(RED, [0, 16.8, -2.4], [0.1, 1.6, 2.2]).box('#8a8a90', [0, 16.7, -1.2], [0.14, 0.14, 2]); });
     // a stand by the road, letter boxes, billboards
-    { const p = spot(3040, 1, 8), o = new Batch(), ry = facing(p, 1); o.box(WOOD, [0, 0.9, 1.6], [7, 1.4, 1]).box('#e6d2ac', [0, 1.8, -1], [7.4, 4.4, 3]).box('#4a3a34', [0, 2.6, 0.55], [6, 2, 0.2]); for (let i = 0; i < 8; i++) o.box(i % 2 ? '#fffaf0' : RED, [-3.5 + i, 4.2, 0.9], [1, 0.2, 5], [0.2, 0, 0]); for (let i = 0; i < 9; i++) o.ball(FRUIT[i % 5], [-2.8 + i * 0.7, 1.85, 1.6], 0.34, 7, 5); sector(3040).stamp(o, p.x, land.y(p.x, p.z), p.z, ry); claim(p.x, p.z, 6); board(3024, 1, 'road7', 4.6, 2.3, 3.4); }
-    for (const [s, e, n] of [[2230, 1, 0], [2440, -1, 1], [2585, 1, 2], [2915, -1, 0], [3072, -1, 1]]) { const p = spot(s, e, 11), turn = -e * 0.35, foot = land.y(p.x, p.z), y = Math.max(p.y, foot) + 6.2, b = new Batch(); for (const x of [-4, 4]) b.cyl(WOOD, [x, (foot - y) / 2, 0.5], 0.36, y - foot + 2, { sides: 7 }); b.box(CREAM, [0, 0, 0.3], [12.6, 6.5, 0.5]); sector(s).stamp(b, p.x, y, p.z, p.h + turn); panels.add(p.x, y, p.z, p.h + turn, 12, 6, 'ad' + n); claim(p.x, p.z, 7); const q = spot(s - 12, e, 9); claim(q.x, q.z, 8); }
+    { const p = spot(3258, 1, 8), o = new Batch(), ry = facing(p, 1); o.box(WOOD, [0, 0.9, 1.6], [7, 1.4, 1]).box('#e6d2ac', [0, 1.8, -1], [7.4, 4.4, 3]).box('#4a3a34', [0, 2.6, 0.55], [6, 2, 0.2]); for (let i = 0; i < 8; i++) o.box(i % 2 ? '#fffaf0' : RED, [-3.5 + i, 4.2, 0.9], [1, 0.2, 5], [0.2, 0, 0]); for (let i = 0; i < 9; i++) o.ball(FRUIT[i % 5], [-2.8 + i * 0.7, 1.85, 1.6], 0.34, 7, 5); sector(3258).stamp(o, p.x, land.y(p.x, p.z), p.z, ry); claim(p.x, p.z, 6); board(3242, 1, 'road7', 4.6, 2.3, 3.4); }
+    for (const [s, e, n] of [[2448, 1, 0], [2658, -1, 1], [2803, 1, 2], [3133, -1, 0], [3360, -1, 1]]) { const p = spot(s, e, 11), turn = -e * 0.35, foot = land.y(p.x, p.z), y = Math.max(p.y, foot) + 6.2, b = new Batch(); for (const x of [-4, 4]) b.cyl(WOOD, [x, (foot - y) / 2, 0.5], 0.36, y - foot + 2, { sides: 7 }); b.box(CREAM, [0, 0, 0.3], [12.6, 6.5, 0.5]); sector(s).stamp(b, p.x, y, p.z, p.h + turn); panels.add(p.x, y, p.z, p.h + turn, 12, 6, 'ad' + n); claim(p.x, p.z, 7); const q = spot(s - 12, e, 9); claim(q.x, q.z, 8); }
     board(3102, -1, 'road3', 7, 3.5, 4.6); 
     // vineyards: rows that follow the slope, posts at the ends
     const VINES = [[70, -40, 150, 110, 0.12], [210, -90, 110, 130, -0.25], [-70, -90, 90, 130, 0.5], [40, 40, 110, 70, 0.1], [205, 330, 70, 90, 0.3], [370, 300, 120, 110, -0.6], [520, 180, 90, 150, 0.2], [30, 470, 220, 70, 0.05], [250, 440, 170, 80, -0.12], [300, 160, 50, 40, 0.5], [500, -180, 90, 170, 0.1], [310, -30, 60, 80, 0.4]];
@@ -654,16 +654,16 @@
       }
     }
     // the grazing herd
-    const herd = []; for (let i = 0; i < 900 && herd.length < 64; i++) { const p = i < 500 ? spot(rnd(2180, 2940), pick([-1, 1]), rnd(6, 34)) : map(rnd(-20, 470), rnd(-150, 420)), q = nearest(p.x, p.z); if (q.dist < q.half + 5 || !free(p.x, p.z, 2.4) || woods(p.x, p.z) > 0.2 || water(p.x, p.z) < 5 || townness(p.x, p.z) > 0.1) continue; claim(p.x, p.z, 2.6); herd.push({ x: p.x, y: land.y(p.x, p.z), z: p.z, h: rnd(0, TAU), size: rnd(0.9, 1.12), coat: i % 3 }); }
+    const herd = []; for (let i = 0; i < 900 && herd.length < 64; i++) { const p = i < 500 ? spot(rnd(2398, 3158), pick([-1, 1]), rnd(6, 34)) : map(rnd(-20, 470), rnd(-150, 420)), q = nearest(p.x, p.z); if (q.dist < q.half + 5 || !free(p.x, p.z, 2.4) || woods(p.x, p.z) > 0.2 || water(p.x, p.z) < 5 || townness(p.x, p.z) > 0.1) continue; claim(p.x, p.z, 2.6); herd.push({ x: p.x, y: land.y(p.x, p.z), z: p.z, h: rnd(0, TAU), size: rnd(0.9, 1.12), coat: i % 3 }); }
     { const coats = COATS.map(grazer); for (const o of herd) near[sectorOf(nearest(o.x, o.z).s)].stamp(coats[o.coat], o.x, o.y, o.z, o.h, o.size); }
     // hay, sunflowers, oaks, poplars, flowers
-    for (let i = 0; i < 70; i++) plant(trees.bale, i < 40 ? spot(rnd(2180, 2940), pick([-1, 1]), rnd(6, 40)) : map(rnd(0, 480), rnd(-140, 420)), 1.8, rnd(0.9, 1.15), { wood: false, sink: 0.05 });
-    for (const [s, e] of [[2250, -1], [2500, 1], [2700, -1], [2930, 1]]) for (let i = 0; i < 70; i++) { const p = spot(s + rnd(-16, 16), e, rnd(3.4, 14)); plant(trees.sunflower, p, 0.5, rnd(0.9, 1.35), { clear: 2.6, list: small, turn: p.h + Math.PI + rnd(-0.5, 0.5), sink: 0, tinted: false }); }
-    for (let s = 2690; s < 3150; s += 13) for (const e of [-1, 1]) if (!inside([BRIDGE[0] - 12, BRIDGE[1] + 10], s)) plant(s < 2950 ? trees.poplar : trees.cypress, spot(s, e, 5.4), 1.3, rnd(0.95, 1.2), { clear: 2.6 });
-    for (let i = 0; i < 150; i++) plant(trees.oak, i < 50 ? spot(rnd(2170, 3124), pick([-1, 1]), rnd(9, 45)) : map(rnd(-60, 570), rnd(-450, 545)), 4, rnd(0.8, 1.4), { clear: 4, wood: false });
+    for (let i = 0; i < 70; i++) plant(trees.bale, i < 40 ? spot(rnd(2398, 3158), pick([-1, 1]), rnd(6, 40)) : map(rnd(0, 480), rnd(-140, 420)), 1.8, rnd(0.9, 1.15), { wood: false, sink: 0.05 });
+    for (const [s, e] of [[2468, -1], [2718, 1], [2918, -1], [3148, 1]]) for (let i = 0; i < 70; i++) { const p = spot(s + rnd(-16, 16), e, rnd(3.4, 14)); plant(trees.sunflower, p, 0.5, rnd(0.9, 1.35), { clear: 2.6, list: small, turn: p.h + Math.PI + rnd(-0.5, 0.5), sink: 0, tinted: false }); }
+    for (let s = 2908; s < L - 121; s += 13) for (const e of [-1, 1]) if (!inside([BRIDGE[0] - 12, BRIDGE[1] + 10], s)) plant(s < 3168 ? trees.poplar : trees.cypress, spot(s, e, 5.4), 1.3, rnd(0.95, 1.2), { clear: 2.6 });
+    for (let i = 0; i < 150; i++) plant(trees.oak, i < 50 ? spot(rnd(2388, L - 147), pick([-1, 1]), rnd(9, 45)) : map(rnd(-60, 570), rnd(-450, 545)), 4, rnd(0.8, 1.4), { clear: 4, wood: false });
     for (let i = 0; i < 70; i++) plant(pick([trees.oak, plants.round, trees.cypress]), map(rnd(-170, 540), rnd(-450, -190)), 2.6, rnd(0.7, 1.05), { clear: 9 });
-    for (let i = 0; i < 260; i++) plant(pick([plants.bush, plants.bush, plants.berries]), spot(rnd(2160, 3164), pick([-1, 1]), rnd(3.4, 26)), 1.1, rnd(0.6, 1.1), { list: small, wood: false });
-    for (let i = 0; i < 150; i++) { const s = pick([rnd(2180, 3164), rnd(2180, 3164), rnd(590, 640)]), e = pick([-1, 1]), out = rnd(2.4, 16), f = pick([plants.flowers[2], plants.flowers[4], plants.flowers[4], plants.flowers[1], plants.flowers[3]]); for (let k = 0; k < 6; k++) plant(f, spot(s + rnd(-5, 5), e, out + rnd(-1, 2.4)), 0.4, rnd(1, 1.6), { clear: 1.6, list: small, tinted: false, sink: 0.05 }); }
+    for (let i = 0; i < 260; i++) plant(pick([plants.bush, plants.bush, plants.berries]), spot(rnd(2378, L - 107), pick([-1, 1]), rnd(3.4, 26)), 1.1, rnd(0.6, 1.1), { list: small, wood: false });
+    for (let i = 0; i < 150; i++) { const s = pick([rnd(2398, L - 107), rnd(2398, L - 107), rnd(790, 860)]), e = pick([-1, 1]), out = rnd(2.4, 16), f = pick([plants.flowers[2], plants.flowers[4], plants.flowers[4], plants.flowers[1], plants.flowers[3]]); for (let k = 0; k < 6; k++) plant(f, spot(s + rnd(-5, 5), e, out + rnd(-1, 2.4)), 0.4, rnd(1, 1.6), { clear: 1.6, list: small, tinted: false, sink: 0.05 }); }
     for (let i = 0; i < 40; i++) { const a = rnd(0, TAU), p = { x: POND.x + Math.cos(a) * (POND.r + rnd(3, 7)), z: POND.z + Math.sin(a) * (POND.r + rnd(3, 7)) }; put(small, new Batch().cyl('#6f9a44', [0, 0.9, 0], 0.09, 2.2, { sides: 4, open: true }).cyl('#7a4a2c', [0, 2, 0], 0.17, 0.8, { sides: 6 }), p.x, p.z, 0, rnd(0.8, 1.3)); }
 
     /* Chevrons round the sharper bends */
@@ -673,7 +673,7 @@
       for (const x of [-0.9, 0.9]) b.cyl(WOOD, [x, 0.8, 0.2], 0.13, 3.6, { sides: 6 }); b.box(WOOD, [0, 2.6, 0.12], [2.6, 2.6, 0.18]); sector(s).stamp(b, p.x, p.y, p.z, p.h + turn); panels.add(p.x, p.y + 2.6, p.z, p.h + turn, 2.4, 2.4, k > 0 ? 'bendLeft' : 'bendRight');
     }
     // hills beyond the edge of the map
-    for (const [x, y, w, h, c] of [[-760, 250, 220, 150, '#5f8a5a'], [-780, -60, 230, 130, '#6b9460'], [-560, 720, 260, 150, '#5f8a5a'], [-240, 790, 240, 110, '#83a468'], [80, 800, 260, 100, '#c9b86a'], [400, 760, 250, 110, '#bfb468'], [760, 560, 220, 95, '#cdb96c'], [820, 200, 210, 105, '#c4b568'], [810, -160, 200, 90, '#cdb96c'], [600, -620, 260, 90, '#bcb56c'], [200, -720, 260, 80, '#a9b46a'], [-220, -700, 250, 110, '#8fa866'], [-640, -480, 240, 130, '#6f945c']]) { const p = map(x, y); far[sectorOf(nearest(p.x, p.z).s)].ball(c, [p.x, -8, p.z], [w, h, w * 0.7], 18, 8); }
+    for (const [x, y, w, h, c] of [[-760, 250, 220, 150, '#5f8a5a'], [-780, -60, 230, 130, '#6b9460'], [-560, 720, 260, 150, '#5f8a5a'], [-240, 790, 240, 110, '#83a468'], [80, 800, 260, 100, '#c9b86a'], [400, 760, 250, 110, '#bfb468'], [840, 560, 220, 95, '#cdb96c'], [960, 200, 210, 105, '#c4b568'], [985, -200, 200, 90, '#cdb96c'], [600, -730, 260, 90, '#bcb56c'], [200, -790, 260, 80, '#a9b46a'], [-220, -760, 250, 110, '#8fa866'], [-640, -480, 240, 130, '#6f945c']]) { const p = map(x, y); far[sectorOf(nearest(p.x, p.z).s)].ball(c, [p.x, -8, p.z], [w, h, w * 0.7], 18, 8); }
 
     const glass = new T.MeshLambertMaterial({ vertexColors: true, color: '#ffffff', emissive: '#6a5a34', emissiveIntensity: 0.5 }), matt = new T.MeshLambertMaterial({ vertexColors: true }), minor = [];
     for (const [list, skin, casts, reach] of [[near, Kit.toon, true, 430], [far, Kit.toon, false, 640], [bright, glass, false, 360], [plain, matt, false, 700], [small, Kit.toon, true, 130]]) for (const b of list) if (b.size) {
@@ -689,7 +689,7 @@ for (const m of list === near ? pieces(b.mesh(skin, casts), 70) : [b.mesh(skin, 
   function addBeams(group) {
     const P = [], U = [], I = [], side = new T.Vector3(), up = SUN.clone();
     for (let i = 0; i < 90; i++) {
-      const s = rnd(640, 1990), p = Track.point(s, rnd(-26, 26)), w = rnd(1.2, 3.6), tall = 46, b = P.length / 3; side.set(Math.cos(p.h + 0.3), 0, -Math.sin(p.h + 0.3)).multiplyScalar(w);
+      const s = rnd(858, 2208), p = Track.point(s, rnd(-26, 26)), w = rnd(1.2, 3.6), tall = 46, b = P.length / 3; side.set(Math.cos(p.h + 0.3), 0, -Math.sin(p.h + 0.3)).multiplyScalar(w);
       for (const [u, v] of [[-1, 0], [1, 0], [1, 1], [-1, 1]]) { P.push(p.x + side.x * u + up.x * tall * v, p.y - 1 + up.y * tall * v, p.z + side.z * u + up.z * tall * v); U.push(u, v); }
       I.push(b, b + 1, b + 2, b, b + 2, b + 3);
     }

@@ -12,10 +12,10 @@ exports.open = async (dir, w = 1200, h = 675) => {
     window.race = Race.create([{ character: 0, vehicle: 0, isPlayer: false, stats: { speed: 1, accel: 1, handling: 1, weight: 1 } }], () => 0.4);
     window.shot = ({ s, d = 0, back = 7.5, up = 3.4, time = 20, turn = 0, top, fov = 62, at, look, q = 0.85, fogless }) => {
       Traffic.move(race.traffic, time); race.time = time; race.running = true; let p;
-      if (at) { p = { x: -at[0], z: at[1], y: 0 }; } else p = Track.point(s, d);
+      if (at) { p = { x: -at[0], z: at[1], y: at[2] || 0 }; } else p = Track.point(s, d);
       cam.fov = fov; cam.updateProjectionMatrix();
       if (top) { cam.up.set(0, 0, 1); cam.position.set(p.x, p.y + top, p.z); cam.lookAt(p.x, p.y, p.z); cam.up.set(0, 1, 0); }
-      else if (look) { cam.position.set(-look[0], look[2], look[1]); cam.lookAt(p.x, p.y + 2, p.z); }
+      else if (look) { cam.position.set(-look[0], look[2], look[1]); cam.lookAt(p.x, p.y + (window.UP || 2), p.z); }
       else { const h = p.h + turn; cam.position.set(p.x - Math.sin(h) * back, p.y + up, p.z - Math.cos(h) * back); cam.lookAt(p.x + Math.sin(h) * 10, p.y + 1, p.z + Math.cos(h) * 10); }
       const f = { x: p.x, y: p.y, z: p.z, h: p.h || 0 }; for (let i = 0; i < 80; i++) W.update(time, f, race, 0);
       if (fogless) { W.scene.fog.near = 5000; W.scene.fog.far = 9000; }
