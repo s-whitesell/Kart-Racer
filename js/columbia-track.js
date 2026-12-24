@@ -10,7 +10,7 @@
     [-430, 405], [-262, 405, 50], [-205, 288, 60], [-30, 262, 120], [120, 292, 190], [290, 256, 190], [400, 276, 150], [505, 250, 82],
     [490, 0, 420], [508, -222, 78], [400, -330, 90], [-215, -330, 90], [-330, -215, 85], [-330, 222, 52], [-585, 222, 44], [-585, 322, 42], [-500, 322, 40], [-500, 405, 40],
   ];
-  const FORT = [[-95, 274], [-45, 330, 45], [170, 330, 45], [228, 266]], TERMINAL = [[335, -340], [272, -404, 45], [-40, -404, 45], [-105, -340]], PIER = [[-385, 218], [-425, 176, 32], [-520, 176, 32], [-560, 216]];
+  const FORT = [[-150, 280.5], [-80, 299, 80], [-32, 330, 45], [170, 330, 45], [228, 266]], TERMINAL = [[335, -340], [272, -404, 45], [-40, -404, 45], [-105, -340]], PIER = [[-385, 218], [-425, 176, 32], [-520, 176, 32], [-560, 216]];
   const GROUND = 5;                                                // height of the airport
 
   /* The three roads with traffic. Lanes are metres left of the middle: the right half goes our way, the left half comes towards us.
@@ -38,22 +38,63 @@
     return spot(out, s, d, way > 0 ? lean : Math.PI - lean, pace, way * pace);
   }
 
-  /* ---------- timetables: where something on a round of its own is, every TICK seconds ---------- */
-  const TICK = 0.1;
-  /* legs: { path: corners, or the same with `loop`, top: speed or f(metres along, length), y: f(metres along, length), back: moves tail first, wait: seconds stood still at its end } */
-  function timetable(legs, accel) {
-    const table = [];
-    for (const { path, loop, top, y = () => GROUND, back, wait = 0, from = 0, to = 0 } of legs) {
-      const raw = Track.streets(flip(path), !!loop), line = [], tops = typeof top === 'function' ? top : () => top; if (loop) raw.push(raw[0]);
-      for (let i = 1, left = 0; i < raw.length; i++) { const [ax, az] = raw[i - 1], [bx, bz] = raw[i], long = Math.hypot(bx - ax, bz - az); let u = left; for (; u < long; u++) line.push([ax + (bx - ax) * u / long, az + (bz - az) * u / long]); left = u - long; }
-      const n = line.length, v = line.map((_, i) => tops(i, n)); if (!loop) { v[0] = Math.min(v[0], from); v[n - 1] = Math.min(v[n - 1], to); }
-      for (let i = 1; i < n; i++) v[i] = Math.min(v[i], Math.sqrt(v[i - 1] ** 2 + 2 * accel));
-      for (let i = n - 1; i > 0; i--) v[i - 1] = Math.min(v[i - 1], Math.sqrt(v[i] ** 2 + 2 * accel));
-      const when = [0]; for (let i = 1; i < n; i++) when.push(when[i - 1] + 2 / Math.max(0.4, v[i] + v[i - 1]));
-      const row = u => { const i = Math.min(n - 2, Math.floor(u)), f = u - i, a = line[Math.max(0, i - 2)], b = line[Math.min(n - 1, i + 3)]; return { x: line[i][0] + (line[i + 1][0] - line[i][0]) * f, z: line[i][1] + (line[i + 1][1] - line[i][1]) * f, y: y(u, n), h: Math.atan2(b[0] - a[0], b[1] - a[1]) + (back ? Math.PI : 0), v: (v[i] + (v[i + 1] - v[i]) * f) * (back ? -1 : 1) }; };
-      for (let t = 0, i = 0; t < when[n - 1]; t += TICK) { while (i < n - 2 && when[i + 1] < t) i++; table.push(row(i + Math.min(1, (t - when[i]) / (when[i + 1] - when[i])))); }
-      for (let t = 0; t < wait; t += TICK) table.push({ ...table[table.length - 1], v: 0 });
+  /* ---------- timetables: where something on a round of its own is, every TICK seconds ----------
+     Only the wheels at the front are led along a line; the axle behind is pulled after them, as on anything with wheels, so whatever
+     turns swings round smoothly and cuts its corners a little. A cart hangs on the hitch of whatever is ahead of it. Backwards, the main wheels lead */
+  const TICK = 0.1, STEP = 0.25, GRIP = 3.4;                       // seconds, metres, sideways push allowed in a bend
+  const AXLES = { plane: [9, 1.6], tug: [1.05, 1.05], fuel: [2.9, 2.8], follow: [1.5, 1.5] }, HITCH = 2.45, CART = 1.1;      // front and rear axle from the middle
+  /* A point every STEP metres, with the bends eased in and out */
+  function draw(path, loop) {
+    const raw = Track.streets(flip(path), !!loop); if (loop) raw.push(raw[0]);
+    let line = [], left = 0;
+    for (let i = 1; i < raw.length; i++) { const [ax, az] = raw[i - 1], [bx, bz] = raw[i], long = Math.hypot(bx - ax, bz - az); let u = left; for (; u < long; u += STEP) line.push([ax + (bx - ax) * u / long, az + (bz - az) * u / long]); left = u - long; }
+    const n = line.length, W = 12, get = i => (loop ? line[mod(i, n)] : line[Math.max(0, Math.min(n - 1, i))]);
+    for (let k = 0; k < 2; k++) line = line.map((p, i) => { const w = loop ? W : Math.min(W, i, n - 1 - i); let x = 0, z = 0; for (let j = -w; j <= w; j++) { const q = get(i + j); x += q[0]; z += q[1]; } return [x / (2 * w + 1), z / (2 * w + 1)]; });
+    if (loop) line.push(line[0]);
+    return line;
+  }
+  /* When each point of a line is reached: slower in bends, stood still at `stops` [metres along, seconds] */
+  function clock(line, { top, accel, from = 0, to = 0, stops = [] }) {
+    const n = line.length, tops = typeof top === 'function' ? top : () => top, R = 8, rest = new Map(stops.map(([u, t]) => [Math.min(n - 1, Math.round(u / STEP)), t]));
+    const v = line.map((_, i) => {
+      const a = line[Math.max(0, i - R)], b = line[i], c = line[Math.min(n - 1, i + R)], bend = Math.abs(wrapAngle(Math.atan2(c[0] - b[0], c[1] - b[1]) - Math.atan2(b[0] - a[0], b[1] - a[1]))) / (R * STEP);
+      return rest.has(i) ? 0 : Math.min(tops(i * STEP, n * STEP), i >= R && i < n - R && bend > 0.012 ? Math.sqrt(GRIP / bend) : 1e9);
+    });
+    v[0] = Math.min(v[0], from); v[n - 1] = Math.min(v[n - 1], to);
+    for (let i = 1; i < n; i++) v[i] = Math.min(v[i], Math.sqrt(v[i - 1] ** 2 + 2 * accel * STEP));
+    for (let i = n - 1; i > 0; i--) v[i - 1] = Math.min(v[i - 1], Math.sqrt(v[i] ** 2 + 2 * accel * STEP));
+    const when = [0], go = [rest.get(0) || 0]; for (let i = 1; i < n; i++) { when.push(go[i - 1] + 2 * STEP / Math.max(0.3, v[i] + v[i - 1])); go.push(when[i] + (rest.get(i) || 0)); }
+    return { v, when, go };
+  }
+  const haul = (p, q, long) => { const x = q[0] - p[0], z = q[1] - p[1], k = long / (Math.hypot(x, z) || 1); return [p[0] + x * k, p[1] + z * k]; };      // q, pulled along by p
+  /* The rows for a line with its poses: poses[i] = { x, z, h } */
+  function rows(table, poses, { v, when, go }, y, back) {
+    const n = poses.length, end = go[n - 1];
+    for (let t = 0, i = 0; t < end - 1e-9; t += TICK) {
+      while (i < n - 2 && when[i + 1] <= t) i++;
+      const f = t <= go[i] ? 0 : Math.min(1, (t - go[i]) / (when[i + 1] - go[i])), a = poses[i], b = poses[i + 1], u = (i + f) * STEP, still = t < go[i] || i === n - 2 && t > when[n - 1];
+      table.push({ x: a.x + (b.x - a.x) * f, z: a.z + (b.z - a.z) * f, y: y(u, n * STEP), h: a.h + wrapAngle(b.h - a.h) * f, v: still ? 0 : (v[i] + (v[i + 1] - v[i]) * f) * (back ? -1 : 1), back: !!back });
     }
+  }
+  const middle = (front, rear, ahead) => { const h = Math.atan2(front[0] - rear[0], front[1] - rear[1]); return { x: front[0] - Math.sin(h) * ahead, z: front[1] - Math.cos(h) * ahead, h }; };
+  /* Closed round of a vehicle and what it pulls: the poses of each, all on the same clock */
+  function convoy(path, kind, carts = 0) {
+    const line = draw(path, true), [front, rear] = AXLES[kind], n = line.length, units = Array.from({ length: carts + 1 }, () => []), tail = []; let lag = 0;
+    for (let k = 0; k <= carts; k++) { lag += k ? HITCH + CART : front + rear; tail.push(line[mod(-Math.round(lag / STEP), n - 1)]); lag += k ? HITCH - CART : HITCH - rear; }
+    for (let turn = 0; turn < 2; turn++) for (let i = 0; i < n; i++) {
+      let p = line[i];
+      for (let k = 0; k <= carts; k++) { tail[k] = haul(p, tail[k], k ? HITCH + CART : front + rear); const m = middle(p, tail[k], k ? HITCH : front); if (turn) units[k].push(m); p = [m.x - Math.sin(m.h) * HITCH, m.z - Math.cos(m.h) * HITCH]; }
+    }
+    return { line, units };
+  }
+  /* The side each row signals: 1 left, -1 right, 2 both (pushed backwards), from `early` seconds of driving before a bend until it is through */
+  function signals(table, early) {
+    const n = table.length, bend = table.map((p, k) => (p.air > 0.5 || Math.abs(p.turn) < 0.07 ? 0 : Math.sign(p.turn)));
+    table.forEach((p, k) => {
+      p.sign = 0; if (p.air > 0.5) return; if (p.back) { p.sign = 2; return; }
+      if (p.v > 20) return;
+      for (let j = 0, left = early / TICK; left > 0 && j < 300; j++) { const q = table[(k + j) % n]; if (q.back || q.air > 0.5) return; if (bend[(k + j) % n]) { p.sign = bend[(k + j) % n]; return; } if (Math.abs(q.v) > 0.3) left--; }
+    });
     return table;
   }
   /* Where on the lap every row is. Whatever is up in the air is in nobody's way: d = 999 */
@@ -69,47 +110,57 @@
   function round(car, time, out) {
     const { table } = car, n = table.length, u = mod(car.start + time / TICK, n), i = Math.floor(u), f = u - i, a = table[i], b = table[(i + 1) % n], mix = k => a[k] + (b[k] - a[k]) * f, near = f < 0.5 ? a : b;
     out.x = mix('x'); out.z = mix('z'); out.y = mix('y'); out.h = a.h + wrapAngle(b.h - a.h) * f; out.s = near.s; out.d = near.d; out.i = near.i; out.air = mix('air'); out.climb = mix('climb'); out.turn = mix('turn');
-    out.speed = Math.abs(mix('v')); out.flow = near.flow; const v = mix('v'); out.vx = Math.sin(out.h) * v; out.vz = Math.cos(out.h) * v;
+    out.sign = near.sign; out.speed = Math.abs(mix('v')); out.flow = near.flow; const v = mix('v'); out.vx = Math.sin(out.h) * v; out.vz = Math.cos(out.h) * v;
     return out;
   }
 
   /* ---------- the planes' round ---------- */
-  const RUNWAY = { y: -238, west: -230, east: 400 }, GATES = [230, 150, 70, -10], FLEET = 8, ROUND = 216, CRUISE = 60, ARRIVE = -314, LEAVE = -346, STAND = -381;
+  const RUNWAY = { y: -238, west: -230, east: 400 }, GATES = [230, 150, 70, -10], FLEET = 8, ROUND = 240, CRUISE = 60, ARRIVE = -315, LEAVE = -347, STAND = -381;
   function flight(gate, hold) {
-    const R = RUNWAY.y, taxi = 7;
-    return timetable([
-      { path: [[318, R], [-420, R, 130], [-420, 352, 130], [640, 352, 130], [640, R, 130], [300, R]], from: 0, to: 40, top: (u, n) => (u > n - 130 ? 44 : 50), y: (u, n) => GROUND + CRUISE * smooth((u - 215) / 330) * (1 - smooth((u - n + 470) / 468)) },
-      { path: [[300, R], [-125, R], [-160, R, 20], [-160, ARRIVE, 20], [gate, ARRIVE, 18], [gate, STAND]], from: 40, top: u => (u < 395 ? 44 : taxi), wait: 12 + hold },
-      { path: [[gate, STAND], [gate, LEAVE, 16], [gate - 28, LEAVE]], top: 4, back: true, wait: 2 },
-      { path: [[gate - 28, LEAVE], [350, LEAVE, 20], [350, R, 16], [318, R]], top: taxi, wait: 1.5 },
-    ], 4.2);
+    const R = RUNWAY.y, taxi = 7, [ahead, behind] = AXLES.plane, base = ahead + behind, table = [], flat = () => GROUND, nose = STAND - ahead; let front, rear;
+    const leg = (path, how, y = flat) => { const line = draw(path), poses = line.map(p => { rear = haul(p, rear || [p[0] - base, p[1]], base); front = p; return middle(p, rear, ahead); }); rows(table, poses, clock(line, { accel: 4.2, ...how }), y); };
+    leg([[290, R], [-420, R, 130], [-420, 352, 130], [640, 352, 130], [640, R, 130], [300, R]], { to: 40, top: (u, n) => (u > n - 130 ? 44 : 50) }, (u, n) => GROUND + CRUISE * smooth((u - 215) / 330) * (1 - smooth((u - n + 470) / 468)));
+    const down = draw([[300, R], [-125, R], [-160, R, 22], [-160, ARRIVE, 22], [gate, ARRIVE, 20], [gate, nose]]);
+    leg([[300, R], [-125, R], [-160, R, 22], [-160, ARRIVE, 22], [gate, ARRIVE, 20], [gate, nose]], { from: 40, top: u => (u < 395 ? 44 : taxi), stops: [[(down.length - 1) * STEP, 12 + hold]] });
+    const push = draw([[gate, nose + base], [gate, LEAVE, 18], [gate - 34, LEAVE]]);                                     // the main wheels lead, the nose comes after
+    rows(table, push.map(p => { rear = p; front = haul(p, front, base); return middle(front, rear, ahead); }), clock(push, { top: 4, accel: 1.5, stops: [[(push.length - 1) * STEP, 2]] }), flat, true);
+    leg([[-front[0], front[1]], [-front[0] + 20, LEAVE, 8], [350, LEAVE, 22], [350, R, 18], [290, R]], { top: taxi, accel: 1.8 }); for (let t = 0; t < 1.5; t += TICK) table.push({ ...table[table.length - 1], v: 0 });
+    return table;
   }
   /* Rounds from different gates take the same time: whoever has less far to taxi waits longer at the gate */
   function fleet() {
     const n = Math.round(ROUND / TICK);
-    return GATES.map(g => { const short = flight(g, 0).length; return locate(flight(g, (n - short) * TICK).slice(0, n)); });
+    return GATES.map(g => { const short = flight(g, 0).length; return signals(locate(flight(g, (n - short) * TICK).slice(0, n)), 4); });
   }
-  /* Airport vehicles on closed rounds: a tug with baggage carts, fuel lorries, a follow-me car */
+  /* Airport vehicles on closed rounds. The planes' pattern repeats every 120 seconds, and each of these rounds takes `every` seconds, a whole part of that, so
+     who meets whom is the same for ever: `stops` [metres along, seconds] give way to planes and to each other, and `start` is chosen so that
+     nothing ever touches; the rest of the time is spent where the round begins. Checked by training/tests/airport.js; run it again after any change here or to the planes */
   const SERVICE = [
-    { path: [[262, -384], [235, -384, 7], [235, -306, 9], [290, -306, 9], [290, -384, 7]], speed: 6.2, train: 3, count: 2 },
-    { path: [[70, -384], [30, -384, 7], [30, -303, 9], [110, -303, 9], [110, -384, 7]], speed: 5.8, train: 3, count: 2 },
-    { path: [[100, -323], [320, -323, 6], [320, -337, 6], [-120, -337, 6], [-120, -323, 6]], speed: 8, kind: 'fuel', count: 2 },
-    { path: [[0, -300], [-135, -300, 10], [-135, -358, 10], [130, -358, 10], [130, -300, 10]], speed: 9, kind: 'follow', count: 2 },
+    { kind: 'fuel', path: [[150, -299], [-25, -299, 13], [-25, -331, 13], [178, -331, 13], [178, -299, 13]], speed: 5, every: 120, count: 2, stops: [], start: 18.12 },
+    { kind: 'follow', path: [[-90, -299], [-134, -299, 7.9], [-134, -315, 7.9], [-44, -315, 7.9], [-44, -299, 7.9]], speed: 8.5, every: 60, count: 2, stops: [[80, 13]], start: 50.69 },
+    { kind: 'tug', path: [[250, -372], [250, -308, 11.5], [274, -308, 11.5], [274, -384, 11.5], [250, -384, 11.5]], speed: 6.4, train: 3, every: 60, count: 2, stops: [[100, 13]], start: 2.4 },
+    { kind: 'tug', path: [[90, -372], [90, -318, 12], [114, -318, 12], [114, -384, 12], [90, -384, 12]], speed: 6.4, train: 3, every: 60, count: 2, stops: [[70, 15]], start: 52.23 },
   ];
+  function crew({ path, kind, train, speed, stops, every }) {
+    const { line, units } = convoy(path, kind, train), drive = stops => clock(line, { top: speed, accel: 2.4, stops }), n = Math.round(every / TICK), quick = drive(stops), time = drive([[0, every - quick.go[line.length - 1]], ...stops]);
+    const tables = units.map(poses => { const table = []; rows(table, poses, time, () => GROUND); return signals(locate(table.slice(0, n)), 2.6); });
+    for (const table of tables) table.forEach((p, i) => { p.sign = tables[0][i].sign || p.sign; });      // the whole train signals with its tug
+    return tables;
+  }
 
   const { build, streets, keyed } = Track, FIELD = [1600, 2235], along = f => keyed(f);
   const RAMPS = [1795, 2050].map(s => ({ s, d: 0, long: 14, wide: 5, high: 2.8, pit: [-3, -20] }));      // no pit behind these
-  Track.add({ id: 'columbia', name: 'Columbia Cloudburst', cup: 'prototype', order: 15, plan() {
+  Track.add({ id: 'columbia', name: 'Columbia Cloudburst', cup: 'star', order: 15, plan() {
     let tables = null;
     function movers(rand) {
       const list = [], add = o => { const [long, wide] = KINDS[o.kind]; list.push({ id: list.length, long, wide, toss: 0, wreck: false, hop: 0, ...o }); };
-      tables ||= { planes: fleet(), service: SERVICE.map(q => locate(timetable([{ path: q.path, loop: true, top: q.speed }], 9))) };
+      tables ||= { planes: fleet(), service: SERVICE.map(crew) };
       for (const name in ROADS) {
         const road = ROADS[name], span = road.to - road.from; let k = 0;
         road.lanes.forEach((lane, j) => { const way = lane < 0 ? 1 : -1, pace = road.speed * (1 - 0.05 * (j % 3)); for (let i = 0; i < road.each; i++) add({ kind: MIX[name][k++ % MIX[name].length], put: ride, road, way, lane, pace, start: (i + 0.37 * j + 0.3 * rand()) * span / road.each }); });
       }
       for (let i = 0; i < FLEET; i++) { const table = tables.planes[i % GATES.length]; add({ kind: 'plane', big: true, way: 1, put: round, table, start: (i + 0.55) * table.length / FLEET, livery: i, quiet: Infinity }); }
-      SERVICE.forEach((q, k) => { const table = tables.service[k], first = rand(); for (let i = 0; i < q.count; i++) for (let c = 0; c <= (q.train || 0); c++) add({ kind: q.train ? (c ? 'cart' : 'tug') : q.kind, way: 1, put: round, table, start: (first + i / q.count) * table.length - c * 4.4 / q.speed / TICK }); });
+      SERVICE.forEach((q, k) => { for (let i = 0; i < q.count; i++) tables.service[k].forEach((table, c) => add({ kind: c ? 'cart' : q.kind, way: 1, put: round, table, start: (q.start + i * q.every / q.count) / TICK })); });
       return list;
     }
     /* A plane cannot be blown up: whatever hits it only makes it hop */
@@ -130,8 +181,8 @@
       movers, extra, untaught: true,
     });
     me.roads = ROADS;
-    me.airport = { RUNWAY, GATES, STAND, ARRIVE, LEAVE, GROUND };
+    me.airport = { RUNWAY, GATES, STAND, ARRIVE, LEAVE, GROUND, CROSS: [90, 114, 250, 274] };
     return me;
   } });
-  globalThis.Columbia = { KINDS, ROADS, FORT, TERMINAL, PIER, CRUISE, round };
+  globalThis.Columbia = { KINDS, ROADS, FORT, TERMINAL, PIER, CRUISE, round, SERVICE };
 }
