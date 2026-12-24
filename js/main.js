@@ -17,6 +17,7 @@
   const world = World.create(renderer);
   const camera = new THREE.PerspectiveCamera(62, 1, 0.3, 1500);
   let quality = Math.min(devicePixelRatio || 1, 2);
+  const gpu = (() => { const gl = renderer.getContext(), info = gl.getExtension('WEBGL_debug_renderer_info'); return String(gl.getParameter(info ? info.UNMASKED_RENDERER_WEBGL : gl.RENDERER)); })();      // for the race log
   function resize() {
     renderer.setPixelRatio(quality);
     renderer.setSize(innerWidth, innerHeight, false);
@@ -155,6 +156,8 @@
   }
   function lights() {
     placeRacers(spectating ? lineUp() : regroup());
+    race.log = Racelog.create(race, { class: mode.name, classSpeed: mode.speed, classLevels: mode.levels, classRange: mode.range, rivalsMode: !!race.coach, cup: cup.id, leg: leg + 1, replay: sheets.length > leg, vehicle: rides[ride].name, character: cast[chosen].id },
+      () => ({ width: innerWidth, height: innerHeight, screenRatio: devicePixelRatio, pixelRatio: quality, shadows: world.sun.castShadow, planner: Planner.P.W, touch: touchy.matches, gpu }));
     if (spectating) { race.eye = race.racers[0]; cinema.start(); orbit.start(); }
     const p = eye();
     count = calm ? 3.2 : 3.9; clock = performance.now(); spare = 0; camHead = p.h; shown = {}; keys.clear();
@@ -167,6 +170,7 @@
   }
 
   function finish() {
+    Racelog.save(race.log); race.log = null;
     const rows = race.result, me = rows.find(r => r.isPlayer) || rows.find(r => r.id === race.eye.id);
     Sound.engine(null); Sound.music(false); Sound.play('finish');
     if (!spectating) sheets = [...sheets.slice(0, leg), rows.map(r => r.character)];      // a replay counts instead of the first try
@@ -506,7 +510,7 @@
     i.drift = keys.has('drift');
   }
 
-  function pause() { if (screen !== 'race' && screen !== 'watch') return; before = screen; document.querySelectorAll('#touch .on').forEach(b => { b.classList.remove('on'); keys.delete(b.dataset.k); }); Sound.engine(null); Sound.music(false); show('paused'); $('resume').focus(); }
+  function pause() { if (screen !== 'race' && screen !== 'watch') return; before = screen; race.log?.paused(); document.querySelectorAll('#touch .on').forEach(b => { b.classList.remove('on'); keys.delete(b.dataset.k); }); Sound.engine(null); Sound.music(false); show('paused'); $('resume').focus(); }
   function resume() { clock = performance.now(); show(before); document.activeElement?.blur?.(); Sound.music(true); }
   const ICONS = {
     on: '<svg viewBox="0 0 24 24"><path d="M3 9v6h4l6 5V4L7 9zM16 8a5 5 0 0 1 0 8M18 5a9 9 0 0 1 0 14" stroke="#14233b" stroke-width="2"/></svg>',
@@ -600,7 +604,7 @@
     if (count > 0) return countdown(dt);
     readInput();
     spare += dt;
-    while (spare >= Race.DT) { spare -= Race.DT; if (Race.step(race)) { race.events.length = 0; finish(); return 1; } tapped = race.player.input.item = false; }
+    while (spare >= Race.DT) { spare -= Race.DT; const over = Race.step(race); race.log?.step(); if (over) { race.events.length = 0; finish(); return 1; } tapped = race.player.input.item = false; }
     for (const h of race.honks.splice(0)) Sound.horn(h, race.player, keys.has('behind'));
     for (const e of race.events.splice(0)) {
       if (e.startsWith('hit')) hits.show(race.combo);
@@ -666,7 +670,9 @@
     requestAnimationFrame(loop);
     const ms = now - clock; clock = now;
     tune(ms);
+    const log = race.log, from = performance.now();
     frame(Math.min(0.1, Math.max(0, ms / 1000)), now / 1000);
+    if (log && screen === 'race') log.frame(ms, performance.now() - from);
   }
 
   faces = photoSession(cast.map(c => [Characters.standing(c), 2.1, 3.0, 0.45]));
@@ -679,6 +685,7 @@
   tiles($('chartiles'), cast.map((c, i) => ({ name: c.name, src: faces[i], color: pale(tileColor(c)) })), pickCharacter);
   addEventListener('resize', resize);
   resize(); toMenu();
+  Racelog.start(MODES.map(({ name, speed, levels, range }) => ({ name, speed, levels, range })));
   requestAnimationFrame(loop);
 
   globalThis.Sunway = { get race() { return race; }, get screen() { return screen; } };     // for the console and tests
