@@ -23,6 +23,8 @@ Characters differ only in looks. Speed, acceleration, handling and weight come f
 | Riff | Skeleton rockstar on an afterlife tour |
 | Gertrud | Viking grandma, knits her own chain mail |
 | Flurry | Yeti, moved south for the weather |
+| Rima | Rapper, never drops a beat or a gear |
+| Dezi | Metalhead, only has one volume |
 
 ## Speed classes
 
