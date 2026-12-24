@@ -1,6 +1,6 @@
 # Sunway Racers in detail
 
-The characters, speed classes, tracks and rules of the game. To run it, and for the controls and the code, see the [README](../README.md).
+The characters, vehicles, speed classes, tracks and rules of the game. To run it, and for the controls and the code, see the [README](../README.md).
 
 ## Characters
 
@@ -25,6 +25,22 @@ Characters differ only in looks. Speed, acceleration, handling and weight come f
 | Flurry | Yeti, moved south for the weather |
 | Rima | Rapper, never drops a beat or a gear |
 | Dezi | Metalhead, only has one volume |
+
+## Vehicles
+
+Five karts and four bikes. The numbers are compared with the Go-Getter.
+
+| Vehicle | | Speed | Acceleration | Handling | Weight | Engine sound |
+| --- | --- | --- | --- | --- | --- | --- |
+| Go-Getter | Good at everything. A classic for a reason. | 100% | 100% | 100% | 100% | Hot hatch four |
+| Full Steam | Slow to leave the station, then clear the line. | 102% | 88% | 94% | 140% | Steam engine |
+| Mudbug | Big wheels, big bumps, hard to push around. | 99% | 95% | 95% | 140% | Muscle V8 |
+| Sky Dart | Slow to launch, then very hard to catch. | 104% | 88% | 97% | 100% | Grand Prix V10 |
+| Last Ride | Everybody gets one. This one has a V8. | 102.5% | 96% | 92% | 115% | Supercharged V8 |
+| Wasp | Light and nimble, with a sting in its tail. | 101% | 105% | 110% | 75% | Superbike four |
+| Long Haul | A laid-back cruiser with a mighty top speed. | 103% | 92% | 92% | 90% | Cruiser V-twin |
+| Afterglow | Gone before the light is. | 103.5% | 95% | 102% | 80% | Electric motor |
+| Noodle Runner | Thirty minutes or less. Usually less. | 99.5% | 110% | 108% | 75% | Two-stroke dirt bike |
 
 ## Speed classes
 

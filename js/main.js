@@ -131,7 +131,7 @@
   function regroup() { const me = team.find(e => e.isPlayer), grid = shuffle(team.filter(e => e !== me)); if (me) grid.splice(7, 0, me); return grid; }
   function lineUp(player = -1, vehicle) {
     const rivals = shuffle(cast.map((_, i) => i).filter(i => i !== player)).slice(0, player < 0 ? FIELD : FIELD - 1);
-    const garage = shuffle([0, 1, 2, 3, 4, 5, ...shuffle([0, 1, 2, 3, 4, 5]).slice(0, 3)]);
+    const garage = shuffle(rides.map((_, i) => i));
     const [lo, hi] = mode.levels, level = shuffle(rivals.map((_, i) => lo + (hi - lo) * i / (rivals.length - 1)));      // a spread of good and less good drivers
     const grid = rivals.map((c, i) => ({ character: c, mind: mode.mind, level: level[i], vehicle: garage[i], bike: rides[garage[i]].kind === 'bike', stats: rides[garage[i]].stats }));
     if (player >= 0) grid.splice(7, 0, { character: player, vehicle, bike: rides[vehicle].kind === 'bike', stats: rides[vehicle].stats, isPlayer: true });
@@ -580,7 +580,7 @@
   function toCharacters() { show('character'); pickCharacter(chosen); }
   function toVehicles() {
     const c = cast[chosen];
-    const pics = photoSession(rides.map(v => [v.build(c.paint, c.trim).group, 1.3, 4.5, 0.75]));
+    const pics = photoSession(rides.map(v => [v.build(c.paint, c.trim).group, 1.05, 3.8, 0.75]));
     tiles($('vehtiles'), rides.map((v, i) => ({ name: v.name, src: pics[i], color: pale(c.paint === '#f1f5fa' ? c.trim : c.paint) })), pickRide);
     show('vehicle'); pickRide(ride);
   }

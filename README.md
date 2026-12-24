@@ -1,6 +1,6 @@
 # Sunway Racers
 
-A bright, cartoony 3D kart racer that runs in the browser. Pick one of seventeen characters and one of six vehicles, choose a cup, and race eight computer drivers on each of its tracks. There are three cups and nine tracks.
+A bright, cartoony 3D kart racer that runs in the browser. Pick one of seventeen characters and one of nine vehicles, choose a cup, and race eight computer drivers on each of its tracks. There are three cups and nine tracks.
 
 It is plain HTML, CSS and JavaScript, drawn with [three.js](https://threejs.org/). There is nothing to build or install.
 
@@ -65,10 +65,11 @@ A longer drift gives a bigger boost. Driving close behind another kart builds up
 | `hits.js` | The x2 or x3 shown when one power-up catches several racers |
 | `smooth.js` | Keeps the game at 60 frames a second: lowers the picture's sharpness, or how far the rivals think, only when that helps |
 | `cinema.js`, `orbit.js` | The cameras that film a race by themselves, and the one a spectator turns |
-| `audio.js` | Sound effects and music, all generated in code |
+| `audio.js` | Sound effects and music, generated in code |
+| `engines.js`, `engines/` | Recorded engine sounds, one engine for each vehicle. Most come from [Firing Order](https://github.com/Meenic/firing-order) by Meenic, under the [MIT license](licenses/firing-order-LICENSE.txt) |
 
 Each n150cc network has 282 inputs, hidden layers of 128 and 96, and 3 outputs (steer, drift, brake). It does all the driving with the same controls as a player, and no extra speed. `ways.js` picks its route and `tactics.js` uses its power-ups.
 
 [`training/`](training/README.md) has the code that trained the networks, the final weights, and the game's tests.
 
-The characters, speed classes, tracks and power-ups are described in [docs/details.md](docs/details.md).
+The characters, vehicles, speed classes, tracks and power-ups are described in [docs/details.md](docs/details.md).
