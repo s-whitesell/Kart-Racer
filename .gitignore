@@ -1,2 +1,4 @@
 node_modules/
 training/tests/browser/out/
+training/tests/steady-60/package/
+training/tests/steady-60/out/

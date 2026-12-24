@@ -34,5 +34,9 @@ They load the game from the folder above this one.
     node tests/rules/powerups.js ..
     node tests/simulations/wrong-way.js
     node tests/airport.js
+    node tests/steady-60/smooth.js ..
+    node tests/steady-60/simn.js <older copy of the game> ..
 
 `tests/browser` drives the real page with Playwright (`npm install playwright three@0.160.0` there first, and make an `out` folder). These are working scripts, not a polished suite.
+
+`tests/steady-60` came with `js/smooth.js`. `smooth.js` tries the quality control on made-up slow computers, and `simn.js` checks that two versions of the game race identically. The others drive the page, and need Playwright and `three.min.js` in `package/build/` beside them.

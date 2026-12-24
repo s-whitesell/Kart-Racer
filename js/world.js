@@ -715,11 +715,19 @@
     let now = null;
     globalThis.Track.follow(t => {
       const next = World.sets[t.id](renderer);
-      if (now) { next.sun.castShadow = now.sun.castShadow; scene.remove(now.group); discard(now); }            // shadows stay off if they were turned off to keep up
+      if (now) { next.sun.castShadow = now.sun.castShadow; scene.remove(now.group); discard(now); }
       now = next; scene.add(now.group);
       scene.background.set(now.sky); scene.fog.color.set(now.sky); [scene.fog.near, scene.fog.far] = now.fog;
     });
-    return { scene, get place() { return now.group; }, get sun() { return now.sun; }, update: (...args) => now.update(...args) };
+    /* Shadows on or off. A light that starts or stops casting them has every material worked out afresh, which can hold the game up for half a second. So it
+       only happens when told there is time for it (idle). Until then the light keeps an empty shadow map, which costs next to nothing and looks the same as none */
+    function shade(on, idle) {
+      const { sun } = now, cam = sun.shadow.camera, far = cam.userData.far ??= cam.far;
+      if (idle) sun.castShadow = on;
+      if (!sun.castShadow || on === sun.shadow.autoUpdate) return;
+      sun.shadow.autoUpdate = on; sun.shadow.needsUpdate = true; cam.far = on ? far : cam.near + 0.01; cam.updateProjectionMatrix();
+    }
+    return { scene, shade, get shaded() { return now.sun.castShadow && now.sun.shadow.autoUpdate; }, get place() { return now.group; }, get sun() { return now.sun; }, update: (...args) => now.update(...args) };
   }
 
   globalThis.World = { create, sets: { sunway }, tools: { Batch, trim, tiles, fit, LAST, shape, unitBall, saucer, canvas, texture, fitText, makePlants, makeSun, smooth, lerp, clamp01, decal } };

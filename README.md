@@ -63,6 +63,7 @@ A longer drift gives a bigger boost. Driving close behind another kart builds up
 | `points.js` | Cup points and standings |
 | `racelog.js` | On the game's claude.ai page only: saves a record of each finished race to the page's private database, for balancing. Does nothing in this copy |
 | `hits.js` | The x2 or x3 shown when one power-up catches several racers |
+| `smooth.js` | Keeps the game at 60 frames a second: lowers the picture's sharpness, or how far the rivals think, only when that helps |
 | `cinema.js`, `orbit.js` | The cameras that film a race by themselves, and the one a spectator turns |
 | `audio.js` | Sound effects and music, all generated in code |
 
