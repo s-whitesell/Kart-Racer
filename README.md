@@ -73,6 +73,8 @@ A longer drift gives a bigger boost. Driving close behind another kart builds up
 | `smooth.js` | Keeps the game at 60 frames a second: lowers the picture's sharpness, or how far the rivals think, only when that helps |
 | `cinema.js`, `orbit.js` | The cameras that film a race by themselves, and the one a spectator turns |
 | `audio.js` | Sound effects and music, generated in code |
+| `traffic-models.js` | The models of all road traffic, and where each vehicle has its lamps |
+| `traffic-lights.js` | How those lamps look from every side, and the light they throw on the road, the karts and each other |
 | `traffic-sound.js` | Which traffic, trains, planes and boats are near enough to hear |
 | `engines.js`, `engines/` | Recorded engine sounds, one for each vehicle and more for the traffic. Most come from [Firing Order](https://github.com/Meenic/firing-order) by Meenic, under the [MIT license](licenses/firing-order-LICENSE.txt) |
 

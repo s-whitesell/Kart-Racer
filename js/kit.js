@@ -7,6 +7,25 @@
   const ramp = new T.DataTexture(new Uint8Array([120, 190, 240, 255]), 4, 1, T.RedFormat);
   ramp.minFilter = ramp.magFilter = T.NearestFilter; ramp.needsUpdate = true;
   const toon = new T.MeshToonMaterial({ vertexColors: true, gradientMap: ramp });
+  /* Light from the lamps of the nearest vehicles on the road, worked out in the material itself: warm in the beam ahead of one, red close behind it. traffic-lights.js
+     says where they are: at [x, y, z, half its length], aim [forward x, y, z, 1 if it has headlights], power 0 for none. Without any this costs next to nothing */
+  const LIT = 4, lit = { most: LIT, at: { value: Array.from({ length: LIT }, () => new T.Vector4()) }, aim: { value: Array.from({ length: LIT }, () => new T.Vector4(0, 0, 1, 0)) }, power: { value: new Array(LIT).fill(0) }, strength: { value: 1 } };
+  toon.onBeforeCompile = s => {
+    Object.assign(s.uniforms, { litAt: lit.at, litAim: lit.aim, litPower: lit.power, litStrength: lit.strength });
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 litPlace;').replace('#include <project_vertex>', `#include <project_vertex>
+      { vec4 w = vec4(transformed, 1.);
+      #ifdef USE_INSTANCING
+      w = instanceMatrix * w;
+      #endif
+      litPlace = (modelMatrix * w).xyz; }`);
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 litPlace; uniform vec4 litAt[${LIT}], litAim[${LIT}]; uniform float litPower[${LIT}], litStrength;`).replace('#include <opaque_fragment>', `
+      if (litPower[0] > 0.) { vec3 face = inverseTransformDirection(normal, viewMatrix), sum = vec3(0.);
+        for (int i = 0; i < ${LIT}; i++) { if (litPower[i] <= 0.) break; vec3 d = litPlace - litAt[i].xyz, f = litAim[i].xyz; float a = dot(d, f), end = litAt[i].w, u = abs(a) - end; if (u < 0. || u > 20.) continue;
+          vec3 to = d - f * sign(a) * end; float far = length(to), cosine = dot(to, f) / max(far, .01), faced = clamp(.25 - .9 * dot(face, to) / max(far, .01), 0., 1.);
+          sum += (a > 0. ? vec3(1., .84, .52) * litAim[i].w * smoothstep(.62, .93, cosine) * smoothstep(20., 3., far) * 1.5 : vec3(1., .05, .04) * smoothstep(7., .5, far) * 1.3) * faced * litPower[i]; }
+        outgoingLight += (diffuseColor.rgb * .85 + .06) * sum * litStrength; }
+      #include <opaque_fragment>`);
+  };
   const ink = new T.ShaderMaterial({
     side: T.BackSide,
     uniforms: { width: { value: 0.028 } },
@@ -171,5 +190,5 @@
     return g;
   }
 
-  globalThis.Kit = { Parts, ramp, toon, ink, whole };
+  globalThis.Kit = { Parts, ramp, toon, ink, lit, whole };
 }
