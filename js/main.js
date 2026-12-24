@@ -526,7 +526,7 @@
     [...host.children].forEach((b, i) => { b.onclick = () => { Sound.play('click'); onPick(i); }; });
   }
   const press = (host, n) => [...host.children].forEach((b, i) => b.setAttribute('aria-pressed', i === n));
-  const tileColor = c => c.ring || (c.id === 'orbit' ? c.trim : c.paint);
+  const tileColor = c => c.ring || c.paint;
   const pale = c => '#' + new THREE.Color(c).lerp(new THREE.Color('#ffffff'), 0.62).getHexString();
   function pickCharacter(i) {
     chosen = i; press($('chartiles'), i); setStage(Characters.standing(cast[i]), false);

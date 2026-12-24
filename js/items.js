@@ -468,7 +468,7 @@
       else if (kind === 'cannon') {
         // stowed muzzle up until it is activated, then it swings down to aim; backwards while its driver aims that way
         const back = r.cannon > 0 && r.isPlayer && Race.backward(r), ease = 1 - Math.exp(-14 * dt);
-        view.aim = (view.aim ?? -1.3) + ((r.cannon > 0 ? -0.32 : -1.3) - (view.aim ?? -1.3)) * ease; view.about = (view.about ?? 0) + ((back ? Math.PI : 0) - (view.about ?? 0)) * ease;
+        view.aim = (view.aim ?? -1.3) + ((r.cannon > 0 ? -0.14 : -1.3) - (view.aim ?? -1.3)) * ease; view.about = (view.about ?? 0) + ((back ? Math.PI : 0) - (view.about ?? 0)) * ease;
         view.kick = Math.max(0, (view.kick || 0) - dt * 5);
         fixed(view, RIGHT, 0.1, -0.5); show(mounts, 0.8);
         fixed(view, RIGHT, 0.1 + 0.8 * Powerups.PIVOT, -0.5, view.about, view.aim);

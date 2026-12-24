@@ -30,7 +30,7 @@
     SHARE_MIN: 0.2, HIT: 0.35, HIT_REST: 0.9,                      // a solid hit: the least of it anybody takes, the speed it costs, and how long before the same two pay again
     THUMP: 0.3, THUMP_MORE: 3,                                     // the same two show and sound a bump at most this often, unless the next blow is this much harder
     LONG: 0.6,                                                     // bananas and cannonballs meet a vehicle that is longer than it is wide: this far ahead of and behind its middle
-    HOPS: [[0.75, 2.6], [0.55, 1.7], [0.42, 1]],                   // a cannonball's three arcs: seconds, height
+    HOPS: [[0.65, 1.2], [0.55, 1.7], [0.42, 1]],                   // a cannonball's three arcs: seconds, height. The first stays low enough to hit all the way
   };
   /* What a box can hold for somebody in this place, with weights. 'lob' is the red rocket */
   /* From STAR_PLACE back every box is a gold one, and there is only ever a star in those */
