@@ -369,6 +369,74 @@
         return P;
       },
     },
+    {
+      id: 'riff', face: [2.3, 1.75], name: 'Riff', tag: 'Skeleton rockstar on an afterlife tour', colors: ['#fff0cc', '#00c8f5', '#ff2e93'], paint: '#2a2633', trim: '#00c8f5', ring: '#00c8f5',
+      build(pose) {
+        const P = new Parts(), B = '#fff0cc', S = '#e3c99a', K = '#2a2633', D = '#15121d', C = '#00c8f5', H = '#ff2e93', M = '#cfd8dc';
+        // skinny black jeans, worn through at the knees, over platform boots
+        legs(P, pose, { r: 0.105, color: K, shoe: H, foot: [0.19, 0.17, 0.3], hip: 0.17 });
+        pose.feet.forEach((f, i) => {
+          const s = i ? -1 : 1, drop = Math.abs(f[1]) > 0.55;
+          P.ball(B, mid([0.17 * s, 0.05, 0.02], f, 0.05 * s, drop ? 0.03 : 0.12, drop ? 0.08 : 0.04), 0.125);
+          P.box(D, [f[0], f[1] - 0.13, f[2] + 0.09], [0.34, 0.1, 0.56], 0.04);
+        });
+        P.ball(K, [0, 0.08, 0], [0.32, 0.2, 0.26]);
+        P.ring(D, [0, 0.2, 0], 0.27, 0.06, [Math.PI / 2, 0, 0]);
+        for (let i = 0; i < 9; i++) { const a = i / 9 * Math.PI * 2; P.ball(i ? M : C, [Math.sin(a) * 0.325, 0.2, Math.cos(a) * 0.325], i ? 0.04 : 0.085); }
+        // rib cage, showing through an open leather waistcoat
+        P.tube(S, [[0, 0.1, -0.06], [0, 0.5, -0.08], [0, 0.95, -0.02]], 0.09);
+        P.ball(D, [0, 0.55, -0.02], [0.27, 0.32, 0.2]);
+        for (const [y, r] of [[0.36, 0.25], [0.51, 0.3], [0.66, 0.3]]) P.add(new THREE.TorusGeometry(r, 0.05, 8, 24), B, [0, y, 0], [Math.PI / 2 + 0.12, 0, 0], [1, 0.88, 1]);
+        P.box(B, [0, 0.54, 0.29], [0.1, 0.42, 0.07], 0.03);
+        P.add(new THREE.SphereGeometry(1, 20, 14, Math.PI * 0.8, Math.PI * 1.4), K, [0, 0.48, -0.02], [0, 0, 0], [0.42, 0.44, 0.37]);
+        for (const s of [1, -1]) {
+          P.ball(K, [0.29 * s, 0.5, 0.13], [0.14, 0.38, 0.19], [0, 0, 0.12 * s]);
+          P.ball(K, [0.42 * s, 0.76, 0], [0.2, 0.15, 0.2]);
+          for (const [x, y, z, t] of [[0.4, 0.94, 0.04, -0.15], [0.54, 0.88, 0.02, -0.75]]) P.cone(M, [x * s, y, z], 0.065, 0.2, [0, 0, t * s], 8);
+        }
+        // bare arm bones with knobbly elbows, studded cuffs and a hand for each grip
+        pose.hands.forEach((h, i) => {
+          const s = i ? -1 : 1, a = [0.46 * s, 0.7, 0.02], e = mid(a, h, 0.15 * s, -0.1, -0.05), w = mid(e, h).map((v, k) => v * 0.55 + h[k] * 0.45);
+          P.tube(B, [a, e], 0.07); P.ball(B, e, 0.115); P.tube(B, [e, h], 0.07);
+          P.ball(D, w, 0.135); P.ball(M, [w[0] + 0.1 * s, w[1] + 0.07, w[2]], 0.045); P.ball(M, [w[0], w[1] + 0.13, w[2]], 0.045);
+          P.ball(B, h, [0.17, 0.14, 0.17]);
+        });
+        // flying V across the back, ahead of whatever is carried beside the shoulders; its strap crosses the ribs
+        const lean = -0.42, on = (x, y, z) => [x * Math.cos(lean) - y * Math.sin(lean) - 0.06, x * Math.sin(lean) + y * Math.cos(lean) + 0.62, z];
+        for (const s of [1, -1]) {
+          P.box(H, on(0.17 * s, -0.2, -0.47), [0.25, 0.74, 0.12], 0.05, [0, 0, lean + 0.42 * s]);
+          P.box('#ffffff', on(0.15 * s, -0.17, -0.54), [0.07, 0.5, 0.03], 0.01, [0, 0, lean + 0.42 * s]);
+        }
+        P.box(D, on(0, 0.62, -0.48), [0.11, 1.1, 0.09], 0.03, [0, 0, lean]);
+        for (const y of [0.4, 0.6, 0.8, 1.0]) P.box(M, on(0, y, -0.53), [0.11, 0.025, 0.02], 0.005, [0, 0, lean]);
+        P.box(H, on(0, 1.24, -0.48), [0.22, 0.3, 0.09], 0.04, [0, 0, lean]);
+        for (const s of [1, -1]) for (const y of [1.17, 1.3]) P.ball(M, on(0.14 * s, y, -0.48), 0.045);
+        P.tube(C, [[-0.36, 0.3, 0.2], [-0.12, 0.46, 0.35], [0.14, 0.66, 0.33], [0.36, 0.86, 0.1]], 0.045);
+        // skull: broad cheekbones over a narrow jaw, all teeth
+        P.ball(B, [0, 1.34, -0.02], [0.57, 0.5, 0.53]);
+        for (const s of [1, -1]) P.ball(B, [0.33 * s, 1.14, 0.26], [0.19, 0.15, 0.19]);
+        P.box(B, [0, 0.99, 0.2], [0.6, 0.3, 0.5], 0.12);
+        P.tube(D, [[-0.25, 1.05, 0.42], [0, 0.99, 0.45], [0.25, 1.05, 0.42]], 0.115);
+        for (const x of [-0.25, -0.125, 0, 0.125, 0.25]) for (const y of [1.035, 0.945]) P.box('#ffffff', [x, y + x * x, 0.55 - x * x * 0.7], [0.11, 0.08, 0.05], 0.02, [0, x, x * 1.6]);
+        for (const s of [1, -1]) P.ball(D, [0.045 * s, 1.2, 0.5], [0.035, 0.065, 0.04], [0, 0, 0.35 * s]);
+        // stage make-up: a star round one eye
+        const star = new THREE.Shape(Array.from({ length: 10 }, (_, i) => { const a = i / 10 * Math.PI * 2 + 0.12, r = i % 2 ? 0.2 : 0.37; return new THREE.Vector2(Math.sin(a) * r, Math.cos(a) * r); }));
+        P.add(new THREE.ExtrudeGeometry(star, { depth: 0.12, bevelEnabled: false }), H, [0.215, 1.39, 0.34], [-0.12, 0.42, 0]);
+        for (const s of [1, -1]) {
+          P.ball(D, [0.22 * s, 1.37, 0.44], [0.165, 0.185, 0.1], [-0.1, 0.35 * s, -0.12 * s]);
+          P.ball(C, [0.2 * s, 1.36, 0.52], [0.075, 0.095, 0.05]); P.ball('#ffffff', [0.2 * s + 0.03, 1.4, 0.565], 0.03);
+        }
+        // the mohawk: a fan of flat spikes from brow to nape, blue at the roots and pink at the tips
+        for (let i = 0; i < 8; i++) {
+          const a = 0.66 - i * 0.32, tall = [0.56, 0.8, 0.9, 0.92, 0.86, 0.76, 0.62, 0.48][i], at = d => [0, 1.32 + Math.cos(a) * d, -0.03 + Math.sin(a) * d];
+          P.add(new THREE.ConeGeometry(1, 1, 12), C, at(0.4 + tall / 2), [a, 0, 0], [0.17, tall, 0.2]);
+          P.add(new THREE.ConeGeometry(1, 1, 12), H, at(0.415 + tall * 0.76), [a, 0, 0], [0.11, tall * 0.52, 0.12]);
+        }
+        // one earring, since there is no ear to put it on
+        P.ring('#ffd54a', [-0.56, 1.1, 0.06], 0.09, 0.028, [0, Math.PI / 2, 0]);
+        return P;
+      },
+    },
   ];
 
   const STAND = { hands: [[0.66, 0.3, 0.16], [-0.66, 0.3, 0.16]], feet: [[0.24, -0.72, 0], [-0.24, -0.72, 0]] };

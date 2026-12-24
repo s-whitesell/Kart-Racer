@@ -30,7 +30,7 @@ h2{font-size:clamp(26px,5vmin,44px);line-height:1.05}
 .plate b{display:block;font-size:32px;line-height:1}
 .side{display:flex;flex-direction:column;justify-content:center;gap:18px}
 .tiles{display:grid;gap:12px;grid-template-columns:repeat(3,minmax(0,1fr))}
-.twelve{grid-template-columns:repeat(4,minmax(0,1fr))}
+.cast{grid-template-columns:repeat(5,minmax(0,1fr))}
 .tiles button{padding:0;border-radius:16px;border:4px solid #fff;background:var(--c);position:relative;aspect-ratio:1;overflow:hidden;max-height:23vh;width:100%;transition:transform .1s}
 .tiles img{width:100%;height:calc(100% - 24px);object-fit:contain;display:block;pointer-events:none}
 .tiles span{position:absolute;inset:auto 0 0;background:var(--ink);color:#fff;font-weight:800;font-size:14px;line-height:1;padding:6px 0 4px}
@@ -117,6 +117,7 @@ kbd{font:800 14px Overpass,sans-serif;background:#fff;color:var(--ink);text-shad
 @media (max-width:600px){
   [data-screen=character] #character,[data-screen=vehicle] #vehicle{grid-template:auto minmax(120px,1fr) auto/minmax(0,1fr);padding:12px 16px 16px;gap:8px}
   .side{gap:12px}.tiles{gap:8px}.tiles button{max-height:14vh}.plate b{font-size:26px}.plate{padding:6px 18px 4px;font-size:14px}
+  .cast span{font-size:11px;padding:4px 0 3px}.cast img{height:calc(100% - 18px)}
 }
 @media (max-width:760px){
   [data-watch] #ranks{width:124px}
@@ -132,7 +133,7 @@ kbd{font:800 14px Overpass,sans-serif;background:#fff;color:var(--ink);text-shad
 @media (max-height:520px){
   #hud #ranks{display:none}[data-watch] #hud #ranks{display:block}#place{bottom:10px}#place b{font-size:72px}
   .tiles button{max-height:24vh}.six button{max-height:22vh}.side{gap:8px}#stats{padding:6px 14px;gap:2px 12px;font-size:13px}.go{font-size:20px;padding:4px 22px}
-  .twelve button{max-height:20vh}.tiles{gap:7px}.pick{padding-block:10px!important}
+  .cast button{max-height:20vh}.cast span{font-size:12px;padding:4px 0 3px}.cast img{height:calc(100% - 19px)}.tiles{gap:7px}.pick{padding-block:10px!important}
 }
 @media (max-height:520px) and (pointer:coarse){#place{bottom:auto;top:100px}}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}

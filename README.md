@@ -1,6 +1,6 @@
 # Sunway Racers
 
-A bright, cartoony 3D kart racer that runs in the browser. Pick one of twelve characters and one of six vehicles, choose a cup, and race eight computer drivers on each of its tracks. There are two cups and seven tracks.
+A bright, cartoony 3D kart racer that runs in the browser. Pick one of thirteen characters and one of six vehicles, choose a cup, and race eight computer drivers on each of its tracks. There are two cups and seven tracks.
 
 It is plain HTML, CSS and JavaScript, drawn with [three.js](https://threejs.org/). There is nothing to build or install.
 
@@ -35,6 +35,26 @@ When you finish, the computer takes over your kart and roaming cameras follow th
 Touchscreens get on-screen buttons, and the kart accelerates by itself.
 
 A longer drift gives a bigger boost. Driving close behind another kart builds up a windstream that raises your top speed.
+
+## Characters
+
+Characters differ only in looks. Speed, acceleration, handling and weight come from the vehicle.
+
+| Character | |
+| --- | --- |
+| Puddles | Duck in a propeller beanie |
+| Sprocket | Boxy little repair robot |
+| Needles | Cactus with a prize-winning bloom |
+| Mochi | Rabbit who never brakes |
+| Bruno | Bull, china shop owner |
+| Inka | Octopus, eight hands on the wheel |
+| Orbit | Astronaut on shore leave |
+| Fizzwick | Wizard, licence pending |
+| Ember | Fox with a getaway tail |
+| Honoria | Queen bee, expects you to move |
+| Scuttle | Ghost pirate, went down with the ship |
+| Hemlock | Witch, out of potion volunteers |
+| Riff | Skeleton rockstar on an afterlife tour |
 
 ## Speed classes
 
