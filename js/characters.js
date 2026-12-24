@@ -27,6 +27,91 @@
     }
   }
 
+  /* ---------- shared tools ---------- */
+  const T = THREE, INK = '#1b1735';
+  const between = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t);
+  /* Parts made in their own space (a hat, an eye), then set down together */
+  function place(P, p, r, s, make) {
+    const q = new Parts(); q.inked = P.inked; const m = new T.Matrix4().compose(new T.Vector3(...p), new T.Quaternion().setFromEuler(new T.Euler(...r)), Array.isArray(s) ? new T.Vector3(...s) : new T.Vector3(s, s, s));
+    make(q); for (const part of q.list) { part[2].premultiply(m); P.list.push(part); }
+  }
+  /* Tube through points whose thickness follows a list of radii: tails, horns, locks of hair. from/to: only that stretch of it, for a tip in another colour */
+  function plume(P, color, points, radii, { segs = 14, sides = 9, from = 0, to = 1, capped = true } = {}) {
+    const whole = new T.CatmullRomCurve3(points.map(q => new T.Vector3(...q)));
+    const line = from > 0 || to < 1 ? new T.CatmullRomCurve3(Array.from({ length: 9 }, (_, i) => whole.getPointAt(from + (to - from) * i / 8))) : whole;
+    const radius = t => { const x = t * (radii.length - 1), i = Math.min(radii.length - 2, Math.floor(x)), f = x - i, at = k => radii[Math.max(0, Math.min(radii.length - 1, k))], [a, b, c, d] = [at(i - 1), at(i), at(i + 1), at(i + 2)]; return Math.max(0.004, b + 0.5 * f * (c - a + f * (2 * a - 5 * b + 4 * c - d + f * (3 * (b - c) + d - a)))); };
+    const make = (n, m) => {
+      const g = new T.TubeGeometry(line, n, 1, m), pos = g.attributes.position, v = new T.Vector3();
+      for (let i = 0; i <= n; i++) { const c = line.getPointAt(i / n), w = radius(from + (to - from) * i / n); for (let j = 0; j <= m; j++) { const k = i * (m + 1) + j; v.fromBufferAttribute(pos, k).sub(c).multiplyScalar(w).add(c); pos.setXYZ(k, v.x, v.y, v.z); } }
+      // a tip closes to a point, and its outline with it
+      if (radius(to) < 0.03) { const c = line.getPointAt(1), d = line.getTangentAt(1); for (let j = 0; j <= m; j++) { const k = n * (m + 1) + j; pos.setXYZ(k, c.x, c.y, c.z); g.attributes.normal.setXYZ(k, d.x, d.y, d.z); } }
+      return g;
+    };
+    const g = make(segs, sides); g.userData.plain = () => make(Math.ceil(segs / 2), 6); P.add(g, color);
+    if (capped) for (const [t, q] of [[from, 0], [to, 1]]) if (radius(t) > 0.03) P.ball(color, line.getPointAt(q).toArray(), radius(t));
+  }
+  /* A lathe pushed out of round by warp(x, y, z) => [x, y, z]: curled brims, creased crowns, hems with folds */
+  function shaped(profile, warp, segs = 28) {
+    const make = n => {
+      const g = new T.LatheGeometry(profile.map(q => new T.Vector2(...q)), n).rotateY(Math.PI), p = g.attributes.position, rows = profile.length;
+      for (let i = 0; i < p.count; i++) p.setXYZ(i, ...warp(p.getX(i), p.getY(i), p.getZ(i)));
+      g.computeVertexNormals(); const N = g.attributes.normal, v = new T.Vector3(), w = new T.Vector3();
+      for (let j = 0; j < rows; j++) { const k = n * rows + j; v.fromBufferAttribute(N, j).add(w.fromBufferAttribute(N, k)).normalize(); N.setXYZ(j, v.x, v.y, v.z); N.setXYZ(k, v.x, v.y, v.z); }      // no seam where it closes
+      return g;
+    };
+    const g = make(segs); g.userData.plain = () => make(Math.ceil(segs / 2)); return g;
+  }
+  /* Flat star, or any outline of [x, y] points, facing +z */
+  function flat(points, depth) { const g = new T.ExtrudeGeometry(new T.Shape(points.map(q => new T.Vector2(...q))), { depth, bevelEnabled: false }); return g.translate(0, 0, -depth / 2); }
+  const star = (r, depth = 0.04, inner = 0.48, n = 5) => flat(Array.from({ length: n * 2 }, (_, i) => { const a = i / n * Math.PI, q = i % 2 ? r * inner : r; return [Math.sin(a) * q, Math.cos(a) * q]; }), depth);
+  /* The same points, joined by a smooth closed curve */
+  const smooth = (points, n = 18) => new T.CatmullRomCurve3(points.map(([x, y]) => new T.Vector3(x, y, 0)), true).getPoints(n).slice(0, -1).map(v => [v.x, v.y]);
+  /* A pair of eyes with irises, and lids that say what they think of you. lid = how much is covered; gaze = where they look, -1 to 1 */
+  function gaze(P, { x, y, z, w = 0.15, h = 0.18, d = 0.09, pitch = 0, yaw = 0.3, roll = 0, white = '#ffffff', iris, pupil = INK, size = 0.62, slit = 1, at = [0, 0], lid = 0, lidColor, lash, flick = 0.3, only }) {
+    for (const s of only ? [only] : [1, -1]) place(P, [x * s, y, z], [pitch, yaw * s, roll * s], 1, E => {
+      const gx = at[0] * w - 0.06 * w * s, gy = at[1] * h, gz = d * Math.sqrt(Math.max(0.1, 1 - (gx / w) ** 2 - (gy / h) ** 2)), k = 1 - 2 * lid;
+      E.ball(white, [0, 0, 0], [w, h, d]);
+      E.bare(() => {
+        if (iris) E.ball(iris, [gx, gy, gz * 0.84], [w * size, h * size, d * 0.4]);
+        const r = iris ? 0.58 : 1; E.ball(pupil, [gx, gy, gz * (iris ? 1 : 0.86)], [w * size * r * slit, h * size * r, d * 0.36]);
+        E.ball('#ffffff', [gx + w * 0.2, gy + h * 0.24, gz * (iris ? 1.3 : 1.14)], w * 0.17);
+      });
+      if (!lid) {      // wide open: lashes follow the top of the eye
+        const rim = a => [Math.cos(a) * w * 1.04, Math.sin(a) * h * 1.04, d * 0.35];
+        if (lash) E.bare(() => plume(E, lash, [...[2.75, 2.2, 1.57, 0.95, 0.5].map(a => { const [i, j, l] = rim(a); return [i * s, j, l]; }), [w * (1.02 + flick) * s, h * (0.5 + flick), d * 0.1]], [0.01, 0.02, 0.028, 0.034, 0.03, 0.006], { segs: 14, sides: 6 }));
+        return;
+      }
+      const q = Math.sqrt(1 - k * k), edge = a => [Math.sin(a) * q * w * 1.12, k * h * 1.06, Math.cos(a) * q * d * 1.5];
+      E.bare(() => E.add(new T.SphereGeometry(1, 16, 7, 0, Math.PI * 2, 0, Math.acos(k)), lidColor, [0, 0, 0], [0, 0, 0], [w * 1.12, h * 1.12, d * 1.46]));
+      if (lash) { const line = [-1.35, -0.7, 0, 0.7, 1.35].map(a => edge(a * s)); if (flick) line.push([w * (1.12 + flick) * s, k * h + h * flick, 0]); E.bare(() => plume(E, lash, line, [0.012, 0.028, 0.034, 0.034, 0.032, flick ? 0.026 : 0.012, 0.006], { segs: 12, sides: 6 })); }
+    });
+  }
+  /* Ring round a limb at a, square to the line from a to b: cuffs, boot tops, bangles */
+  function band(P, color, a, b, radius, tube = 0.045) {
+    const e = new T.Euler().setFromQuaternion(new T.Quaternion().setFromUnitVectors(new T.Vector3(0, 0, 1), new T.Vector3(...b).sub(new T.Vector3(...a)).normalize()));
+    P.add(new T.TorusGeometry(radius, tube, 7, 18), color, a, [e.x, e.y, e.z]);
+  }
+  const blush = (P, color, x, y, z, w = 0.1, h = 0.06, yaw = 0.6) => P.bare(() => { for (const s of [1, -1]) P.ball(color, [x * s, y, z], [w, h, 0.03], [0, yaw * s, 0]); });
+  /* Arms in sleeves with a cuff, and hands with thumbs */
+  function sleeves(P, pose, { shoulder = [0.4, 0.68, 0.02], r = 0.13, sleeve, cuff, cuffed = 0.17, hand, palm = 0.17, long = 0.62, flare = 1 }) {
+    pose.hands.forEach((h, i) => {
+      const s = i ? -1 : 1, a = [shoulder[0] * s, shoulder[1], shoulder[2]], m = mid(a, h, 0.15 * s, -0.09, -0.04), w = between(m, h, long);
+      P.tube(sleeve, [a, m, w], r, r * flare); P.tube(hand, [w, h], palm * 0.6); if (cuff) band(P, cuff, w, h, cuffed, 0.05);
+      P.ball(hand, h, [palm, palm * 0.92, palm]); P.ball(hand, [h[0] - palm * 0.62 * s, h[1] + palm * 0.62, h[2] + palm * 0.25], palm * 0.45);
+    });
+  }
+  /* Legs in boots: shaft = [colour, radius] up the shin, sole = colour */
+  function booted(P, pose, { r = 0.15, color, shoe, foot = [0.19, 0.15, 0.3], hip = 0.18, shaft, sole, toe }) {
+    pose.feet.forEach((f, i) => {
+      const s = i ? -1 : 1, a = [hip * s, 0.05, 0.02], drop = Math.abs(f[1]) > 0.55, m = mid(a, f, 0.05 * s, drop ? 0 : 0.16, drop ? 0.04 : 0);
+      P.tube(color, [a, m, f], r, r * 0.9);
+      if (shaft) { const top = between(m, f, 0.42); P.tube(shaft[0], [top, f], shaft[1], shaft[1] * 0.86); if (shaft[2]) band(P, shaft[2], top, f, shaft[1] * 0.97, 0.05); }
+      P.ball(shoe, [f[0], f[1], f[2] + 0.09], foot);
+      if (toe) P.ball(toe, [f[0], f[1] - 0.01, f[2] + 0.09 + foot[2] * 0.62], [foot[0] * 0.82, foot[1] * 0.8, foot[2] * 0.46]);
+      if (sole) P.box(sole, [f[0], f[1] - foot[1] * 0.82, f[2] + 0.09], [foot[0] * 1.75, 0.09, foot[2] * 1.85], 0.04);
+    });
+  }
+
   const list = [
     {
       id: 'puddles', face: [2.2, 1.35], name: 'Puddles', tag: 'Duck in a propeller beanie', colors: ['#ffd21f', '#ff7a1a', '#e8323c'], paint: '#ffcf1a', trim: '#e8323c',
@@ -122,25 +207,48 @@
       },
     },
     {
-      id: 'bruno', face: [2.1, 1.3], name: 'Bruno', tag: 'Bull, china shop owner', colors: ['#8e1f2b', '#fff0cf', '#2a1a1c'], paint: '#c0222f', trim: '#fff0cf',
+      id: 'bruno', face: [2.3, 1.75], name: 'Bruno', tag: 'Bull, china shop owner', colors: ['#a8352b', '#e2ad66', '#2f62a8'], paint: '#b32d28', trim: '#f2c14a',
       build(pose) {
-        const P = new Parts(), R = '#8e1f2b', D = '#2a1a1c', V = '#fff0cf', G = '#ffc233';
-        legs(P, pose, { r: 0.2, color: D, shoe: D, foot: [0.24, 0.18, 0.28] });
-        P.ball(D, [0, 0.22, 0], [0.5, 0.36, 0.42]);
-        P.ball(R, [0, 0.72, -0.05], [0.86, 0.52, 0.5]);
-        for (const s of [1, -1]) P.ball(R, [0.72 * s, 0.86, -0.02], [0.32, 0.33, 0.32]);
-        arms(P, pose, { shoulder: [0.76, 0.76, 0.02], sleeve: R, hand: D, r: 0.2, palm: 0.23 });
-        P.ball(R, [0, 1.22, 0.12], [0.44, 0.42, 0.44]);
-        P.ball('#d98f7c', [0, 1.06, 0.48], [0.32, 0.22, 0.22]);
-        P.ball(D, [0.11, 1.1, 0.67], 0.045); P.ball(D, [-0.11, 1.1, 0.67], 0.045);
-        P.ring(G, [0, 0.96, 0.69], 0.1, 0.03);
-        eyes(P, 1.32, 0.48, 0.17, 0.12);
+        const P = new Parts(), R = '#a8352b', D = '#3b1d1b', M = '#f0bd9a', V = '#fff0cf', G = '#ffc233', J = '#2f62a8', H = '#e2ad66', B = '#6b3d22', K = '#5a2d1a';
+        booted(P, pose, { r: 0.2, color: J, shoe: B, foot: [0.2, 0.17, 0.33], hip: 0.21, shaft: [B, 0.235, H], sole: D });
+        P.ball(J, [0, 0.12, 0], [0.48, 0.34, 0.4]);
+        // barrel chest in an open waistcoat
+        P.ball(R, [0, 0.66, -0.02], [0.68, 0.54, 0.47]);
+        P.add(new T.SphereGeometry(1, 22, 14, Math.PI * 0.7, Math.PI * 1.6), B, [0, 0.66, -0.03], [0, 0, 0], [0.73, 0.56, 0.52]);
+        for (const s of [1, -1]) P.ball(R, [0.64 * s, 0.82, -0.02], [0.27, 0.28, 0.28]);
+        P.add(star(0.15), G, [0.4, 0.72, 0.43], [-0.05, 0.62, 0.1]);
+        sleeves(P, pose, { shoulder: [0.68, 0.76, 0.02], sleeve: R, hand: H, r: 0.185, palm: 0.22, cuff: B, cuffed: 0.2, long: 0.5 });
+        // the belt, and a buckle won at a rodeo
+        P.add(new T.TorusGeometry(1, 0.13, 8, 30), D, [0, 0.24, 0], [Math.PI / 2, 0, 0], [0.5, 0.42, 0.75]);
+        place(P, [0, 0.24, 0.49], [-0.1, 0, 0], 1, Q => {
+          Q.ball(G, [0, 0, 0], [0.33, 0.25, 0.08]); Q.add(new T.TorusGeometry(1, 0.13, 8, 26), '#fff3b8', [0, 0, 0.035], [0, 0, 0], [0.27, 0.195, 0.25]);
+          Q.add(star(0.14, 0.05), '#d8402f', [0, -0.005, 0.085]);
+        });
+        // neckerchief
+        P.lathe('#fff7e6', [0, 0.9, 0.02], [[0.4, 0], [0.44, 0.07], [0.36, 0.16], [0.2, 0.2]]);
+        P.add(flat([[-0.32, 0.1], [0.32, 0.1], [0, -0.3]], 0.08), '#fff7e6', [0, 0.88, 0.44], [-0.28, 0, 0]);
+        for (const [x, y] of [[-0.13, 0.89], [0.13, 0.89], [0, 0.76]]) P.ball(J, [x, y, 0.505 + (0.89 - y) * 0.2], [0.04, 0.04, 0.02]);
+        // head: broad muzzle, ring, one side of a grin
+        P.ball(R, [0, 1.36, 0.06], [0.5, 0.46, 0.46]);
+        P.ball(M, [0, 1.16, 0.38], [0.41, 0.27, 0.3]);
         for (const s of [1, -1]) {
-          P.box(D, [0.18 * s, 1.47, 0.52], [0.24, 0.07, 0.08], 0.03, [0, 0, 0.35 * s]);
-          P.tube(V, [[0.3 * s, 1.44, 0.08], [0.72 * s, 1.44, 0.08], [1.02 * s, 1.62, 0.1], [1.08 * s, 1.98, 0.14]], 0.17, 0.035);
-          P.ball(R, [0.5 * s, 1.22, 0.06], [0.2, 0.09, 0.1], [0, 0, -0.35 * s]);
+          P.ball(D, [0.14 * s, 1.26, 0.645], [0.055, 0.042, 0.04], [0, 0, 0.5 * s]);
+          place(P, [0.46 * s, 1.32, 0.02], [0, 0, -0.42 * s], 1, E => { E.ball(R, [0.2 * s, 0, 0], [0.27, 0.12, 0.1]); E.ball(M, [0.22 * s, -0.01, 0.06], [0.18, 0.07, 0.06]); });
+          plume(P, V, [[0.34 * s, 1.52, -0.02], [0.72 * s, 1.5, -0.02], [1.06 * s, 1.62, 0.04], [1.17 * s, 1.92, 0.12], [1.08 * s, 2.2, 0.18]], [0.17, 0.16, 0.135, 0.085, 0.01], { segs: 16, to: 0.8, capped: false });
+          plume(P, B, [[0.34 * s, 1.52, -0.02], [0.72 * s, 1.5, -0.02], [1.06 * s, 1.62, 0.04], [1.17 * s, 1.92, 0.12], [1.08 * s, 2.2, 0.18]], [0.17, 0.16, 0.135, 0.09, 0.01], { segs: 6, from: 0.79 });
+          P.tube(D, [[0.29 * s, 1.6, 0.43], [0.18 * s, 1.55, 0.51], [0.08 * s, 1.49, 0.54]], 0.05, 0.04);
         }
-        P.ball(D, [0, 1.62, 0.06], [0.2, 0.13, 0.22]);
+        P.ring(G, [0, 1.235, 0.69], 0.125, 0.034, [0.12, 0, Math.PI], Math.PI);
+        P.tube(D, [[-0.2, 1.0, 0.585], [0.02, 0.965, 0.625], [0.22, 1.03, 0.58], [0.29, 1.1, 0.53]], 0.022, 0.018);
+        gaze(P, { x: 0.18, y: 1.42, z: 0.45, w: 0.115, h: 0.135, d: 0.07, yaw: 0.25, roll: -0.22, size: 0.66, lid: 0.16, lidColor: '#8c2822' });
+        // ten-gallon hat, brim curled up at the sides
+        place(P, [0, 1.66, 0.02], [-0.13, 0, 0.05], 1, Q => {
+          const curl = (x, y, z) => { const r = Math.hypot(x, z), o = Math.max(0, r - 0.4); return [x * (1 - o * 0.1), y + 1.35 * o * (x / (r || 1)) ** 2 * o - 0.3 * o * (z / (r || 1)) ** 2, z * (1 + 0.1 * o)]; };
+          Q.add(shaped([[0.3, -0.02], [0.6, -0.03], [0.84, -0.03], [0.88, 0], [0.84, 0.035], [0.6, 0.04], [0.4, 0.06]], curl, 32), H);
+          const crease = (x, y, z) => { const t = Math.max(0, (y - 0.3) / 0.34); return [x * (1 - 0.3 * t * (z > 0 ? z / 0.35 : 0)), y - 0.17 * t * Math.exp(-((x / 0.13) ** 2)) + 0.05 * t * (z > 0 ? 1 : 0), z]; };
+          Q.add(shaped([[0.44, 0], [0.43, 0.16], [0.385, 0.4], [0.34, 0.58], [0.26, 0.64], [0.16, 0.64], [0.08, 0.64], [0.001, 0.64]], crease), H);
+          Q.cyl(K, [0, 0.12, 0], 0.437, 0.452, 0.13); Q.ball(G, [0, 0.12, 0.45], [0.075, 0.06, 0.03]);
+        });
         return P;
       },
     },
@@ -195,52 +303,100 @@
       },
     },
     {
-      id: 'fizzwick', face: [2.12, 1.25], name: 'Fizzwick', tag: 'Wizard, licence pending', colors: ['#22319b', '#ffc928', '#e9edf5'], paint: '#22319b', trim: '#ffc928',
+      id: 'fizzwick', face: [2.2, 1.6], name: 'Fizzwick', tag: 'Wizard, licence pending', colors: ['#2a3fc4', '#ffc928', '#f3f6fc'], paint: '#22319b', trim: '#ffc928',
       build(pose) {
-        const P = new Parts(), I = '#22319b', G = '#ffc928', B = '#e9edf5', S = '#f2b48c';
-        legs(P, pose, { r: 0.15, color: '#1f2a7d', shoe: G, foot: [0.18, 0.14, 0.34] });
-        P.lathe(I, [0, -0.12, 0], [[0.62, 0], [0.55, 0.2], [0.42, 0.6], [0.28, 0.95], [0.02, 1.02]]);
-        P.ring(G, [0, -0.08, 0], 0.61, 0.05, [Math.PI / 2, 0, 0]);
-        pose.hands.forEach((h, i) => { const s = i ? -1 : 1, a = [0.28 * s, 0.7, 0.02]; P.tube(I, [a, mid(a, h, 0.16 * s, -0.12, 0), mid(a, h, 0.1 * s, -0.04, 0.12).map((v, k) => v * 0.4 + h[k] * 0.6)], 0.12, 0.23); P.ball(S, h, 0.16); });
-        P.ball(S, [0, 1.12, 0], [0.42, 0.4, 0.4]);
-        P.ball('#e8956b', [0, 1.1, 0.44], [0.12, 0.11, 0.13]);
-        eyes(P, 1.24, 0.35, 0.16, 0.11);
-        for (const s of [1, -1]) { P.ball(B, [0.18 * s, 1.38, 0.36], [0.16, 0.055, 0.07], [0, 0, -0.25 * s]); P.ball(B, [0.15 * s, 0.99, 0.42], [0.2, 0.09, 0.1], [0, 0, 0.35 * s * -1]); }
-        P.lathe(B, [0, 0.12, 0.3], [[0.01, 0], [0.12, 0.12], [0.27, 0.42], [0.36, 0.7], [0.3, 0.92], [0.02, 0.98]], [-0.16, 0, 0], [1, 1, 0.6]);
-        // hat: brim wider than the shoulders, crooked tip
-        P.cyl(I, [0, 1.48, -0.02], 0.98, 1.02, 0.08, [-0.06, 0, 0.05], 28);
-        P.lathe(I, [0, 1.48, -0.02], [[0.52, 0], [0.42, 0.34], [0.3, 0.72], [0.22, 0.95], [0.02, 1.02]]);
-        P.tube(I, [[0, 2.38, -0.02], [-0.06, 2.62, -0.04], [-0.32, 2.74, -0.06], [-0.56, 2.58, -0.06]], 0.23, 0.05);
-        P.cyl(G, [0, 1.6, -0.02], 0.475, 0.525, 0.16);
-        P.ball(G, [-0.6, 2.5, -0.06], 0.11);
-        for (const [x, y, z] of [[0.2, 2.0, 0.27], [-0.2, 1.88, -0.35], [0.12, 2.2, -0.28], [-0.33, 1.95, 0.16]]) P.ball(G, [x, y, z], 0.075);
+        const P = new Parts(), I = '#2a3fc4', N = '#1c2a86', G = '#ffc928', B = '#f3f6fc', W = '#d3dcee', S = '#f6b890', K = '#ec8a6b';
+        booted(P, pose, { r: 0.14, color: N, shoe: G, foot: [0.17, 0.14, 0.3], hip: 0.17 });
+        for (const f of pose.feet) plume(P, G, [[f[0], f[1], f[2] + 0.28], [f[0], f[1] + 0.02, f[2] + 0.45], [f[0], f[1] + 0.17, f[2] + 0.5], [f[0], f[1] + 0.22, f[2] + 0.4]], [0.11, 0.08, 0.05, 0.03], { segs: 8, sides: 7 });      // toes that curl
+        // robe with folds at the hem, sash, and a moon and stars for whoever is behind
+        const fold = (x, y, z) => { const a = Math.atan2(x, z), t = Math.max(0, 0.35 - y) / 0.35, k = 1 + 0.07 * t * Math.cos(a * 7); return [x * k, y, z * k]; };
+        P.add(shaped([[0.3, -0.03], [0.62, -0.02], [0.64, 0.03], [0.56, 0.2], [0.44, 0.45], [0.38, 0.72], [0.27, 0.95], [0.01, 1.0]], fold, 36), I, [0, -0.14, 0]);
+        P.add(shaped([[0.6, 0], [0.66, 0.0], [0.655, 0.07], [0.6, 0.08]], (x, y, z) => fold(x, y - 0.02, z), 36), G, [0, -0.14, 0]);
+        P.add(new T.TorusGeometry(0.42, 0.055, 8, 26), G, [0, 0.33, 0], [Math.PI / 2, 0, 0]);
+        P.tube(G, [[0.3, 0.33, 0.3], [0.36, 0.16, 0.42], [0.34, 0.0, 0.52]], 0.045, 0.05);
+        P.add(star(0.17, 0.05), G, [0.1, 0.62, -0.39], [0.14, Math.PI - 0.12, 0.2]); P.add(star(0.09, 0.05), G, [-0.17, 0.4, -0.44], [0.18, Math.PI + 0.35, 0]);
+        // wide sleeves, lined with gold
+        pose.hands.forEach((h, i) => {
+          const s = i ? -1 : 1, a = [0.3 * s, 0.68, 0.02], m = mid(a, h, 0.16 * s, -0.1, -0.02), w = between(m, h, 0.66);
+          plume(P, I, [a, m, w], [0.13, 0.17, 0.22], { segs: 9, capped: false }); band(P, G, w, h, 0.215, 0.055); P.ball(N, between(m, h, 0.68), 0.19);
+          P.ball(S, h, [0.16, 0.15, 0.16]); P.ball(S, [h[0] - 0.1 * s, h[1] + 0.1, h[2] + 0.04], 0.07);
+        });
+        // face
+        P.ball(S, [0, 1.17, 0], [0.45, 0.42, 0.41]);
+        for (const s of [1, -1]) { P.ball(S, [0.46 * s, 1.16, -0.02], [0.1, 0.14, 0.08], [0, 0, -0.3 * s]); }
+        blush(P, K, 0.29, 1.12, 0.32, 0.1, 0.07);
+        gaze(P, { x: 0.165, y: 1.27, z: 0.36, w: 0.125, h: 0.145, d: 0.07, yaw: 0.2, iris: '#39a7ff', size: 0.68, at: [0, 0.02] });
+        // beard in locks, whiskers, and brows with a mind of their own
+        P.ball(B, [0, 0.93, 0.18], [0.41, 0.27, 0.29]);
+        for (const s of [1, -1]) {
+          plume(P, B, [[0.4 * s, 1.24, 0.04], [0.44 * s, 1.0, 0.13], [0.33 * s, 0.74, 0.3], [0.2 * s, 0.5, 0.42]], [0.07, 0.13, 0.14, 0.015], { segs: 12, sides: 8 });
+          plume(P, W, [[0.2 * s, 0.92, 0.35], [0.2 * s, 0.66, 0.45], [0.08 * s, 0.36, 0.52]], [0.13, 0.13, 0.012], { segs: 10, sides: 8 });
+          plume(P, B, [[0.02 * s, 1.07, 0.5], [0.2 * s, 1.04, 0.5], [0.38 * s, 1.0, 0.42], [0.48 * s, 1.11, 0.36]], [0.09, 0.1, 0.065, 0.012], { segs: 12, sides: 8 });
+          plume(P, B, [[0.07 * s, 1.475 + 0.02 * s, 0.44], [0.19 * s, 1.52 + 0.03 * s, 0.43], [0.36 * s, 1.44 + 0.03 * s, 0.35], [0.5 * s, 1.36 + 0.03 * s, 0.27]], [0.05, 0.075, 0.055, 0.01], { segs: 10, sides: 8 });
+        }
+        plume(P, B, [[0, 0.95, 0.4], [0, 0.66, 0.5], [0.03, 0.36, 0.56], [-0.05, 0.14, 0.54]], [0.17, 0.18, 0.12, 0.012], { segs: 12 });
+        P.ball(K, [0, 1.17, 0.47], [0.125, 0.115, 0.13]);
+        // hat: a brim that has been sat on, a crumpled crown and a tip with a bell
+        place(P, [0, 1.64, -0.03], [-0.14, 0, 0.05], 1, Q => {
+          const wave = (x, y, z) => { const r = Math.hypot(x, z), a = Math.atan2(x, z), o = Math.max(0, r - 0.5); return [x, y + o * (0.26 * Math.cos(a * 2 + 2.6) - 0.1 * Math.cos(a * 3)) - o * 0.05, z]; };
+          Q.add(shaped([[0.3, -0.03], [0.7, -0.03], [0.96, -0.02], [1.0, 0.015], [0.96, 0.05], [0.7, 0.06], [0.45, 0.09]], wave, 36), I);
+          Q.add(shaped([[0.7, -0.045], [0.94, -0.035]], wave, 36), N);
+          plume(Q, I, [[0, 0.02, 0], [0.02, 0.38, -0.02], [0.07, 0.72, -0.05], [0.0, 1.02, -0.09], [-0.24, 1.2, -0.12], [-0.52, 1.12, -0.12], [-0.6, 0.94, -0.1]], [0.5, 0.42, 0.33, 0.25, 0.17, 0.1, 0.05], { segs: 24, sides: 16, capped: false });
+          Q.add(shaped([[0.49, 0.06], [0.545, 0.06], [0.515, 0.23], [0.45, 0.24]], (x, y, z) => [x, y, z]), G);
+          Q.ball(G, [-0.62, 0.84, -0.1], 0.115); Q.ball(N, [-0.62, 0.78, -0.02], [0.03, 0.05, 0.04]);
+          Q.add(star(0.19, 0.06), G, [0.13, 0.5, 0.38], [-0.24, 0.28, -0.12]); Q.add(star(0.1, 0.06), G, [-0.17, 0.33, 0.415], [-0.24, -0.4, 0.2]);
+          Q.add(star(0.17, 0.06), G, [-0.05, 0.52, -0.42], [0.2, Math.PI, 0.15]); 
+        });
         return P;
       },
     },
     {
-      id: 'ember', face: [2.1, 1.3], name: 'Ember', tag: 'Fox with a getaway tail', colors: ['#ff6a13', '#fff3e0', '#4a2413'], paint: '#ff6a13', trim: '#fff3e0',
+      id: 'ember', face: [2.25, 1.6], name: 'Ember', tag: 'Fox with a getaway tail', colors: ['#ff6a13', '#fff3e0', '#1f9d5b'], paint: '#ff6a13', trim: '#1f9d5b',
       build(pose) {
-        const P = new Parts(), O = '#ff6a13', C = '#fff3e0', K = '#4a2413', G = '#1f8f6b';
-        legs(P, pose, { r: 0.13, color: O, shoe: K, foot: [0.17, 0.13, 0.28] });
-        P.ball(O, [0, 0.36, 0], [0.38, 0.5, 0.36]);
-        P.ball(C, [0, 0.34, 0.17], [0.25, 0.38, 0.24]);
-        arms(P, pose, { shoulder: [0.32, 0.64, 0.02], sleeve: O, hand: K, r: 0.105, palm: 0.16 });
+        const P = new Parts(), O = '#ff6a13', C = '#fff3e0', K = '#4a2413', G = '#1f9d5b', D = '#136b41', R = '#e5322d', L = '#8a5230';
+        legs(P, pose, { r: 0.125, color: O, shoe: K, foot: [0.17, 0.13, 0.28] });
+        pose.feet.forEach((f, i) => { const a = [0.2 * (i ? -1 : 1), 0.05, 0.02]; P.tube(K, [between(a, f, 0.72), f], 0.145, 0.13); });
+        P.ball(O, [0, 0.34, 0], [0.39, 0.48, 0.35]);
+        P.ball(C, [0, 0.38, 0.16], [0.26, 0.36, 0.23]);
+        // belt with a pouch for whatever was just borrowed
+        P.add(new T.TorusGeometry(1, 0.13, 8, 26), L, [0, 0.17, 0], [Math.PI / 2, 0, 0], [0.385, 0.35, 0.5]); P.box('#ffc233', [0, 0.17, 0.375], [0.16, 0.14, 0.05], 0.03); P.box(L, [0, 0.17, 0.4], [0.08, 0.06, 0.03], 0.01);
+        P.ball(L, [0.34, 0.08, 0.2], [0.13, 0.15, 0.11]); P.ball('#ffc233', [0.36, 0.13, 0.3], 0.035);
+        pose.hands.forEach((h, i) => { const s = i ? -1 : 1, a = [0.32 * s, 0.62, 0.02], m = mid(a, h, 0.14 * s, -0.1, -0.04); P.tube(O, [a, m, h], 0.11, 0.1); P.tube(K, [between(m, h, 0.5), h], 0.115, 0.125); P.ball(K, h, 0.16); P.ball(K, [h[0] - 0.1 * s, h[1] + 0.1, h[2] + 0.04], 0.07); });
         // brush of a tail, sweeping out to one side
-        P.tube(O, [[0, 0.12, -0.3], [-0.5, 0.08, -0.62], [-0.92, 0.42, -0.72]], 0.13, 0.3);
-        P.ball(O, [-1.02, 0.86, -0.72], [0.36, 0.6, 0.34], [0, 0, 0.1]);
-        P.ball(C, [-1.04, 1.34, -0.72], [0.26, 0.36, 0.25], [0, 0, -0.1]);
-        P.cone(C, [-0.99, 1.68, -0.72], 0.17, 0.4, [0, 0, -0.2]);
-        P.ring(G, [0, 0.8, 0], 0.27, 0.1, [Math.PI / 2, 0, 0]);
-        P.ball(O, [0, 1.2, 0], [0.52, 0.44, 0.46]);
+        const tail = [[0, 0.1, -0.28], [-0.42, 0.02, -0.56], [-0.88, 0.26, -0.68], [-1.06, 0.78, -0.72], [-0.92, 1.3, -0.74], [-1.02, 1.74, -0.76]], thick = [0.1, 0.16, 0.3, 0.37, 0.3, 0.01];
+        plume(P, O, tail, thick, { segs: 18, sides: 12, to: 0.72 }); plume(P, C, tail, thick.map(r => r * 1.1), { segs: 9, sides: 12, from: 0.7 });
+        // scarf: two loose turns round the neck, knotted at one side, both ends hanging
+        place(P, [0, 0.8, 0.01], [0.1, 0, 0.05], [1, 1, 0.95], Q => { Q.ring(G, [0, 0.0, 0], 0.32, 0.125, [Math.PI / 2, 0, 0]); Q.ring('#27b56b', [0, 0.11, 0], 0.27, 0.11, [Math.PI / 2 + 0.16, 0.1, 0]); });
+        P.ball(G, [0.24, 0.76, 0.34], [0.13, 0.12, 0.11]);
+        const end = ([a, b, c], turn) => {
+          const strip = (p, q, w, color, round) => { const d = new T.Vector3(q[0] - p[0], q[1] - p[1], q[2] - p[2]), e = new T.Euler().setFromQuaternion(new T.Quaternion().setFromUnitVectors(new T.Vector3(0, -1, 0), d.clone().normalize()).multiply(new T.Quaternion().setFromAxisAngle(new T.Vector3(0, 1, 0), turn))); P.box(color, mid(p, q), [w, d.length() + 0.05, round ? 0.085 : 0.095], round, [e.x, e.y, e.z]); };
+          strip(a, b, 0.2, G, 0.035); strip(b, c, 0.225, G, 0.035);
+          for (const t of [0.12, 0.62]) strip(between(b, c, t), between(b, c, t + 0.06), 0.236, C, 0);
+        };
+        end([[0.24, 0.74, 0.4], [0.29, 0.46, 0.44], [0.3, 0.16, 0.47]], 0.35);
+        end([[0.16, 0.74, 0.4], [0.1, 0.54, 0.46], [0.04, 0.34, 0.47]], 0.05);
+        // head: pointed cheeks, slim muzzle, a smile that has already got away with it
+        P.ball(O, [0, 1.26, 0], [0.5, 0.42, 0.44]);
         for (const s of [1, -1]) {
-          P.cone(C, [0.5 * s, 1.04, 0.1], 0.2, 0.48, [0, 0, -2.0 * s]);
-          P.cone(O, [0.38 * s, 1.78, -0.04], 0.29, 0.78, [0, 0, -0.3 * s], 4);
-          P.cone(K, [0.46 * s, 2.03, -0.04], 0.14, 0.38, [0, 0, -0.3 * s], 4);
+          plume(P, C, [[0.2 * s, 1.09, 0.2], [0.42 * s, 1.08, 0.16], [0.6 * s, 1.0, 0.06], [0.74 * s, 1.06, -0.02]], [0.16, 0.18, 0.1, 0.01], { segs: 10 });
+          plume(P, C, [[0.3 * s, 1.02, 0.16], [0.46 * s, 0.96, 0.14], [0.6 * s, 0.88, 0.08]], [0.13, 0.11, 0.01], { segs: 8, sides: 8 });
+          place(P, [0.4 * s, 1.56, -0.04], [-0.05, 0.12 * s, -0.42 * s], [1, 1, 0.5], E => { plume(E, O, [[0, -0.1, 0], [0, 0.2, 0], [0.02 * s, 0.45, 0], [0.05 * s, 0.68, 0]], [0.24, 0.245, 0.15, 0.012], { segs: 10, sides: 12 }); plume(E, K, [[0.012 * s, 0.42, 0], [0.03 * s, 0.56, 0], [0.052 * s, 0.7, 0]], [0.17, 0.108, 0.012], { segs: 6, sides: 12 }); plume(E, C, [[0, 0.0, 0.16], [0, 0.18, 0.2], [0.02 * s, 0.38, 0.12]], [0.14, 0.14, 0.02], { segs: 8, sides: 8 }); });
         }
-        P.ball(C, [0, 1.04, 0.3], [0.34, 0.2, 0.24]);
-        P.cone(O, [0, 1.12, 0.62], 0.2, 0.56, [Math.PI / 2, 0, 0]);
-        P.ball(K, [0, 1.13, 0.9], 0.085);
-        eyes(P, 1.3, 0.38, 0.21, 0.14, '#ffffff', 0.25);
+        P.ball(C, [0, 1.09, 0.32], [0.3, 0.19, 0.24]);
+        plume(P, O, [[0, 1.3, 0.3], [0, 1.23, 0.5], [0, 1.18, 0.68], [0, 1.18, 0.8]], [0.2, 0.16, 0.11, 0.06], { segs: 10 });
+        plume(P, C, [[0, 1.08, 0.36], [0, 1.08, 0.58], [0, 1.09, 0.74]], [0.19, 0.13, 0.06], { segs: 8 });
+        P.ball(K, [0, 1.18, 0.85], [0.105, 0.085, 0.09]); P.bare(() => P.ball('#ffffff', [0.03, 1.225, 0.925], 0.02));
+        plume(P, K, [[-0.13, 1.045, 0.615], [0.0, 0.985, 0.66], [0.15, 1.03, 0.6], [0.27, 1.13, 0.46]], [0.01, 0.018, 0.018, 0.01], { segs: 10, sides: 6 });
+        gaze(P, { x: 0.215, y: 1.34, z: 0.37, w: 0.135, h: 0.155, d: 0.075, yaw: 0.35, roll: 0.16, iris: '#36b04a', size: 0.7, lid: 0.22, lidColor: '#e2560a', lash: K, flick: 0 });
+        // archer's hat: long beak at the front, brim turned up behind, one red feather
+        place(P, [0, 1.6, 0.02], [0.02, 0, 0.1], 1, Q => {
+          const beak = (x, y, z) => { const r = Math.hypot(x, z) || 1, f = z / r, o = Math.max(0, r - 0.34) / 0.2, front = Math.max(0, f); return [x * (1 - 0.5 * front * o), y + (f < 0.35 ? (0.35 - f) * 0.24 * o : -0.05 * o * front), z * (1 + 0.95 * front ** 3 * o)]; };
+          Q.add(shaped([[0.26, -0.03], [0.42, -0.04], [0.54, -0.02], [0.555, 0.01], [0.53, 0.035], [0.4, 0.04]], beak, 32), D);
+          const lean = (x, y, z) => { const t = y / 0.5; return [x * (1 - 0.35 * t * t), y - 0.1 * t * (z / 0.4) * -1, z * (1 + 0.1 * t) - 0.12 * t * t]; };
+          Q.add(shaped([[0.43, 0], [0.41, 0.14], [0.35, 0.3], [0.24, 0.42], [0.12, 0.475], [0.001, 0.49]], lean, 26), G);
+          Q.add(new T.TorusGeometry(1, 0.1, 8, 26), L, [0, 0.07, 0], [Math.PI / 2, 0, 0], [0.42, 0.42, 0.45]);
+          place(Q, [-0.4, 0.1, 0.16], [-0.3, 0.5, 0.16], [0.45, 1, 1], F => { plume(F, R, [[0, 0, 0], [0, 0.3, 0.06], [0, 0.68, 0.02], [0, 1.02, -0.2], [0, 1.2, -0.44]], [0.03, 0.14, 0.17, 0.13, 0.01], { segs: 14, sides: 8 }); F.bare(() => plume(F, '#ffb3a0', [[-0.12, 0.02, 0.0], [-0.165, 0.3, 0.05], [-0.18, 0.68, 0.0], [-0.12, 1.0, -0.2]], [0.025, 0.03, 0.03, 0.01], { segs: 10, sides: 6 })); });
+        });
         return P;
       },
     },
@@ -347,18 +503,22 @@
         P.lathe(H, [0, 0.32, -0.2], [[0.02, 0], [0.5, 0.02], [0.53, 0.3], [0.47, 0.8], [0.46, 1.1], [0.02, 1.25]], [0.06, 0, 0], [1, 1, 0.62]);
         for (const s of [1, -1]) P.tube(H, [[0.46 * s, 1.42, 0.12], [0.53 * s, 1.1, 0.18], [0.5 * s, 0.74, 0.22], [0.45 * s, 0.46, 0.24]], 0.13, 0.085);
         P.tube(L, [[0.48, 1.4, 0.23], [0.55, 1.1, 0.29], [0.52, 0.74, 0.31], [0.46, 0.48, 0.31]], 0.05, 0.035);
-        P.ball(S, [0, 1.14, 0.04], [0.49, 0.45, 0.43]);
-        for (const s of [1, -1]) {
-          P.ball('#ffffff', [0.2 * s, 1.17, 0.4], [0.155, 0.155, 0.08], [0, 0.35 * s, 0]);
-          P.ball('#7fb51a', [0.19 * s, 1.13, 0.465], [0.08, 0.09, 0.03], [0, 0.2 * s, 0]); P.ball('#1b1735', [0.19 * s, 1.13, 0.488], [0.036, 0.06, 0.025]);
-          P.add(new THREE.SphereGeometry(1, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2), '#a883b8', [0.2 * s, 1.165, 0.4], [0.1, 0.35 * s, 0], [0.175, 0.17, 0.135]);      // lids at half mast
-          P.box(H, [0.2 * s, 1.165, 0.505], [0.32, 0.035, 0.05], 0.015, [0, 0.35 * s, 0]);
-        }
+        // pale face with a pointed chin
+        P.ball(S, [0, 1.17, 0.04], [0.48, 0.42, 0.42]);
+        P.ball(S, [0, 0.97, 0.13], [0.33, 0.22, 0.29]);
+        blush(P, '#eab6d8', 0.3, 1.0, 0.355, 0.085, 0.045);
+        P.bare(() => P.ball('#cfaecb', [0, 1.03, 0.45], [0.03, 0.022, 0.025]));
+        // heavy lids over eyes the colour of whatever is in the bottle
+        gaze(P, { x: 0.19, y: 1.15, z: 0.38, w: 0.15, h: 0.17, d: 0.075, yaw: 0.36, roll: 0.1, iris: '#93d10f', size: 0.8, slit: 0.6, at: [0, -0.04], lid: 0.3, lidColor: '#c3a2d6', lash: H, flick: 0.42 });
+        for (const s of [1, -1]) P.tube(H, [[0.31 * s, 1.36, 0.36], [0.2 * s, 1.365 + 0.02 * s, 0.42], [0.08 * s, 1.33 + 0.02 * s, 0.445]], 0.018, 0.022);
         // the smile only reaches one side, and it has a fang
-        P.tube('#4a1440', [[-0.13, 0.9, 0.41], [0.03, 0.89, 0.43], [0.17, 0.94, 0.41]], 0.022);
-        P.cone('#ffffff', [0.09, 0.865, 0.435], 0.036, 0.09, [Math.PI, 0, 0], 6);
-        // fringe cut on the slant
-        P.add(new THREE.SphereGeometry(1, 20, 8, 0, Math.PI * 2, 0, Math.PI / 2), H, [0, 1.35, 0.04], [0.1, 0, 0.1], [0.52, 0.3, 0.47]);
+        P.bare(() => plume(P, '#5a1846', [[-0.12, 0.905, 0.41], [0.0, 0.88, 0.43], [0.11, 0.895, 0.42], [0.19, 0.96, 0.38]], [0.01, 0.024, 0.026, 0.012], { segs: 10, sides: 6 }));
+        P.cone('#ffffff', [0.085, 0.862, 0.428], 0.028, 0.075, [Math.PI, 0, 0], 6);
+        for (const s of [1, -1]) P.tube(H, [[0.44 * s, 1.44, -0.02], [0.49 * s, 1.1, 0.0], [0.45 * s, 0.7, 0.02], [0.4 * s, 0.48, 0.02]], 0.14, 0.1, 8);      // no daylight between front and back hair
+        // fringe swept to one side, one lock out of line
+        P.add(new T.SphereGeometry(1, 20, 6, 0, Math.PI * 2, 0, Math.PI / 2), H, [0, 1.34, 0.02], [0, 0, 0], [0.51, 0.17, 0.455]);
+        for (const [a, b, c, w] of [[[0.36, 1.4, 0.3], [0.44, 1.32, 0.34], [0.46, 1.12, 0.28], 0.11], [[0.16, 1.41, 0.4], [-0.08, 1.38, 0.48], [-0.24, 1.27, 0.45], 0.11], [[-0.05, 1.41, 0.4], [-0.3, 1.35, 0.42], [-0.42, 1.12, 0.33], 0.12], [[0.2, 1.41, 0.38], [0.29, 1.4, 0.42], [0.32, 1.33, 0.42], 0.09]])
+          plume(P, H, [a, b, c], [w * 0.8, w, 0.012], { segs: 10, sides: 8 });
         // slouching hat: a sagging brim, and a tip that has given up and hangs down one side
         P.lathe(V, [0, 1.38, -0.02], [[0.96, 0], [0.98, 0.03], [0.7, 0.13], [0.48, 0.15], [0.4, 0.45], [0.3, 0.75], [0.02, 0.86]], [-0.1, 0, -0.06]);
         P.lathe(D, [0, 1.38, -0.02], [[0.3, 0.09], [0.7, 0.06], [0.97, 0]], [-0.1, 0, -0.06]);
