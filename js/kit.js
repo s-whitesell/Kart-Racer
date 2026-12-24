@@ -15,33 +15,35 @@
         #ifdef USE_INSTANCING
         p = instanceMatrix * p; n = mat3(instanceMatrix) * n;
         #endif
-        p = modelViewMatrix * p; n = normalize(normalMatrix * n);
+        p = modelViewMatrix * p; n = normalMatrix * n; n /= max(length(n), 1e-4);
         p.xyz += n * width * clamp(-p.z / 9., .7, 2.2); gl_Position = projectionMatrix * p; }`,
     fragmentShader: `void main(){ gl_FragColor = vec4(.07, .06, .16, 1.); }`,
   });
 
   class Parts {
-    constructor() { this.list = []; }
+    constructor() { this.list = []; this.inked = true; }
+    /* Whatever make adds gets no outline of its own: blushes, irises, prints on cloth */
+    bare(make) { const was = this.inked; this.inked = false; make(this); this.inked = was; return this; }
     /* geometry, '#hex', position [x,y,z], rotation [x,y,z], scale number or [x,y,z] (positive only) */
     add(geo, color, p = [0, 0, 0], r = [0, 0, 0], s = 1) {
       const m = new T.Matrix4().compose(new T.Vector3(...p), new T.Quaternion().setFromEuler(new T.Euler(...r)),
         Array.isArray(s) ? new T.Vector3(...s) : new T.Vector3(s, s, s));
-      this.list.push([geo, new T.Color(color), m]);
+      this.list.push([geo, new T.Color(color), m, this.inked]);
       return this;
     }
     ball(c, p, radius, r) {                                                    // radius: number or [rx,ry,rz]
       const big = Array.isArray(radius) ? Math.max(...radius) : radius;         // small parts get fewer facets
-      return this.add(big < 0.13 ? unitBall(10, 7) : big < 0.27 ? unitBall(14, 10) : unitBall(20, 14), c, p, r, radius);
+      return this.add(big < 0.065 ? unitBall(8, 5) : big < 0.13 ? unitBall(10, 7) : big < 0.27 ? unitBall(14, 10) : unitBall(20, 14), c, p, r, radius);
     }
-    box(c, p, [w, h, d], round = 0.08, r) { return this.add(roundBox(w, h, d, round), c, p, r); }
+    box(c, p, [w, h, d], round = 0.08, r) { return this.add(round < 0.015 ? new T.BoxGeometry(w, h, d) : roundBox(w, h, d, round), c, p, r); }   // a rounding that small never shows
     cyl(c, p, rTop, rBottom, h, r, sides = 20) { return this.add(new T.CylinderGeometry(rTop, rBottom, h, sides), c, p, r); } // axis = y
     cone(c, p, radius, h, r, sides = 20) { return this.add(new T.ConeGeometry(radius, h, sides), c, p, r); }                  // tip = +y
     ring(c, p, radius, tube, r, arc = Math.PI * 2) { return this.add(new T.TorusGeometry(radius, tube, 10, 28, arc), c, p, r); } // lies in the xy plane
     lathe(c, p, profile, r, s) { return this.add(new T.LatheGeometry(profile.map(q => new T.Vector2(...q)), 24), c, p, r, s); } // [[radius,y],...] bottom to top
     /* Smooth tube through points, rounded ends; radius may taper to r2 */
-    tube(c, points, r1, r2 = r1, segs = 14) {
-      const g = taperedTube(points, r1, r2, segs, 10);
-      g.userData.plain = () => taperedTube(points, r1, r2, Math.ceil(segs / 2), 6);
+    tube(c, points, r1, r2 = r1, segs = points.length > 2 ? 14 : 2) {
+      const thin = Math.max(r1, r2) < 0.05, g = taperedTube(points, r1, r2, segs, thin ? 6 : 10);      // straight and thin ones need fewer facets
+      g.userData.plain = () => taperedTube(points, r1, r2, Math.ceil(segs / 2), thin ? 4 : 6);
       this.add(g, c);
       this.ball(c, points[0], r1);
       return this.ball(c, points[points.length - 1], r2);
@@ -49,9 +51,9 @@
     /* One Group: merged toon mesh + outline */
     build({ outline = true, shadow = true } = {}) {
       const o = { P: [], N: [], C: [], S: [], idx: [] };
-      for (const [geo, col, m] of this.list) merge(o, geo, col, m);
+      for (const [geo, col, m, inked] of this.list) merge(o, geo, col, m, inked);
       const fine = o.idx.length;
-      for (const [geo, col, m] of this.list) merge(o, plain(geo), col, m);
+      for (const [geo, col, m, inked] of this.list) merge(o, plain(geo), col, m, inked);
       const g = new T.BufferGeometry();
       for (const [name, data] of [['position', o.P], ['normal', o.N], ['color', o.C], ['smoothNormal', o.S]]) g.setAttribute(name, new T.Float32BufferAttribute(data, 3));
       g.setIndex(o.idx); g.setDrawRange(0, fine); g.userData.fine = fine; g.userData.all = o.idx.length;
@@ -102,8 +104,8 @@
 
   const balls = {}, unitBall = (w, h) => (balls[w] ||= new T.SphereGeometry(1, w, h));
 
-  /* Adds a geometry to the merged lists. smoothNormal is the average over all faces that meet in a point, for an outline without gaps */
-  function merge(o, geo, col, m) {
+  /* Adds a geometry to the merged lists. smoothNormal is the average over all faces that meet in a point, for an outline without gaps; zero draws none */
+  function merge(o, geo, col, m, inked) {
     const a = geo.attributes.position, b = geo.attributes.normal, n = geo.index ? geo.index.count : a.count, at = i => (geo.index ? geo.index.getX(i) : i);
     const base = o.P.length / 3, v = new T.Vector3(), nm = new T.Matrix3().getNormalMatrix(m), sums = new Map(), sum = [], { P, N, C, S, idx } = o;
     for (let i = 0; i < a.count; i++) {
@@ -120,6 +122,7 @@
       if (!same(i, j) && !same(j, k) && !same(k, i)) idx.push(base + i, base + j, base + k);      // rounded boxes have faces without any area
     }
     for (let i = 0; i < a.count; i++) {
+      if (!inked) { S.push(0, 0, 0); continue; }
       v.copy(sum[i]); if (v.lengthSq() < 1e-6) { const w = (base + i) * 3; v.set(N[w], N[w + 1], N[w + 2]); }
       v.normalize(); S.push(v.x, v.y, v.z);
     }
