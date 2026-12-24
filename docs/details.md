@@ -8,7 +8,7 @@ Characters differ only in looks. Speed, acceleration, handling and weight come f
 
 | Character | |
 | --- | --- |
-| Puddles | Duck in a propeller beanie |
+| Guy | Racing driver, just a guy |
 | Sprocket | Boxy little repair robot |
 | Fitch | Loan shark, very reasonable rates |
 | Mochi | Rabbit, owns the hat now |

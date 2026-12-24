@@ -114,24 +114,32 @@
 
   const list = [
     {
-      id: 'puddles', face: [2.2, 1.35], name: 'Puddles', tag: 'Duck in a propeller beanie', colors: ['#ffd21f', '#ff7a1a', '#e8323c'], paint: '#ffcf1a', trim: '#e8323c',
+      id: 'guy', face: [2.2, 1.5], name: 'Guy', tag: 'Racing driver, just a guy', colors: ['#ffe11f', '#f5b800', '#1a1c2b'], paint: '#ffdc14', trim: '#1a1c2b',
       build(pose) {
-        const P = new Parts(), Y = '#ffd21f', O = '#ff7a1a', R = '#e8323c';
-        legs(P, pose, { r: 0.1, color: O, shoe: O, foot: [0.24, 0.09, 0.32] });
-        P.ball(Y, [0, 0.36, 0], [0.52, 0.52, 0.5]);
-        P.cone(Y, [0, 0.4, -0.58], 0.26, 0.6, [-0.9, 0, 0]);
-        P.ball('#fff1a8', [0, 0.32, 0.2], [0.38, 0.4, 0.36]);
-        arms(P, pose, { sleeve: Y, hand: Y, r: 0.14, palm: [0.2, 0.15, 0.2] });
-        P.ball(Y, [0, 1.25, 0], [0.56, 0.54, 0.54]);
-        P.ball(O, [0, 1.14, 0.62], [0.42, 0.1, 0.36]);
-        P.ball('#e85d0c', [0, 1.04, 0.56], [0.32, 0.08, 0.28]);
-        eyes(P, 1.38, 0.46, 0.21, 0.16);
-        P.add(new THREE.SphereGeometry(0.58, 20, 10, 0, Math.PI * 2, 0, 1.15), R, [0, 1.36, -0.03]);
-        P.ring('#ffffff', [0, 1.6, -0.03], 0.53, 0.055, [Math.PI / 2, 0, 0]);
-        P.cyl('#ffffff', [0, 2.06, -0.03], 0.045, 0.045, 0.3);
-        P.ball('#2f8bff', [0.42, 2.2, -0.03], [0.44, 0.045, 0.14], [0.3, 0, 0]);
-        P.ball(Y, [-0.42, 2.2, -0.03], [0.44, 0.045, 0.14], [-0.3, 0, 0]);
-        P.ball(R, [0, 2.21, -0.03], 0.1);
+        const P = new Parts(), Y = '#ffe11f', A = '#f5b800', K = '#1a1c2b', M = '#cfd6e0';
+        // overalls: long legs with a padded knee, driving boots with a black sole
+        booted(P, pose, { r: 0.145, color: Y, shoe: Y, foot: [0.16, 0.14, 0.29], hip: 0.17, shaft: [Y, 0.155, K], sole: K });
+        pose.feet.forEach((f, i) => { const s = i ? -1 : 1, drop = Math.abs(f[1]) > 0.55, a = [0.17 * s, 0.05, 0.02], m = mid(a, f, 0.05 * s, drop ? 0 : 0.16, drop ? 0.04 : 0), e = between(m, f, 0.3), out = (q, y) => [q[0] + 0.135 * s, q[1] + y, q[2]]; P.bare(() => P.tube(K, [out(a, 0.06), out(m, 0), out(e, 0)], 0.028)); });
+        P.ball(Y, [0, 0.1, 0], [0.35, 0.25, 0.29]);
+        P.add(shaped([[0.31, 0], [0.33, 0.2], [0.42, 0.44], [0.41, 0.56], [0.27, 0.7], [0.02, 0.74]], (x, y, z) => [x, y, z * 0.76], 20), Y, [0, 0.14, 0]);
+        // belt, zip, shoulder tabs, and one plain badge
+        P.add(new T.TorusGeometry(1, 0.13, 5, 20), K, [0, 0.22, 0], [Math.PI / 2, 0, 0], [0.32, 0.26, 0.42]); P.box(M, [0, 0.22, 0.285], [0.15, 0.11, 0.05], 0);
+        P.bare(() => { P.tube(K, [[0, 0.28, 0.265], [0, 0.55, 0.325], [0, 0.78, 0.25]], 0.016); P.box(M, [0, 0.7, 0.3], [0.035, 0.07, 0.03], 0, [-0.5, 0, 0]); });
+        for (const s of [1, -1]) {
+          P.ball(Y, [0.38 * s, 0.7, 0], [0.19, 0.17, 0.2]); P.box(K, [0.35 * s, 0.855, 0], [0.24, 0.035, 0.13], 0, [0, 0, -0.42 * s]);
+        }
+        P.bare(() => P.add(flat([[-0.1, 0.09], [0, 0.02], [0.1, 0.09], [0.1, -0.01], [0, -0.08], [-0.1, -0.01]].reverse(), 0.04), K, [0.2, 0.61, 0.295], [-0.05, 0.3, 0]));
+        sleeves(P, pose, { shoulder: [0.4, 0.68, 0.02], sleeve: Y, hand: Y, r: 0.125, palm: 0.16, cuff: K, cuffed: 0.135 });
+        pose.hands.forEach(h => P.bare(() => { for (const x of [-0.07, 0, 0.07]) P.box(K, [h[0] + x, h[1] + 0.1, h[2] + 0.11], [0.04, 0.045, 0.07], 0, [0.7, 0, 0]); }));
+        P.add(new T.TorusGeometry(0.21, 0.085, 6, 16), K, [0, 0.87, 0.01], [Math.PI / 2, 0, 0]);
+        // the helmet, and nobody has seen past the visor
+        P.add(new T.SphereGeometry(1, 24, 16), Y, [0, 1.36, 0], [0, 0, 0], [0.5, 0.52, 0.53]);
+        P.add(new T.SphereGeometry(1, 20, 10), Y, [0, 1.13, 0.14], [0.06, 0, 0], [0.43, 0.26, 0.455]);
+        const wrap = (c, k, wide, top, tall) => P.add(new T.SphereGeometry(1, 18, 6, Math.PI / 2 - wide, wide * 2, top, tall), c, [0, 1.36, 0.02], [0, 0, 0], [0.5 * k, 0.52 * k, 0.53 * k]);
+        wrap(K, 1.035, 1.36, 1.12, 0.72); P.bare(() => { wrap('#232a45', 1.075, 1.26, 1.2, 0.56); for (const [a, w] of [[-0.62, 0.075], [-0.42, 0.03]]) P.box('#dff1ff', [Math.sin(a) * 0.54, 1.385, 0.02 + Math.cos(a) * 0.572], [w, 0.2, 0.012], 0, [0, a, -0.45]); });
+        for (const s of [1, -1]) { P.cyl(A, [0.5 * s, 1.36, 0.05], 0.1, 0.1, 0.09, [0, 0, Math.PI / 2], 12); P.bare(() => { P.cyl(K, [0.55 * s, 1.36, 0.05], 0.035, 0.035, 0.03, [0, 0, Math.PI / 2], 8); P.box(K, [0.2 * s, 1.09, 0.54], [0.13, 0.045, 0.05], 0, [0, 0.45 * s, -0.2 * s]); }); }
+        P.bare(() => { P.box(K, [0, 1.09, 0.587], [0.15, 0.06, 0.04], 0); for (const x of [-0.1, 0.1]) P.add(new T.TorusGeometry(1, 0.05, 4, 24, 2.75), K, [x, 1.36, 0], [0, Math.PI / 2, -0.35], [0.52, 0.51, 0.9]); });
+        P.box(K, [0, 1.74, -0.43], [0.56, 0.05, 0.26], 0, [-0.2, 0, 0]);
         return P;
       },
     },
