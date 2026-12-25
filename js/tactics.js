@@ -126,14 +126,16 @@
   }
   /* A star is speed: use it at once, but not on top of a boost or in the safe moment after a spin-out */
   function starPlan(race, r) { return r.boost > 0 || r.safe > 0.5 || r.v < 15 ? 0 : 1; }
-  /* A golden one goes on giving: press again as each boost fades, wherever the road ahead is straight enough to use it */
+  /* A rainbow one has three boosts and a golden one no end of them: press again as each fades, wherever the road ahead is straight enough to use it */
   function shinePlan(race, r) {
-    if (!r.radiant) return starPlan(race, r);
-    if (r.boost > 0.12 || r.drift) return 0;
+    if (!r.riding) return starPlan(race, r);
+    if (r.pushes <= 0 || r.boost > 0.12 || r.drift) return 0;
     let bend = 0; for (let i = 0, n = Math.round(r.v * 0.8 / 2); i <= n; i += 3) bend = Math.max(bend, Math.abs(pts[(r.idx + i) % pts.length].k));
-    return bend < 0.02 ? 1 : 0;
+    return bend < (r.radiant || r.star < 2.5 ? 0.02 : 0.01) ? 1 : 0;
   }
-  const PLANS = { rocket: rocketPlan, lob: lobPlan, banana: bananaPlan, cannon: cannonPlan, shield: shieldPlan, golden: goldenPlan, star: starPlan, goldstar: shinePlan };
+  /* Three bananas: the first goes like a single one, and early if something is coming, because the other two then guard the kart. Those are thrown at a good chance, or as time runs out */
+  function bunchPlan(race, r) { return bananaPlan(race, r) || (r.peels ? r.whirl < 1.6 ? -1 : 0 : threat(race, r) ? -1 : 0); }
+  const PLANS = { rocket: rocketPlan, lob: lobPlan, banana: bananaPlan, cannon: cannonPlan, shield: shieldPlan, golden: goldenPlan, bananas: bunchPlan, star: shinePlan, goldstar: shinePlan };
 
   function useItem(race, r) {
     const { ai, input } = r;
@@ -148,9 +150,9 @@
     near.ahead = near.behind = Infinity;
     for (const o of race.racers) if (o !== r) { const g = gapTo(r, o); if (g > 0) near.ahead = Math.min(near.ahead, g); else near.behind = Math.min(near.behind, -g); }
     const held = race.time - ai.got, late = held > ai.patience;
-    const shine = r.held === 'goldstar' && r.radiant, out = shine || r.held === 'cannon' && r.cannon > 0;      // aiming already: no hoarding to stop, and quicker on the button
+    const shine = r.riding, out = shine || r.peels > 0 || r.held === 'cannon' && r.cannon > 0;      // aiming already: no hoarding to stop, and quicker on the button
     let plan = PLANS[r.held](race, r, held / ai.patience);
-    if (!plan && late && !out) plan = r.held === 'banana' ? -1 : near.ahead < near.behind * 2 ? 1 : -1;   // stop hoarding
+    if (!plan && late && !out) plan = r.held === 'banana' || r.held === 'bananas' ? -1 : near.ahead < near.behind * 2 ? 1 : -1;   // stop hoarding
     if (!plan) { ai.spotted = null; return; }
     ai.spotted ??= race.time;
     if ((out || !late) && race.time - ai.spotted < ai.react * Skill.button(r) * (shine ? 0.1 : out || r.held === 'shield' || r.held === 'golden' ? 0.5 : 1)) return;        // it has to stay a good idea for as long as it takes to react

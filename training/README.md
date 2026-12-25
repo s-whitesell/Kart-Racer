@@ -36,6 +36,7 @@ They load the game from the folder above this one.
     node tests/airport.js
     node tests/napalm/unit4.js
     node tests/golden-star/unit6.js ..
+    node tests/golden-star/unit7.js ..
     node tests/redwood/sim.js .. <seed> 1 1 1 1 1
     node tests/redwood/human.js .. redwood 1 2
     node tests/redwood/gates.js ..

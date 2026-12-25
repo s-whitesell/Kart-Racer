@@ -14,7 +14,7 @@ const none=top(null),star=top('star'),gold=top('goldstar'),spam=top('goldstar',1
  A(Math.abs(n/60-K.SHINE)<.05,n);A.equal(p.held,null);A(!p.radiant);A.deepEqual(used,['goldstar']);console.log('surges',ev.filter(e=>e==='surge').length);A(ev.filter(e=>e==='surge').length>25)}
 // ramming is logged by its own name; a fall that zeroes the star empties the hand
 {const r=race(2),[p,a]=r.racers,hits=[];r.log=new Proxy({hit:(o,w)=>hits.push(w)},{get:(t,k)=>t[k]||(()=>{})});put(p,S0,0,50);put(a,S0+6,0,10);p.held='goldstar';p.input.item=p.input.gas=true;go(r,60);A(a.spin>0);A(!p.spin);A.deepEqual(hits,['goldstar']);p.star=0;Race.step(r);A.equal(p.held,null);A(!p.radiant)}
-{const r=race(2),[p,a]=r.racers,hits=[];r.log=new Proxy({hit:(o,w)=>hits.push(w)},{get:(t,k)=>t[k]||(()=>{})});put(p,S0,0,50);put(a,S0+6,0,10);p.held='star';p.input.item=p.input.gas=true;go(r,60);A.deepEqual(hits,['star']);A.equal(p.held,null)}
+{const r=race(2),[p,a]=r.racers,hits=[];r.log=new Proxy({hit:(o,w)=>hits.push(w)},{get:(t,k)=>t[k]||(()=>{})});put(p,S0,0,50);put(a,S0+6,0,10);p.held='star';p.input.item=p.input.gas=true;go(r,60);A.deepEqual(hits,['star'])}
 // braking works with an active golden star between boosts
 {const r=race(1),[p]=r.racers;put(p,S0,0,45);p.held='goldstar';p.input.item=true;Race.step(r);p.input.item=false;p.input.gas=true;go(r,40);p.input.brake=true;const v=p.v;go(r,30);A(p.v<v-10,'brake')}
 console.log('unit6 ok');

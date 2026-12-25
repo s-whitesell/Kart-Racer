@@ -332,6 +332,7 @@
         if (!calm) spawn('card', x, y + 1.4, z, 0, 0, 0, 0.2, 4.2, YELLOW, 0, 0, FLASH);
         for (let i = 0; i < 14; i++) { const a = i * TAU / 14; spawn('card', x, y + 1.4, z, Math.sin(a) * 10, 5 + Math.random() * 4, Math.cos(a) * 10, 0.8, 0.5, SUN[i % 2], 12, 1, STAR); }
       },
+      push(x, y, z) { spawn('card', x, y + 0.1, z, 0, 0, 0, 0.36, 4, RAINBOW[slot % 6], 0, 0, RING); for (let i = 0; i < 6; i++) { const a = i * TAU / 6; spawn('card', x, y + 1.2, z, Math.sin(a) * 7, 3, Math.cos(a) * 7, 0.45, 0.36, RAINBOW[i], 8, 1, STAR); } },
       surge(x, y, z) { spawn('card', x, y + 0.1, z, 0, 0, 0, 0.32, 3.6, YELLOW, 0, 0, RING); spray(5, 'spark', x, y + 0.6, z, 9, 6, 0.32, 0.26, YELLOW, 8); },
       shield(x, y, z) { spawn('card', x, y + 0.1, z, 0, 0, 0, 0.45, 4.4, ICE, 0, 0, RING); spray(8, 'spark', x, y + 0.6, z, 6, 9, 0.4, 0.22, ICE, 8); },
       golden(x, y, z) { spawn('card', x, y + 0.1, z, 0, 0, 0, 0.5, 4.8, YELLOW, 0, 0, RING); spray(12, 'spark', x, y + 0.6, z, 7, 10, 0.45, 0.26, YELLOW, 8); },
@@ -472,7 +473,8 @@
       view.had = kind;
       const show = (o, s) => solid(o, spot.x, spot.y, spot.z, hold, s * pop);
       if (kind === 'banana') { fixed(view, 0, (view.top ??= headTop(view)) - 0.2, 0, r.id); show(peels, 0.6); }
-      else if (kind === 'star') { fixed(view, 0, (view.top ??= headTop(view)) + 0.46 + bob, 0, calm ? 0 : t * 2.2); show(stars, 0.52); }
+      else if (kind === 'bananas') { if (!r.peels) for (let i = 0; i < 3; i++) { fixed(view, 0, (view.top ??= headTop(view)) - 0.2 + i * (0.4 + bob * 0.5), 0, r.id + i * 0.8); show(peels, 0.56 - i * 0.03); } }
+      else if (kind === 'star') { const kick = r.riding ? clamp(r.boost / Race.K.STAR_PUSH, 0, 1) * 0.12 : 0; fixed(view, 0, (view.top ??= headTop(view)) + 0.46 + bob + kick, 0, calm ? 0 : t * (r.riding ? 5 : 2.2)); show(stars, 0.52 + kick); }
       else if (kind === 'goldstar') drawSun(r, view, show, bob, t);
       else if (shields[kind]) { fixed(view, -RIGHT, 0.95 + bob, -0.5, calm ? 0.3 : Math.sin(t * 1.8 + r.id) * 0.5); show(shields[kind], 0.52); }
       else if (silos[kind]) { fixed(view, RIGHT, 0.32, -0.5); show(silos[kind], 0.95); }
@@ -486,6 +488,18 @@
         v.set(0, 0, -0.35 * view.kick).applyQuaternion(hold); spot.add(v); show(barrels, 0.8);
       }
       if (kind !== 'cannon') view.aim = -1.3;
+    }
+    /* Bananas circling the driver. The rules turn them in 60 Hz steps; the picture goes round evenly and keeps to those */
+    function drawWhirl(r, race, view, dt) {
+      const p = view.root.position; if (!r.peels) { view.round = null; return; }
+      const want = Race.turned(race, r), R = Race.K.WHIRL_R, going = r.whirl > 1.5 || calm || r.whirl * 5 % 1 > 0.35;        // blinking: nearly over
+      view.round = view.round == null ? want : view.round + dt * Race.K.WHIRL_TURN; view.round += (want - view.round) * Math.min(1, dt * 10);
+      if (!near(p.x, p.z, 160)) return;
+      for (const n of [0, 1]) if (r.peels >> n & 1) {
+        const a = view.round + n * Math.PI, x = p.x + Math.sin(a) * R, z = p.z + Math.cos(a) * R;
+        card(BLOB, x, p.y + 0.04, z, onRoad(0), 0.8, DARK[0], 0.45);
+        if (going) solid(peels, x, p.y + 0.3, z, headed(a * 2, 0.25), 0.62);
+      }
     }
     /* The golden star is bigger, and glows: a halo that breathes behind it. While its power lasts it rides along above the driver, and jumps at every press */
     function drawSun(r, view, show, bob, t) {
@@ -576,7 +590,7 @@
         if (r.spin > 0 || r.safe > 0) drawRacer(r, views[i], t);
         if (r.draft > 0.04) drawWind(r, views[i], i, dt);
         if (r.held) drawHeld(r, views[i], dt, t); else views[i].had = null;
-        drawPower(r, views[i], dt, t);
+        drawPower(r, views[i], dt, t); drawWhirl(r, race, views[i], dt);
       });
       particles(dt);
       for (const o of pools) {
@@ -598,12 +612,14 @@
   function model(make, turn = [0, 0, 0], skin) { const g = new T.Group(), b = make().build({ shadow: false }); if (skin) b.traverse(o => { if (o.material === Kit.toon) o.material = skin; }); b.rotation.set(...turn); g.add(b); return g; }
 
   /* ---------- held-item window ---------- */
-  const NAMES = { banana: 'Banana', rocket: 'Blue rocket', lob: 'Red rocket', shield: 'Reflector shield', golden: 'Golden shield', cannon: 'Cannon', star: 'Rainbow star', goldstar: 'Golden star' }, pictures = {};
-  let shown = null, panel = null, button = null, fuse = 0;
+  const NAMES = { banana: 'Banana', bananas: 'Three bananas', rocket: 'Blue rocket', lob: 'Red rocket', shield: 'Reflector shield', golden: 'Golden shield', cannon: 'Cannon', star: 'Rainbow star', goldstar: 'Golden star' }, pictures = {};
+  let shown = null, panel = null, button = null, fuse = 0, badge = '';
+  function stack() { const P = new Kit.Parts(); for (const [x, y, k] of [[-0.75, 0, 1], [0.75, 0, 1], [0, 1.05, 1]]) { const m = new T.Matrix4().makeScale(k, k, k).setPosition(x, y, y ? -0.2 : 0); for (const [geo, color, own] of banana().list) P.list.push([geo, color, new T.Matrix4().multiplyMatrices(m, own)]); } return P; }
   const ItemHud = {
     html: `<div class="slot"><svg class="none" viewBox="0 0 48 48" aria-hidden="true"><path d="M14 10h24v24l-8-8-14 14-8-8 14-14z"/></svg><i class="icon"></i><b class="shots" hidden></b><i class="fuse" hidden></i></div><kbd aria-hidden="true">Q</kbd>`,
     get shots() {
       return [{ kind: 'banana', object: model(banana, [0.22, 0.7, 0]), y: 0.68, height: 2.4, angle: 0 },
+        { kind: 'bananas', object: model(stack, [0.22, 0, 0]), y: 1.2, height: 3.7, angle: 0 },
         { kind: 'rocket', object: model(rocket, [-0.62, 1.05, 0]), y: 0.02, height: 2.4, angle: 0 },
         { kind: 'lob', object: model(redRocket, [-0.62, 1.05, 0]), y: 0.02, height: 2.4, angle: 0 },
         { kind: 'shield', object: model(Powerups.shield, [0, -0.4, 0]), y: 0, height: 2.5, angle: 0 },
@@ -614,21 +630,23 @@
     },
     setIcons(urls) { Object.assign(pictures, urls); shown = null; },
     update(racer) {
-      const rolling = racer.roll > 0, kinds = rolling && Race.odds(racer.lucky).filter(q => q[1]), kind = rolling ? kinds[Math.floor(racer.roll * 11) % kinds.length][0] : racer.held || '', state = (rolling ? 'roll ' : racer.radiant ? 'shine ' : 'held ') + kind;
-      const left = racer.radiant ? racer.star / Race.K.SHINE : racer.cannon / Race.K.CANNON;
-      if (panel?.isConnected && left !== fuse) {                         // a bar for the time left of a cannon or golden star, and the balls left
-        const out = left > 0, shots = panel.querySelector('.shots'), bar = panel.querySelector('.fuse');
-        fuse = left; bar.hidden = !out; shots.hidden = !(racer.cannon > 0); shots.textContent = racer.shots; bar.style.width = `${Math.round(left * 100)}%`;
+      const rolling = racer.roll > 0, kinds = rolling && Race.odds(racer.lucky).filter(q => q[1]), kind = rolling ? kinds[Math.floor(racer.roll * 11) % kinds.length][0] : racer.held || '', state = (rolling ? 'roll ' : racer.riding && racer.pushes > 0 ? 'shine ' : 'held ') + kind;
+      const { K } = Race, left = racer.riding ? racer.star / (racer.radiant ? K.SHINE : K.STAR) : racer.peels ? racer.whirl / K.WHIRL : racer.cannon / K.CANNON;
+      if (panel?.isConnected && left !== fuse) {                         // a bar for the time left of whatever is in use
+        const bar = panel.querySelector('.fuse');
+        fuse = left; bar.hidden = !(left > 0); bar.style.width = `${Math.round(left * 100)}%`;
       }
+      const count = rolling || !kind ? '' : kind === 'goldstar' ? '∞' : kind === 'star' ? racer.riding ? racer.pushes : K.STAR_BOOSTS : kind === 'bananas' ? racer.peels ? (racer.peels & 1) + (racer.peels >> 1) : 3 : racer.cannon > 0 ? racer.shots : '';
+      if (panel?.isConnected && count !== badge) { const shots = panel.querySelector('.shots'); badge = count; shots.hidden = count === ''; shots.textContent = count; shots.className = `shots${count === '∞' ? ' endless' : count === 0 ? ' none-left' : ''}`; }       // how many uses are left
       if (panel?.isConnected && state === shown) return;                 // touch the page only when something changed
       panel = document.getElementById('item'); button = document.querySelector('#touch button[data-k=item]');
       if (!panel) return;
       const was = shown; shown = state;
-      for (const o of [panel, button]) o?.classList.toggle('shine', !!racer.radiant);      // press again, and again
+      for (const o of [panel, button]) o?.classList.toggle('shine', state.startsWith('shine'));      // press again, and again
       const picture = kind && pictures[kind] ? `url(${pictures[kind]})` : 'none', icon = panel.querySelector('.icon');
       icon.style.backgroundImage = picture;
       panel.classList.toggle('empty', !kind); panel.classList.toggle('rolling', rolling);
-      panel.classList.remove('got'); if (!rolling && kind && was !== null && !racer.radiant) { void panel.offsetWidth; panel.classList.add('got'); }
+      panel.classList.remove('got'); if (!rolling && kind && was !== null && !racer.riding) { void panel.offsetWidth; panel.classList.add('got'); }
       if (!rolling) panel.setAttribute('aria-label', kind ? `Held power-up: ${NAMES[kind]}` : 'Held power-up: none');
       if (button) { button.style.backgroundImage = picture; button.classList.toggle('empty', !kind || rolling); button.classList.toggle('ready', !!kind && !rolling); }
     },
