@@ -1,4 +1,4 @@
-/* Models and skins for the star, cannon and reflector shield, and for the gear racers carry. items.js places and animates them. */
+/* Models and skins for the stars, cannon and reflector shield, and for the gear racers carry. items.js places and animates them. */
 {
   const T = THREE, UP = [-Math.PI / 2, 0, 0], ALONG = [Math.PI / 2, 0, 0];
   const NAVY = '#26304a', IRON = '#39435c', STEEL = '#c9d3e2', GOLD = '#ffc21a', WHITE = '#ffffff';
@@ -6,11 +6,12 @@
   const slab = (shape, depth, bevel, round = 2) => new T.ExtrudeGeometry(shape, { depth, bevelEnabled: true, bevelSize: bevel, bevelThickness: bevel, bevelSegments: round, curveSegments: 6 }).translate(0, 0, -depth / 2);
   const spiky = (R, r) => outline(Array.from({ length: 10 }, (_, i) => { const a = i * Math.PI / 5, k = i % 2 ? r : R; return [Math.sin(a) * k, Math.cos(a) * k]; }));
 
-  /* Centred on its middle, facing +z, about 2 tall */
-  function star() {
-    const P = new Kit.Parts();
-    P.add(slab(spiky(0.86, 0.46), 0.2, 0.16, 3), GOLD);
-    return P.add(slab(spiky(0.56, 0.29), 0.5, 0.05, 1), '#fff2a0');
+  /* Centred on its middle, facing +z, about 2 tall. The rainbow star: its colours come from swirl() */
+  const star = () => new Kit.Parts().add(slab(spiky(0.86, 0.46), 0.2, 0.16, 3), WHITE);
+  /* The golden star: a fat one with a white-hot middle, in front of a second one whose points show between its own. About 2.3 tall */
+  function goldstar() {
+    const P = new Kit.Parts().add(slab(spiky(0.92, 0.5), 0.26, 0.17, 3), GOLD).add(slab(spiky(0.6, 0.32), 0.6, 0.05, 1), '#fff7c8');
+    return P.add(slab(spiky(1.02, 0.4), 0.08, 0.05, 1).rotateZ(Math.PI / 5), '#ffe88a');
   }
   /* The held shield: a knight's shield with a chevron. Same frame as the star */
   function shield(face = '#18b6e8', edge = WHITE) {
@@ -71,15 +72,32 @@
         #include <colorspace_fragment>
       }`,
   });
-  /* Star power: the kart's own colours washed over by a rainbow that runs through driver and vehicle */
-  function rainbow(time) {
+  /* The rainbow star's skin: six flat colours wound round its middle like a lollipop, turning, with a white eye */
+  function swirl(time) {
     const m = new T.MeshToonMaterial({ vertexColors: true, gradientMap: Kit.ramp });
     m.onBeforeCompile = s => {
       s.uniforms.time = time;
       s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 at;').replace('#include <begin_vertex>', '#include <begin_vertex>\nat = position;');
-      s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 at; uniform float time;')
+      s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
+          varying vec3 at; uniform float time;
+          vec3 paint(float n){ return n < 1. ? vec3(1., .04, .07) : n < 2. ? vec3(1., .3, .01) : n < 3. ? vec3(1., .75, .03) : n < 4. ? vec3(.04, .72, .13) : n < 5. ? vec3(.03, .42, 1.) : vec3(.43, .1, 1.); }`)
+        .replace('#include <emissivemap_fragment>', `float far = length(at.xy), lane = mod(atan(at.y, at.x) / 6.28318 * 6. + far * 3.4 - time * 2.2, 6.);
+          diffuseColor.rgb = mix(vec3(1.), paint(lane), smoothstep(.13, .16, far)); totalEmissiveRadiance += diffuseColor.rgb * .35;`);
+    };
+    return m;
+  }
+  /* Star power: the kart's own colours washed over by a rainbow that runs through driver and vehicle, or for a golden star by rings of gold and white light */
+  function rainbow(time, gold = 0) {
+    const m = new T.MeshToonMaterial({ vertexColors: true, gradientMap: Kit.ramp });
+    m.onBeforeCompile = s => {
+      s.uniforms.time = time; s.uniforms.gold = { value: gold };     // one program for both, so the second costs nothing to prepare
+      s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 at;').replace('#include <begin_vertex>', '#include <begin_vertex>\nat = position;');
+      s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 at; uniform float time, gold;')
         .replace('#include <emissivemap_fragment>', `vec3 hue = .5 + .5 * cos(6.28318 * (at.y * .24 + at.z * .14 - time * 1.5 + vec3(0., .33, .67)));
-          hue *= hue; diffuseColor.rgb = mix(diffuseColor.rgb, hue, .75); totalEmissiveRadiance += hue * .5;`);
+          hue *= hue;
+          float ring = atan(at.x, at.z) / 6.28318 * 2. + at.y * .55 - time * 1.7, shine = smoothstep(.35, .95, .5 + .5 * sin(ring * 6.28318));
+          hue = mix(hue, mix(vec3(1., .42, .0), vec3(1., .95, .72), shine), gold);
+          diffuseColor.rgb = mix(diffuseColor.rgb, hue, .75 + .1 * gold); totalEmissiveRadiance += hue * (.5 + .1 * gold);`);
     };
     return m;
   }
@@ -115,5 +133,5 @@
       }`,
   });
 
-  globalThis.Powerups = { flames, puddle, star, shield, golden, ball, barrel, mount, silo, bubble, rainbow, PIVOT };
+  globalThis.Powerups = { flames, puddle, star, goldstar, swirl, shield, golden, ball, barrel, mount, silo, bubble, rainbow, PIVOT };
 }

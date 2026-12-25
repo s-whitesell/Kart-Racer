@@ -23,7 +23,8 @@
     LOB: 0.7, LOB_AHEAD: 24, LOB_HIGH: 3, DROP: 0.3, DROP_BACK: 4, BANANA_R: 2.1, BANANA_BIKE: 1.7, FALL: 2, FALL_R: 1.5, FALL_BIKE: 1, BANANA_D: 13, BANANA_CAP: 24, LOW: 0.8, OWN_GRACE: 0.5, LOB_GRACE: 1.6,
     ROCKET: 82, ROCKET_R: 1.8, ROCKET_D: 14.3, ROCKET_LIFE: 10, ROCKET_START: 2.5,
     ARC: Math.PI / 6, ARC_FAR: 88, ARC_BACK: 14, ARC_NEAR: 20, ARC_SPEED: 80, ARC_BACK_SPEED: 40, BACK_DELAY: 0.45, BACK_HIGH: 34, ARC_D: 11.5, BLAST: 7.5,
-    STAR: 7.5, STAR_TOP: 1.16, STAR_PULL: 1.8, STAR_KNOCK: 9, STAR_PLACE: 7,
+    STAR: 7.5, STAR_TOP: 1.16, STAR_PULL: 1.8, STAR_KNOCK: 9, STAR_PLACE: 7, STAR_ODDS: [0, 0, 0, 0.3, 0.6, 1],      // the last: how likely a rainbow star is in each place, next to 1 for anything else
+    SHINE: 7.5, SHINE_TOP: 1.22, SHINE_BOOST: 1.38, SHINE_PUSH: 0.5, SHINE_REST: 0.15,             // the golden star: seconds, times top speed, the same during a boost, how long each press boosts, the least between two presses
     SHIELD: 8, SHIELD_R: 2.7, GOLD_PLACE: 4, GUARD: 2, GUARD_REST: 0.6, GUARD_MIN: 2.5, GOLD_FADE: 1.5, GUARD_SLIDE: 16, RETURN_FLY: 0.9, RETURN_ROOM: 11,
     SHOTS: 4, CANNON: 10, RELOAD: 0.2, CANNON_PLACE: 4,            // the window opens on the first press; every press after that fires
     BALL_AHEAD: 34, BALL_BACK: 40, BALL_SIDE: 0.75, BALL_AIR: 1.8, BALL_R: 1.7, BALL_BIKE: 1.2, BALL_LOW: 2.7, BALL_BLAST: 3.2, BALL_KEEP: 0.92,
@@ -34,9 +35,9 @@
     HOPS: [[0.65, 1.2], [0.55, 1.7], [0.42, 1]],                   // a cannonball's three arcs: seconds, height. The first stays low enough to hit all the way
   };
   /* What a box can hold for somebody in this place, with weights. 'lob' is the red rocket */
-  /* From STAR_PLACE back every box is a gold one, and there is only ever a star in those */
+  /* From STAR_PLACE back every box is a gold one, and there is only ever a golden star in those */
   const golds = (race, r) => standings(race).indexOf(r) + 1 >= K.STAR_PLACE;
-  const odds = place => place >= K.STAR_PLACE ? [['star', 1]] : [['banana', 1], ['rocket', 1], ['lob', 1], ['shield', place < K.GOLD_PLACE ? 1 : 0], ['golden', place >= K.GOLD_PLACE ? 1 : 0], ['cannon', place >= K.CANNON_PLACE ? 1 : 0]];
+  const odds = place => place >= K.STAR_PLACE ? [['goldstar', 1]] : [['banana', 1], ['rocket', 1], ['lob', 1], ['star', K.STAR_ODDS[place - 1]], ['shield', place < K.GOLD_PLACE ? 1 : 0], ['golden', place >= K.GOLD_PLACE ? 1 : 0], ['cannon', place >= K.CANNON_PLACE ? 1 : 0]];
   function draw(race, r) {
     const list = odds(r.lucky);
     let left = race.rand() * list.reduce((sum, [, w]) => sum + w, 0);
@@ -70,7 +71,7 @@
         vy: 0, high: 0, leap: false, progress: pr.s - L,        // signed distance raced; negative until the start line is crossed
         laps: 0, finishTime: null, steer: 0, boost: 0, rear: false, drift: 0, charge: 0, hop: 0, bump: 0, thumps: [], paid: [], wrong: 0, help: false,
         draft: 0, draftFrom: -1, draftHold: 0, kx: 0, kz: 0, stun: 0, steady: 0, yaw: 0, rail: 0,
-        spin: 0, spinDir: 1, safe: 0, held: null, roll: 0, lucky: 1, star: 0, use: 0, starUse: 0, shield: 0, gold: false, guard: 0, guardFrom: null, guardRest: 0, shots: 0, cannon: 0, reload: 0, pressed: false, braking: false, aiming: false,
+        spin: 0, spinDir: 1, safe: 0, held: null, roll: 0, lucky: 1, star: 0, radiant: false, use: 0, starUse: 0, shield: 0, gold: false, guard: 0, guardFrom: null, guardRest: 0, shots: 0, cannon: 0, reload: 0, pressed: false, braking: false, aiming: false,
         input: { steer: 0, gas: false, brake: false, drift: false, item: false, back: false },
         ai: { mind: e.mind, level: e.level ?? 1, tick: i },       // mind: a neural network, or nothing for the planning driver; level: skill.js
       };
@@ -179,12 +180,12 @@
     r.steer += clamp(input.steer - r.steer, -7 * DT, 7 * DT);
     // A person aims backwards by holding the brake: with an item in hand and the gas still down it does not slow the kart, until it is let go
     if (!input.brake || !input.gas || driven(r)) r.aiming = false;
-    else if (!r.braking && r.held) r.aiming = true;
+    else if (!r.braking && r.held && !r.radiant) r.aiming = true;
     r.braking = input.brake;
     const brake = input.brake && !r.aiming;
 
     let top = K.TOP * stats.speed;       // the same rule for everyone, person or rival, in every class
-    if (r.boost > 0) { r.boost -= DT; top *= K.BOOST; } else if (r.star > 0) top *= K.STAR_TOP;       // a boost is faster still; the two do not add up
+    if (r.boost > 0) { r.boost -= DT; top *= r.radiant ? K.SHINE_BOOST : K.BOOST; } else if (r.star > 0) top *= r.radiant ? K.SHINE_TOP : K.STAR_TOP;       // a boost is faster still; the two do not add up
     top *= 1 + K.DRAFT_TOP * r.draft;
     let drag = K.DRAG;
     r.soil = field && !r.leap ? Track.ground(r.s, r.d) : 0;
@@ -255,7 +256,7 @@
       if (bowled) {                                                // a star rider is not even slowed down
         const o = a.star > 0 ? b : a, way = o === b ? 1 : -1;
         if (open(o) && !guard(race, o, a === o ? b : a, 1)) {
-          knock(o, nx * way * K.STAR_KNOCK, nz * way * K.STAR_KNOCK); spinOut(race, o, a === o ? b.id : a.id, (a === o ? b : a).starUse, 'star');
+          knock(o, nx * way * K.STAR_KNOCK, nz * way * K.STAR_KNOCK); spinOut(race, o, a === o ? b.id : a.id, (a === o ? b : a).starUse, (a === o ? b : a).radiant ? 'goldstar' : 'star');
           fx(race, 'bump', { x, y: a.y, z }, o.id, 1);
           if (a.isPlayer || b.isPlayer) race.events.push('bump');
         }
@@ -543,6 +544,7 @@
   /* Star, shield and cannon run out by themselves, spinning or not */
   function timers(r) {
     r.star = Math.max(0, r.star - DT); r.shield = Math.max(0, r.shield - DT); r.guardRest = Math.max(0, r.guardRest - DT); r.reload = Math.max(0, r.reload - DT);
+    if (r.radiant && r.star <= 0) { r.radiant = false; r.held = null; }      // run out, or fallen off the road
     if (r.shield <= 0) { r.gold = false; r.guard = 0; r.guardFrom = null; }
     if (r.cannon > 0 && (r.cannon -= DT) <= 0) { r.cannon = r.shots = 0; r.held = null; }
   }
@@ -553,13 +555,18 @@
       if (r.reload > 0) return true;
       fire(race, r, back); r.reload = K.RELOAD;
       if (--r.shots <= 0) { r.cannon = r.shots = 0; r.held = null; }
+    } else if (r.radiant) {                                        // a golden star stays in hand while it lasts, and every press is a boost
+      if (r.reload > 0) return true;
+      r.boost = Math.max(r.boost, K.SHINE_PUSH); r.reload = K.SHINE_REST;
+      fx(race, 'surge', r, r.id, 1); if (r.isPlayer) race.events.push('surge');
     } else {
       if (kind === 'cannon') { r.cannon = K.CANNON; r.shots = K.SHOTS; r.reload = K.RELOAD; r.use = race.nextUse++; }
       else if (kind === 'star') { r.star = K.STAR; r.starUse = race.nextUse++; r.stun = 0; r.held = null; }
+      else if (kind === 'goldstar') { r.star = K.SHINE; r.radiant = true; r.boost = Math.max(r.boost, K.SHINE_PUSH); r.reload = K.SHINE_REST; r.starUse = race.nextUse++; r.stun = 0; }
       else if (kind === 'golden') { r.shield = K.SHIELD; r.gold = true; r.guard = K.GUARD; r.guardFrom = null; r.held = null; }
       else if (kind === 'shield') { r.shield = K.SHIELD; r.gold = r.guard > 0; r.held = null; }      // one more on top of a golden shield keeps it golden
       else return false;
-      race.log?.used(r, kind, kind === 'star' ? r.starUse : kind === 'cannon' ? r.use : 0);
+      race.log?.used(r, kind, kind === 'star' || kind === 'goldstar' ? r.starUse : kind === 'cannon' ? r.use : 0);
       fx(race, kind, r, r.id, 1);
       if (r.isPlayer) race.events.push(kind);
     }

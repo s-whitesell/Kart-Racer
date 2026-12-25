@@ -339,6 +339,8 @@
       else if (name === 'item') { tone(midi(84), t, 0.1, 'square', 0.1); tone(midi(91), t + 0.09, 0.2, 'square', 0.1); }
       else if (name === 'throw') tone(240, t, 0.22, 'sawtooth', 0.12, 3);
       else if (name === 'star') [72, 76, 79, 84, 88, 84, 88, 91, 96].forEach((n, i) => tone(midi(n), t + i * 0.075, 0.15, 'square', 0.1));
+      else if (name === 'goldstar') { [67, 72, 76, 79, 84, 88, 91, 96, 100].forEach((n, i) => tone(midi(n), t + i * 0.055, 0.16, 'square', 0.1)); [84, 88, 91].forEach(n => tone(midi(n), t + 0.5, 0.7, 'triangle', 0.09)); }
+      else if (name === 'surge') { tone(230, t, 0.26, 'triangle', 0.12, 3.2); tone(midi(96), t, 0.12, 'sine', 0.06, 1.5); }
       else if (name === 'shield') { tone(420, t, 0.35, 'triangle', 0.2, 2.2); tone(840, t + 0.08, 0.35, 'sine', 0.12, 1.5); }
       else if (name === 'golden') { tone(420, t, 0.35, 'triangle', 0.2, 2.2); [84, 88, 91].forEach((n, i) => tone(midi(n), t + 0.08 + i * 0.07, 0.3, 'triangle', 0.14)); }
       else if (name === 'guard') { tone(620, t, 0.4, 'triangle', 0.22, 0.85); tone(1650, t, 0.25, 'sine', 0.12, 0.9); tone(150, t, 0.14, 'square', 0.14, 0.5); }

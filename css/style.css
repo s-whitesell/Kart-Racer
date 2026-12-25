@@ -156,6 +156,7 @@ kbd{font:800 14px Overpass,sans-serif;background:#fff;color:var(--ink);text-shad
 #item kbd{position:absolute;right:-11px;bottom:-11px;margin:0;border:3px solid var(--ink);border-radius:8px;padding:4px 7px 1px;line-height:1.1;box-shadow:0 2px 0 var(--ink)}
 #item.empty kbd{background:#c9d6d0;color:#4a5c6b}
 #item.rolling .slot{background:var(--yel)}#item.rolling .icon{animation:itemroll .09s linear}
+#item.shine .slot{background:radial-gradient(circle at 50% 40%,#fff,#ffd21f)}#item.shine .fuse{background:#ff8a00}#item.shine kbd{animation:mash .26s infinite alternate}#touch button.shine{animation:mash .26s infinite alternate}@keyframes mash{to{transform:scale(1.14)}}
 #item.got{animation:itempop .4s cubic-bezier(.3,1.6,.5,1)}#item.got .slot{box-shadow:inset 0 0 0 3px var(--yel)}
 @keyframes itemroll{0%{transform:translateY(-70%)}}
 @keyframes itempop{0%{transform:scale(1.45) rotate(-7deg)}}

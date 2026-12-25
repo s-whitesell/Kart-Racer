@@ -183,7 +183,7 @@
 
   const paint = list => list.map(c => new T.Color(c));
   const FIRE = paint(['#fff6b0', '#ffd21f', '#ff8a14', '#ff4b2e', '#5b5f70']), SMOKE = paint(['#ffffff', '#e6ebf3', '#c3cad8']), GREY = paint(['#c9cfda', '#8d95a6']), TRAIL = paint(['#ffe7a8', '#ffffff', '#f4f7fc', '#e3eaf4', '#cfd9e8']);
-  const BLUE = paint(['#1f6bff']), WHITE = paint(['#ffffff']), YELLOW = paint(['#ffd21f']), GREEN = paint(['#1fcf72']), ORANGE = paint(['#ff9a1f']), SKIN = paint(['#ffd60a']), ICE = paint(['#dff7ff', '#7fe0ff']), RED = paint(['#f0252f']), HOT = paint(['#ff2a2a']), DARK = paint(['#101a30']), RAINBOW = ['#ff3b4a', '#ff9a1f', '#ffe23a', '#3ddc6a', '#35b8ff', '#b05cff'].map(c => paint(['#ffffff', c]));
+  const BLUE = paint(['#1f6bff']), WHITE = paint(['#ffffff']), YELLOW = paint(['#ffd21f']), GREEN = paint(['#1fcf72']), ORANGE = paint(['#ff9a1f']), SKIN = paint(['#ffd60a']), ICE = paint(['#dff7ff', '#7fe0ff']), RED = paint(['#f0252f']), HOT = paint(['#ff2a2a']), DARK = paint(['#101a30']), RAINBOW = ['#ff3b4a', '#ff9a1f', '#ffe23a', '#3ddc6a', '#35b8ff', '#b05cff'].map(c => paint(['#ffffff', c])), SUN = [paint(['#ffffff', '#ffd21f']), paint(['#ffffff'])];
 
   /* The wind's outline round a kart, [distance ahead, radius] from nose to tail */
   const SHELL = [[3.5, 0.05], [3.4, 0.55], [3.0, 1.15], [2.2, 1.68], [1.0, 2.0], [-0.6, 2.1], [-2.2, 2.0], [-3.8, 1.75], [-5.6, 1.4]];
@@ -207,13 +207,13 @@
     };
     /* Only the instances in use go to the graphics card */
     const send = (a, count) => { a.clearUpdateRanges(); if (count) { a.addUpdateRange(0, count * a.itemSize); a.needsUpdate = true; } };
-    const pair = (parts, max) => { const g = geometry(parts), a = pool(g, Kit.toon, max); a.userData.ink = pool(g, ink(), max); return a; };
+    const pair = (parts, max, skin = Kit.toon) => { const g = geometry(parts), a = pool(g, skin, max); a.userData.ink = pool(g, ink(), max); return a; };
     const solid = (o, x, y, z, quat, sx, sy, sz) => { put(o, x, y, z, quat, sx, sy, sz); if (Math.hypot(x - camera.position.x, z - camera.position.z) < 58) put(o.userData.ink, x, y, z, quat, sx, sy, sz); };      // no outlines far away
 
     const arrows = pair(exitArrow(), 48), peels = pair(banana(), 48), rockets = pair(rocket(), 16), lobs = pair(rocket('#f0252f'), 12), pointers = pair(pointer(), 12);
-    const stars = pair(Powerups.star(), 64), shields = { shield: pair(Powerups.shield(), 16), golden: pair(Powerups.golden(), 16) }, irons = pair(Powerups.ball(), 32), barrels = pair(Powerups.barrel(), 16), mounts = pair(Powerups.mount(), 16);
+    const stars = pair(Powerups.star(), 16, Powerups.swirl(time)), suns = pair(Powerups.goldstar(), 64), shields = { shield: pair(Powerups.shield(), 16), golden: pair(Powerups.golden(), 16) }, irons = pair(Powerups.ball(), 32), barrels = pair(Powerups.barrel(), 16), mounts = pair(Powerups.mount(), 16);
     const silos = { rocket: pair(Powerups.silo(rocket()), 16), lob: pair(Powerups.silo(redRocket()), 16) };
-    const dome = new T.SphereGeometry(1, 40, 20), bubbles = pool(dome, Powerups.bubble(time), 16, false, 3), gear = new T.InstancedBufferAttribute(new Float32Array(48), 3), rainbow = Powerups.rainbow(time);
+    const dome = new T.SphereGeometry(1, 40, 20), bubbles = pool(dome, Powerups.bubble(time), 16, false, 3), gear = new T.InstancedBufferAttribute(new Float32Array(48), 3), rainbow = Powerups.rainbow(time), radiance = Powerups.rainbow(time, 1);
     dome.setAttribute('gear', gear);
     const wall = new T.CylinderGeometry(1, 1, 1, 40, 1, true).translate(0, 0.5, 0), fence = pool(wall, fenceSkin(), 12, false, 1), glow = new T.InstancedBufferAttribute(new Float32Array(12), 1);
     wall.setAttribute('glow', glow);
@@ -327,6 +327,12 @@
         spawn('card', x, y + 0.1, z, 0, 0, 0, 0.5, 5, YELLOW, 0, 0, RING);
         for (let i = 0; i < 12; i++) { const a = i * TAU / 12; spawn('card', x, y + 1.4, z, Math.sin(a) * 8, 4 + Math.random() * 4, Math.cos(a) * 8, 0.75, 0.42, RAINBOW[i % 6], 12, 1, STAR); }
       },
+      goldstar(x, y, z) {
+        spawn('card', x, y + 0.1, z, 0, 0, 0, 0.6, 7, YELLOW, 0, 0, RING); spawn('card', x, y + 0.12, z, 0, 0, 0, 0.7, 5, WHITE, 0, 0, RING, 0.08);
+        if (!calm) spawn('card', x, y + 1.4, z, 0, 0, 0, 0.2, 4.2, YELLOW, 0, 0, FLASH);
+        for (let i = 0; i < 14; i++) { const a = i * TAU / 14; spawn('card', x, y + 1.4, z, Math.sin(a) * 10, 5 + Math.random() * 4, Math.cos(a) * 10, 0.8, 0.5, SUN[i % 2], 12, 1, STAR); }
+      },
+      surge(x, y, z) { spawn('card', x, y + 0.1, z, 0, 0, 0, 0.32, 3.6, YELLOW, 0, 0, RING); spray(5, 'spark', x, y + 0.6, z, 9, 6, 0.32, 0.26, YELLOW, 8); },
       shield(x, y, z) { spawn('card', x, y + 0.1, z, 0, 0, 0, 0.45, 4.4, ICE, 0, 0, RING); spray(8, 'spark', x, y + 0.6, z, 6, 9, 0.4, 0.22, ICE, 8); },
       golden(x, y, z) { spawn('card', x, y + 0.1, z, 0, 0, 0, 0.5, 4.8, YELLOW, 0, 0, RING); spray(12, 'spark', x, y + 0.6, z, 7, 10, 0.45, 0.26, YELLOW, 8); },
       guard(x, y, z) {                                              // a bump taken by the golden shield
@@ -380,7 +386,7 @@
         const y = b.y + 1.55 + (calm ? 0 : Math.sin(t * 2.4 + i * 0.9) * 0.16);
         card(BLOB, b.x, b.y + 0.05, b.z, onRoad(0), 1.4 * s, DARK[0], 0.42);
         put(boxes, b.x, y, b.z, headed(b.h + 0.35 + (calm ? 0 : t * 0.9 + i * 0.7), 0.1, 0.08), 1.25 * s);
-        solid(gold ? stars : arrows, b.x, y, b.z, headed(Math.atan2(camera.position.x - b.x, camera.position.z - b.z) + (calm ? 0 : Math.sin(t * 1.7 + i) * 0.35)), 0.98 * s);
+        solid(gold ? suns : arrows, b.x, y, b.z, headed(Math.atan2(camera.position.x - b.x, camera.position.z - b.z) + (calm ? 0 : Math.sin(t * 1.7 + i) * 0.35)), (gold ? 0.9 : 0.98) * s);
       }
     }
     /* Items move in fixed 60 Hz steps; each keeps a smoothed copy so they glide on any screen */
@@ -467,6 +473,7 @@
       const show = (o, s) => solid(o, spot.x, spot.y, spot.z, hold, s * pop);
       if (kind === 'banana') { fixed(view, 0, (view.top ??= headTop(view)) - 0.2, 0, r.id); show(peels, 0.6); }
       else if (kind === 'star') { fixed(view, 0, (view.top ??= headTop(view)) + 0.46 + bob, 0, calm ? 0 : t * 2.2); show(stars, 0.52); }
+      else if (kind === 'goldstar') drawSun(r, view, show, bob, t);
       else if (shields[kind]) { fixed(view, -RIGHT, 0.95 + bob, -0.5, calm ? 0.3 : Math.sin(t * 1.8 + r.id) * 0.5); show(shields[kind], 0.52); }
       else if (silos[kind]) { fixed(view, RIGHT, 0.32, -0.5); show(silos[kind], 0.95); }
       else if (kind === 'cannon') {
@@ -480,14 +487,23 @@
       }
       if (kind !== 'cannon') view.aim = -1.3;
     }
+    /* The golden star is bigger, and glows: a halo that breathes behind it. While its power lasts it rides along above the driver, and jumps at every press */
+    function drawSun(r, view, show, bob, t) {
+      const kick = r.radiant ? clamp(r.boost / Race.K.SHINE_PUSH, 0, 1) * 0.12 : 0, s = (r.radiant ? 0.62 : 0.8) + kick;      // smaller then, to leave the road ahead in view
+      fixed(view, 0, (view.top ??= headTop(view)) + (r.radiant ? 0.6 : 0.82) + bob + kick, 0, calm ? 0 : t * (r.radiant ? 5 : 2.2));
+      const beat = calm ? 1 : 1 + 0.1 * Math.sin(t * 6 + r.id);
+      card(FLASH, spot.x, spot.y, spot.z, facing(0), 1.75 * s * beat * view.pop, YELLOW[0], r.radiant ? 0.45 : 0.62);
+      show(suns, s);
+    }
     /* Star power and raised shields */
     function drawPower(r, view, dt, t) {
       const p = view.root.position, on = r.star > 0 && (calm || r.star > 1.6 || r.star * 2.5 % 1 > 0.4);      // blinks as it runs out
-      if (on !== !!view.starry) { view.starry = on; view.tilt.traverse(o => { if (o.material === (on ? Kit.toon : rainbow)) o.material = on ? rainbow : Kit.toon; }); }
+      const skin = !on ? Kit.toon : r.radiant ? radiance : rainbow, worn = view.skin || Kit.toon;
+      if (skin !== worn) { view.skin = skin; view.tilt.traverse(o => { if (o.material === worn) o.material = skin; }); }
       if (r.star > 0 && near(p.x, p.z, 120)) {
-        card(FLASH, p.x, p.y + 0.12, p.z, onRoad(0), 2.6, RAINBOW[Math.floor(t * 3) % 6][1], 0.4);
+        card(FLASH, p.x, p.y + 0.12, p.z, onRoad(0), r.radiant ? 3.4 : 2.6, r.radiant ? YELLOW[0] : RAINBOW[Math.floor(t * 3) % 6][1], r.radiant ? 0.6 : 0.4);
         for (view.glitter = Math.min(0.2, (view.glitter || 0) + dt * (calm ? 0.4 : 1)); view.glitter >= 0.05; view.glitter -= 0.05)
-          spawn('card', p.x + rnd(1.2), p.y + 0.4 + Math.random() * 2, p.z + rnd(1.2), Math.sin(r.vh) * r.v * 0.35, 1.2, Math.cos(r.vh) * r.v * 0.35, 0.6, 0.2 + Math.random() * 0.2, RAINBOW[slot % 6], 0, 1, STAR);
+          spawn('card', p.x + rnd(1.2), p.y + 0.4 + Math.random() * 2, p.z + rnd(1.2), Math.sin(r.vh) * r.v * 0.35, 1.2, Math.cos(r.vh) * r.v * 0.35, 0.6, 0.2 + Math.random() * 0.2, r.radiant ? SUN[slot % 2] : RAINBOW[slot % 6], 0, 1, STAR);
       }
       view.flash = Math.max(0, (view.flash || 0) - dt * 2.5);
       view.raised = clamp((view.raised || 0) + (r.shield > 0 ? dt : -dt) * 5, 0, 1);
@@ -579,10 +595,10 @@
     /* icons: fresh models, e.g. for a turntable or portrait */
     return { update, reset, rainbow, icons: { get banana() { return model(banana); }, get rocket() { return model(rocket, [0, -0.75, 0]); }, get lob() { return model(redRocket, [0, -0.75, 0]); } } };
   }
-  function model(make, turn = [0, 0, 0]) { const g = new T.Group(), b = make().build({ shadow: false }); b.rotation.set(...turn); g.add(b); return g; }
+  function model(make, turn = [0, 0, 0], skin) { const g = new T.Group(), b = make().build({ shadow: false }); if (skin) b.traverse(o => { if (o.material === Kit.toon) o.material = skin; }); b.rotation.set(...turn); g.add(b); return g; }
 
   /* ---------- held-item window ---------- */
-  const NAMES = { banana: 'Banana', rocket: 'Blue rocket', lob: 'Red rocket', shield: 'Reflector shield', golden: 'Golden shield', cannon: 'Cannon', star: 'Star' }, KINDS = Object.keys(NAMES), pictures = {};
+  const NAMES = { banana: 'Banana', rocket: 'Blue rocket', lob: 'Red rocket', shield: 'Reflector shield', golden: 'Golden shield', cannon: 'Cannon', star: 'Rainbow star', goldstar: 'Golden star' }, pictures = {};
   let shown = null, panel = null, button = null, fuse = 0;
   const ItemHud = {
     html: `<div class="slot"><svg class="none" viewBox="0 0 48 48" aria-hidden="true"><path d="M14 10h24v24l-8-8-14 14-8-8 14-14z"/></svg><i class="icon"></i><b class="shots" hidden></b><i class="fuse" hidden></i></div><kbd aria-hidden="true">Q</kbd>`,
@@ -593,23 +609,26 @@
         { kind: 'shield', object: model(Powerups.shield, [0, -0.4, 0]), y: 0, height: 2.5, angle: 0 },
         { kind: 'golden', object: model(Powerups.golden, [0, -0.4, 0]), y: 0, height: 2.5, angle: 0 },
         { kind: 'cannon', object: model(Powerups.barrel, [-0.5, 1.0, 0]), y: 0.12, height: 2, angle: 0 },
-        { kind: 'star', object: model(Powerups.star, [0, -0.35, 0]), y: 0.02, height: 2.3, angle: 0 }];
+        { kind: 'star', object: model(Powerups.star, [0, -0.35, 0], Powerups.swirl({ value: 0 })), y: 0.02, height: 2.3, angle: 0 },
+        { kind: 'goldstar', object: model(Powerups.goldstar, [0, -0.35, 0]), y: 0.02, height: 2.35, angle: 0 }];
     },
     setIcons(urls) { Object.assign(pictures, urls); shown = null; },
     update(racer) {
-      const rolling = racer.roll > 0, kind = rolling ? racer.lucky >= Race.K.STAR_PLACE ? 'star' : KINDS[Math.floor(racer.roll * 11) % KINDS.length] : racer.held || '', state = (rolling ? 'roll ' : 'held ') + kind;
-      if (panel?.isConnected && racer.cannon !== fuse) {               // cannon out: balls left, and a bar for the time left
-        const out = racer.cannon > 0, shots = panel.querySelector('.shots'), bar = panel.querySelector('.fuse');
-        fuse = racer.cannon; shots.hidden = bar.hidden = !out; shots.textContent = racer.shots; bar.style.width = `${Math.round(racer.cannon / Race.K.CANNON * 100)}%`;
+      const rolling = racer.roll > 0, kinds = rolling && Race.odds(racer.lucky).filter(q => q[1]), kind = rolling ? kinds[Math.floor(racer.roll * 11) % kinds.length][0] : racer.held || '', state = (rolling ? 'roll ' : racer.radiant ? 'shine ' : 'held ') + kind;
+      const left = racer.radiant ? racer.star / Race.K.SHINE : racer.cannon / Race.K.CANNON;
+      if (panel?.isConnected && left !== fuse) {                         // a bar for the time left of a cannon or golden star, and the balls left
+        const out = left > 0, shots = panel.querySelector('.shots'), bar = panel.querySelector('.fuse');
+        fuse = left; bar.hidden = !out; shots.hidden = !(racer.cannon > 0); shots.textContent = racer.shots; bar.style.width = `${Math.round(left * 100)}%`;
       }
       if (panel?.isConnected && state === shown) return;                 // touch the page only when something changed
       panel = document.getElementById('item'); button = document.querySelector('#touch button[data-k=item]');
       if (!panel) return;
       const was = shown; shown = state;
+      for (const o of [panel, button]) o?.classList.toggle('shine', !!racer.radiant);      // press again, and again
       const picture = kind && pictures[kind] ? `url(${pictures[kind]})` : 'none', icon = panel.querySelector('.icon');
       icon.style.backgroundImage = picture;
       panel.classList.toggle('empty', !kind); panel.classList.toggle('rolling', rolling);
-      panel.classList.remove('got'); if (!rolling && kind && was !== null) { void panel.offsetWidth; panel.classList.add('got'); }
+      panel.classList.remove('got'); if (!rolling && kind && was !== null && !racer.radiant) { void panel.offsetWidth; panel.classList.add('got'); }
       if (!rolling) panel.setAttribute('aria-label', kind ? `Held power-up: ${NAMES[kind]}` : 'Held power-up: none');
       if (button) { button.style.backgroundImage = picture; button.classList.toggle('empty', !kind || rolling); button.classList.toggle('ready', !!kind && !rolling); }
     },

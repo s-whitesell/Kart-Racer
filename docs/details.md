@@ -137,7 +137,8 @@ Drive through an item box to get one.
 | Shield | Sends rockets and cannonballs back for 8 seconds. Only from 1st to 3rd place |
 | Golden shield | Does the same, and also takes two bumps from karts or one from traffic. Only from 4th to 6th place |
 | Cannon | Four bouncing, exploding shots to fire within 10 seconds. Only from 4th to 6th place |
-| Star | More speed and protection from spin-outs for 7.5 seconds, and you knock other karts aside. From 7th place back, the boxes turn gold and always hold one |
+| Rainbow star | More speed and protection from spin-outs for 7.5 seconds, and you knock other karts aside. Only from 4th to 6th place, and more often the further back you are |
+| Golden star | Like the rainbow star but faster, and every press while it lasts gives you another boost. From 7th place back, the boxes turn gold and always hold one |
 
 When you hit somebody you hear it, and catching several racers with one power-up shows a count such as x2 or x3.
 

@@ -36,12 +36,12 @@
       if (gap <= 0 || dx * sin + dz * cos > 0 || Math.abs(o.y - me.y) > 5 || Math.hypot(dx, dz) > gap + 20 || Math.abs(o.d - me.d) > (known ? 11 : 8)) continue;
       const time = Math.max(0, gap - 2.7) / Math.max(1, closing);
       if (closing < (known ? -2 : 0.5) || time > (known ? STAR + 0.8 : STAR) && gap > (known ? 14 : 10) || time > o.star && gap > 6) continue;
-      add({ id, kind: 'star' }, Math.min(time, STAR), o.x, o.z);
+      add({ id, kind: o.radiant ? 'goldstar' : 'star' }, Math.min(time, STAR), o.x, o.z);
     }
     return list.sort((a, b) => a.time - b.time);
   }
 
-  const RIM = { rocket: '#2f7bff', lob: '#ff3b30', ball: '#2b3040', star: '#b43cff' }, RAINBOW = ['#ff3b4a', '#ff9a1f', '#3ddc6a', '#35b8ff', '#b43cff'];
+  const RIM = { rocket: '#2f7bff', lob: '#ff3b30', ball: '#2b3040', star: '#b43cff', goldstar: '#ffa800' }, RAINBOW = ['#ff3b4a', '#ff9a1f', '#3ddc6a', '#35b8ff', '#b43cff'];
   function sign(color, rainbow) {                                         // a road-sign triangle with the colour of what is coming
     const c = document.createElement('canvas'); c.width = c.height = 128;
     const g = c.getContext('2d'), tri = () => { g.beginPath(); g.moveTo(64, 18); g.lineTo(114, 106); g.lineTo(14, 106); g.closePath(); };
