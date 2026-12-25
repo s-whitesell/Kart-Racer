@@ -74,7 +74,7 @@
     race = Race.create(grid, Math.random, { speed: mode.speed, laps: cup.laps });
     if (race.player) { const { skill, seen } = recall(); race.coach = Coach.create(race, { skill, seen, ranges: grid.map(e => e.range) }); }
     views = race.racers.map(r => {
-      const v = Characters.driving(cast[r.character], rides[r.vehicle]);
+      const v = Characters.driving(cast[r.character], rides[r.vehicle]); v.ready();
       v.flames = v.car.exhaust.map(p => {
         const f = new THREE.Mesh(flameShape, flameSkin); f.position.set(...p); v.car.group.add(f); return f;
       });
@@ -112,14 +112,15 @@
   const outOf100 = v => Math.round(Math.max(0, Math.min(1, v)) * 100);
   /* Shift and L: everybody from the highest level down, with their place in the race and how far ahead of the player they are. The player
      is last for as long as they have no level. A number moves once the level is most of a point away from it, and equal
-     ones keep their order, so that two close drivers do not keep changing places */
+     ones keep their order, so that two close drivers do not keep changing places. A spectator sees it instead of the standings, measured from
+     the racer they follow */
   let ranked = [];
   function levels(order) {
-    const on = meter && screen === 'race'; $('levels').hidden = !on; if (!on) return;
+    const on = meter && (screen === 'race' || screen === 'watch'), from = eye(); $('levels').hidden = !on; if (!on) return;
     if (ranked[0]?.race !== race) ranked = order.map(r => ({ race, r, points: null }));
     for (const row of ranked) { const v = row.r === race.player ? race.coach?.skill : row.r.ai.level; if (v != null && !(Math.abs(v * 100 - row.points) < 0.8 && row.points != null)) row.points = outOf100(v); }
     ranked.sort((a, b) => (b.points ?? -1) - (a.points ?? -1));
-    $('levels').innerHTML = ranked.map(({ r, points }) => { const mine = r === race.player, place = order.indexOf(r) + 1, far = Math.round(r.progress - race.player.progress); return `<li class="${mine ? 'me' : ''}"><em>${place}${ORD(place)}</em><img src="${faces[r.character]}" alt=""><i><u style="width:${points ?? 0}%"></u></i><b>${points ?? ''}</b><span>${mine ? 'you' : `${far > 0 ? '+' : ''}${far} m`}</span></li>`; }).join('');
+    $('levels').innerHTML = ranked.map(({ r, points }) => { const mine = r === from, place = order.indexOf(r) + 1, far = Math.round(r.progress - from.progress); return `<li class="${mine ? 'me' : ''}"><em>${place}${ORD(place)}</em><img src="${faces[r.character]}" alt=""><i><u style="width:${points ?? 0}%"></u></i><b>${points ?? ''}</b><span>${r === race.player ? 'you' : `${far > 0 ? '+' : ''}${far} m`}</span></li>`; }).join('');
   }
   /* A cup is one race on each of its tracks, in order. Tracks still without scenery wait outside */
   const CUPS = Track.cups().map(c => ({ ...c, tracks: c.tracks.filter(t => World.sets[t.id]) })).filter(c => c.tracks.length);
@@ -480,7 +481,7 @@
     if (screen === 'race' && MAP[e.code]) e.preventDefault();
     else if (screen === 'watch' && /^(up|down|left|right)$/.test(MAP[e.code])) { e.preventDefault(); if (!e.repeat) follow(neighbour(/up|left/.test(MAP[e.code]) ? -1 : 1)); }
     else if (e.code === 'Escape' || e.code === 'KeyP') { if (screen === 'race' || screen === 'watch') pause(); else if (screen === 'paused') resume(); }
-    else if (e.code === 'KeyL' && e.shiftKey && screen === 'race') { if (!e.repeat) { meter = !meter; hud(true); } }
+    else if (e.code === 'KeyL' && e.shiftKey && (screen === 'race' || screen === 'watch')) { if (!e.repeat) { meter = !meter; hud(true); } }
     else if (e.code === 'KeyC' && screen === 'watch' && !e.repeat) cinematic(!cine);
     else if (e.code === 'KeyM' && (screen === 'race' || screen === 'watch' || screen === 'paused')) mute();
     else if ((screen === 'mode' || screen === 'cup') && e.code.startsWith('Arrow')) {
@@ -626,6 +627,7 @@
   $('ahead').onclick = () => { follow(neighbour(-1)); $('ahead').blur(); };
   $('behind').onclick = () => { follow(neighbour(1)); $('behind').blur(); };
   $('order').onclick = e => { const n = [...$('order').children].indexOf(e.target.closest('li')); if (screen === 'watch' && n >= 0) follow(Race.standings(race)[n]); };
+  $('levels').onpointerdown = e => { const row = ranked[[...$('levels').children].indexOf(e.target.closest('li'))]; if (screen === 'watch' && row) follow(row.r); };      // not a click: the rows are made anew too often for one
   $('pause').innerHTML = ICONS.pause; muteIcon();
 
   /* ---------- main loop ---------- */

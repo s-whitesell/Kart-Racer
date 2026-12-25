@@ -14,9 +14,9 @@
     const buf = ctx.createBuffer(1, ctx.sampleRate * 4, ctx.sampleRate), d = buf.getChannelData(0);
     for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
     const gain = (to, v = 0) => { const g = ctx.createGain(); g.gain.value = v; g.connect(to); return g; };
-    const hiss = (type, freq, q) => {               // a band of noise with its own volume
+    const hiss = (type, freq, q, rate = 1) => {               // a band of noise with its own volume
       const n = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = gain(master);
-      n.buffer = buf; n.loop = true; f.type = type; f.frequency.value = freq; f.Q.value = q; n.connect(f); f.connect(g); n.start(0, Math.random() * 3);
+      n.buffer = buf; n.loop = true; n.playbackRate.value = rate; f.type = type; f.frequency.value = freq; f.Q.value = q; n.connect(f); f.connect(g); n.start(0, Math.random() * 3);
       return { f: f.frequency, g: g.gain };
     };
     // The player's engine: its voice (js/engines.js) goes through a filter that opens with the gas
@@ -29,7 +29,7 @@
       return { in: lp, voice: null, f: lp.frequency, g: g.gain, pan: pan?.pan, id: null, free: 0 };
     }), others = slots(NEAR), road = slots(3);
     engine = { buf, in: f, voice: null, motor: '', others, traffic: road, states: new Map(), passing: hiss('bandpass', 300, 0.6), f: f.frequency, g: out.gain,
-      wind: hiss('bandpass', 1100, 0.8), road: hiss('lowpass', 420, 0.3), skid: hiss('bandpass', 900, 2.2), jet: hiss('bandpass', 600, 0.7),
+      wind: hiss('bandpass', 1100, 0.8), road: hiss('lowpass', 420, 0.3), skid: hiss('bandpass', 480, 0.7), squeal: hiss('bandpass', 850, 7, 0.83), jet: hiss('bandpass', 600, 0.7),
       t: 0, ...fresh(), load: 0, settled: 0, wander: 0, work: 0, aim: 0, pops: [] };
   }
   function tone(freq, at, len, type = 'square', vol = 0.12, slide = 0, to = master) {
@@ -62,19 +62,18 @@
     while (e.gear > 0 && speed < GEARS[e.gear - 1] - 0.06) e.gear--;
     e.changed = e.gear !== was;
     if (e.changed) e.shift = e.gear > was ? 0.16 : 0;
-    const steady = cruise !== null && gas && !(r.boost > 0) && !r.drift && speed > 0.5, over = e.over;
+    const steady = cruise !== null && gas && !(r.boost > 0) && !r.drift && speed > 0.5;
     e.held = steady && Math.abs(e.pace) < 3 ? e.held + dt : 0;
     e.over = steady && (e.over ? e.pace < 7 : e.held > 0.6);
-    if (e.over && !over) e.shift = 0.2;
-    e.easy += ((e.over ? 1 : 0) - e.easy) * Math.min(1, dt * (e.over ? 3 : 9));
+    e.easy += ((e.over ? 1 : 0) - e.easy) * Math.min(1, dt * (e.over ? 1.5 : 6));      // over a second or two, without a break in the pull
     e.shift = Math.max(0, e.shift - dt);
     const low = e.gear ? GEARS[e.gear - 1] : 0, high = GEARS[e.gear];
     let revs = speed < 0.03 ? (gas ? 0.45 : 0) : (e.gear ? 0.42 : 0.12) + (e.gear ? 0.5 : 0.8) * Math.min(1.2, Math.max(-0.1, (speed - low) / (high - low)));
     if (r.boost > 0) revs = Math.min(revs, 0.6 + 0.12 * Math.max(0, speed - 1) / 0.35);      // plenty of pull, well short of a scream
     if (e.over) revs = cruise * (0.7 + 0.3 * Math.min(1.15, speed));
-    if (r.drift) revs += 0.1 + 0.05 * Math.sin(wobble * 7);
+    if (r.drift) revs = 0.57 + 0.04 * Math.min(2, r.charge || 0) + 0.02 * Math.sin(wobble * 1.9) * Math.sin(wobble * 3.1);      // held high in one gear, creeping up as the boost builds
     e.goal = gas ? revs : revs * 0.86; e.off = Math.abs(e.goal - e.revs);
-    e.revs += (e.goal - e.revs) * Math.min(1, dt * (e.over ? 5 : 8));
+    e.revs += (e.goal - e.revs) * Math.min(1, dt * (e.over ? 1.6 : 7));
     return speed;
   }
   /* Give each of the sounds in `list` ({ id, engine, ... }) a voice of its own while it is among the nearest. sing(slot, q) sets how it sounds */
@@ -315,7 +314,7 @@
     engine(r, race, behind = false) {
       const e = engine; if (!e) return;
       const t = ctx.currentTime, to = (param, v, ease) => param.setTargetAtTime(v, t, ease);
-      if (!r) { for (const g of [e.g, e.wind.g, e.road.g, e.skid.g, e.jet.g, e.passing.g]) to(g, 0, 0.06); quiet(e.others, t); quiet(e.traffic, t); e.pops = []; return; }
+      if (!r) { for (const g of [e.g, e.wind.g, e.road.g, e.skid.g, e.squeal.g, e.jet.g, e.passing.g]) to(g, 0, 0.06); quiet(e.others, t); quiet(e.traffic, t); e.pops = []; return; }
       const dt = Math.min(0.1, Math.max(0, t - e.t)); e.t = t;
       const boosting = r.boost > 0, gas = r.input.gas || boosting, drifting = !!r.drift;
       const motor = Engines.of(r.vehicle), bank = Engines.bank(ctx, motor), { smooth, level } = Engines.traits(motor);
@@ -334,15 +333,20 @@
       if (lifted && !smooth && !e.pops.length && t > (e.quiet || 0)) { let at = t + 0.12; e.quiet = t + 1.5; for (let n = 1 + Math.floor(Math.random() * 4); n--; at += 0.06 + Math.random() * 0.14) e.pops.push(at); }
       while (e.pops.length && e.pops[0] <= t) { e.pops.shift(); if (!gas && e.voice) pop(t); }
 
-      const steady = gas && !boosting && !drifting && e.off < 0.05;
+      const steady = gas && !boosting && !drifting && (e.over || e.off < 0.05);
       e.settled = steady ? Math.min(1, e.settled + dt / 2.5) : Math.max(0, e.settled - dt * 3);
       const calm = smooth ? 1 : 1 - 0.45 * e.settled * (1 - 0.5 * Math.max(0, e.work)), now = Math.max(0, e.revs + e.wander);
 
-      e.voice?.set(smooth ? e.revs : Math.min(1, e.revs) * (1 - 0.05 * e.easy * e.work) + e.wander * 0.3, e.load, t, 1, e.easy * (1 - Math.max(0, e.work)));
+      e.voice?.set(smooth ? e.revs : Math.min(1, e.revs) * (1 - 0.05 * e.easy * e.work) + e.wander * (drifting ? 0.7 : 0.3), e.load, t, 1, e.easy * (1 - Math.max(0, e.work)));
       to(e.f, (1900 + 4600 * now) * (0.5 + 0.5 * e.load) * (0.5 + 0.5 * calm) * (boosting ? 0.7 : 1) * (1 + 0.35 * e.easy * e.work), 0.05);      // a boost is felt in the revs and the rush of air, not in the volume
       to(e.g, PLAYER * level * (smooth ? Math.min(1, 0.25 + speed) * (0.045 + 0.021 * e.load) : 0.032 + 0.034 * e.load) * calm * (boosting ? 0.85 : 1) * (e.shift ? 0.45 : 1), 0.04);
       to(e.road.g, 0.035 * Math.min(1, speed) ** 1.5, 0.15); to(e.road.f, 260 + 340 * speed + 900 * Math.abs(e.wander), 0.3);
-      to(e.skid.g, drifting ? 0.05 + 0.02 * Math.sin(t * 11) : 0, drifting ? 0.05 : 0.09); to(e.skid.f, 780 + 260 * Math.min(2, r.charge) + 90 * Math.sin(t * 5), 0.08);
+      /* Tyres: a rough scrub, and over it a howl that slips and catches at random, harder the more the driver steers, higher as the boost builds */
+      e.slid = drifting ? (e.slid || 0) + dt : 0;
+      if (drifting && (e.slip = (e.slip || 0) - dt) <= 0) { e.slip = 0.12 + Math.random() * 0.45; e.howl = Math.random(); e.bend = Math.random(); }
+      const bite = drifting ? (0.55 + 0.45 * Math.abs(r.steer || 0)) * (1 + 0.5 * Math.exp(-e.slid * 4)) : 0;
+      to(e.skid.g, 0.05 * bite * (0.85 + 0.3 * (e.bend || 0)), drifting ? 0.06 : 0.12); to(e.skid.f, 420 + 160 * Math.min(1, speed) + 90 * (e.howl || 0), 0.15);
+      to(e.squeal.g, 0.085 * bite * (0.25 + 0.75 * (e.howl || 0)), drifting ? 0.09 : 0.07); to(e.squeal.f, 700 + 110 * Math.min(2, r.charge || 0) + 170 * (e.bend || 0), 0.14);
       // A boost is a low rush of air that swells and dies away by itself, a little different every time
       e.blown = boosting ? (e.blown || 0) + dt : 0; if (boosting && e.blown <= dt) e.gust = 0.8 + Math.random() * 0.45;
       to(e.jet.g, boosting ? 0.03 * Math.max(0.35, 1 - e.blown * 0.8) : 0, boosting ? 0.1 : 0.3); to(e.jet.f, boosting ? 420 * e.gust : 260, boosting ? 0.3 : 0.5);

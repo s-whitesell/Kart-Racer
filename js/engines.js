@@ -4,7 +4,7 @@
    A vehicle names its engine with `engine: 'rotary'` in js/vehicles.js, or gets one in OF below. The engine's own file, js/engines/<id>.js,
    has to be in index.html.
 
-   The steam engine, the electric motor and the sounds in traffic-own.js are our own. The other recordings come from Firing Order (three of them,
+   The sounds in traffic-own.js are our own. The other recordings come from Firing Order (three of them,
    the big block, the straight-eight and the tractor, from engines we described to it), https://github.com/Meenic/firing-order
    Copyright (c) 2026 Meenic. MIT License:
    Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the
@@ -17,9 +17,9 @@
    CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE. */
 {
   const OF = {
-    gogetter: 'hothatch', fullsteam: 'steam', mudbug: 'muscle', dart: 'grandprix', lastride: 'supercharged',
-    wasp: 'superbike', longhaul: 'vtwin', afterglow: 'electric', noodle: 'twostroke',
-    frontrunner: 'rotary', photofinish: 'flatplane', sundaybest: 'straighteight', bigblock: 'bigblock',
+    gogetter: 'hothatch', switchback: 'offroad', mudbug: 'muscle', dart: 'exotic', lastride: 'supercharged',
+    wasp: 'superbike', longhaul: 'vtwin', scenic: 'touring', holeshot: 'bigtwostroke', noodle: 'thumper',
+    frontrunner: 'rotary', photofinish: 'flatplane', sundaybest: 'straighteight', bigblock: 'bigblock', daily: 'turbofour',
   };
   const banks = {};                                            // decoded recordings, by engine
 

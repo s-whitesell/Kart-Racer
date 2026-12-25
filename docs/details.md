@@ -28,23 +28,25 @@ Characters differ only in looks. Speed, acceleration, handling and weight come f
 
 ## Vehicles
 
-Nine karts and four bikes. The numbers are compared with the Go-Getter.
+Ten karts and five bikes. The numbers are compared with the Go-Getter.
 
 | Vehicle | | Speed | Acceleration | Handling | Weight | Engine sound |
 | --- | --- | --- | --- | --- | --- | --- |
 | Go-Getter | Good at everything. A classic for a reason. | 100% | 100% | 100% | 100% | Hot hatch four |
-| Full Steam | Slow to leave the station, then clear the line. | 102% | 88% | 94% | 140% | Steam engine |
+| Switchback | Treats the road as a suggestion. | 101% | 100% | 97% | 130% | Off-road straight-six |
 | Mudbug | Big wheels, big bumps, hard to push around. | 99% | 95% | 95% | 140% | Muscle V8 |
-| Sky Dart | Slow to launch, then very hard to catch. | 104% | 88% | 97% | 100% | Grand Prix V10 |
+| Sky Dart | Slow to launch, then very hard to catch. | 104% | 88% | 97% | 100% | Exotic V10 |
 | Last Ride | Everybody gets one. This one has a V8. | 102.5% | 96% | 92% | 115% | Supercharged V8 |
 | Frontrunner | Everything a kart needs, and four exhausts. | 101% | 100% | 102% | 95% | Twin-rotor rotary |
 | Photo Finish | Built for 24 hours. Yours takes two minutes. | 103.5% | 92% | 98% | 95% | Flat-plane V8 |
 | Sunday Best | Polished every week since 1934. | 102% | 95% | 100% | 110% | Vintage straight-eight |
 | Big Block | All engine. The steering was extra. | 101.5% | 104% | 92% | 130% | Big block V8 |
+| Daily Driver | Four doors, one wing, no regrets. | 101% | 102% | 101% | 105% | Tuned turbo four |
 | Wasp | Light and nimble, with a sting in its tail. | 101% | 105% | 110% | 75% | Superbike four |
 | Long Haul | A laid-back cruiser with a mighty top speed. | 103% | 92% | 92% | 90% | Cruiser V-twin |
-| Afterglow | Gone before the light is. | 103.5% | 95% | 102% | 80% | Electric motor |
-| Noodle Runner | Thirty minutes or less. Usually less. | 99.5% | 110% | 108% | 75% | Two-stroke dirt bike |
+| Scenic Route | Packed for two weeks. Gone for two minutes. | 102.5% | 94% | 94% | 115% | Touring flat-six |
+| Holeshot | Prefers its corners made of dirt. | 100.5% | 108% | 108% | 75% | Big two-stroke dirt bike |
+| Noodle Runner | Thirty minutes or less. Usually less. | 99.5% | 110% | 108% | 75% | Thumper dirt bike |
 
 ## Speed classes
 
@@ -70,6 +72,7 @@ Every class has a **Spectate** button. Pick any track and watch nine of that cla
 | Go back behind the racer | Double-click |
 | Switch racer | <kbd>A</kbd> <kbd>D</kbd> or <kbd>←</kbd> <kbd>→</kbd>, or click a name in the race order |
 | Cinematic cameras on or off | <kbd>C</kbd> or the eye button |
+| Show everybody's level | <kbd>Shift</kbd> + <kbd>L</kbd> |
 
 ## Cups and tracks
 

@@ -211,7 +211,7 @@
     const solid = (o, x, y, z, quat, sx, sy, sz) => { put(o, x, y, z, quat, sx, sy, sz); if (Math.hypot(x - camera.position.x, z - camera.position.z) < 58) put(o.userData.ink, x, y, z, quat, sx, sy, sz); };      // no outlines far away
 
     const arrows = pair(exitArrow(), 48), peels = pair(banana(), 48), rockets = pair(rocket(), 16), lobs = pair(rocket('#f0252f'), 12), pointers = pair(pointer(), 12);
-    const stars = pair(Powerups.star(), 16, Powerups.swirl(time)), suns = pair(Powerups.goldstar(), 64), shields = { shield: pair(Powerups.shield(), 16), golden: pair(Powerups.golden(), 16) }, irons = pair(Powerups.ball(), 32), barrels = pair(Powerups.barrel(), 16), mounts = pair(Powerups.mount(), 16);
+    const stars = pair(Powerups.star(), 16, Powerups.rainbow(time, 0, 1)), suns = pair(Powerups.goldstar(), 64, Powerups.rainbow(time, 1, 1)), shields = { shield: pair(Powerups.shield(), 16), golden: pair(Powerups.golden(), 16) }, irons = pair(Powerups.ball(), 32), barrels = pair(Powerups.barrel(), 16), mounts = pair(Powerups.mount(), 16);
     const silos = { rocket: pair(Powerups.silo(rocket()), 16), lob: pair(Powerups.silo(redRocket()), 16) };
     const dome = new T.SphereGeometry(1, 40, 20), bubbles = pool(dome, Powerups.bubble(time), 16, false, 3), gear = new T.InstancedBufferAttribute(new Float32Array(48), 3), rainbow = Powerups.rainbow(time), radiance = Powerups.rainbow(time, 1);
     dome.setAttribute('gear', gear);
@@ -479,7 +479,7 @@
       const show = (o, s) => solid(o, spot.x, spot.y, spot.z, hold, s * pop);
       if (kind === 'banana') { fixed(view, 0, (view.top ??= headTop(view)) - 0.2, 0, r.id); show(peels, 0.6); }
       else if (kind === 'bananas') { if (!r.peels) for (let i = 0; i < 3; i++) { fixed(view, 0, (view.top ??= headTop(view)) - 0.2 + i * (0.4 + bob * 0.5), 0, r.id + i * 0.8); show(peels, 0.56 - i * 0.03); } }
-      else if (kind === 'star') { const kick = r.riding ? clamp(r.boost / Race.K.STAR_PUSH, 0, 1) * 0.12 : 0; fixed(view, 0, (view.top ??= headTop(view)) + 0.46 + bob + kick, 0, calm ? 0 : t * (r.riding ? 5 : 2.2)); show(stars, 0.52 + kick); }
+      else if (kind === 'star') { const kick = r.riding ? clamp(r.boost / Race.K.STAR_PUSH, 0, 1) * 0.12 : 0; if (r.riding) fixed(view, view.hand[0], view.hand[1] + 0.52 + kick, view.hand[2], calm ? 0 : t * 5); else fixed(view, 0, (view.top ??= headTop(view)) + 0.46 + bob, 0, calm ? 0 : t * 2.2); show(stars, 0.52 + kick); }
       else if (kind === 'goldstar') drawSun(r, view, show, bob, t);
       else if (shields[kind]) { fixed(view, -RIGHT, 0.95 + bob, -0.5, calm ? 0.3 : Math.sin(t * 1.8 + r.id) * 0.5); show(shields[kind], 0.52); }
       else if (silos[kind]) { fixed(view, RIGHT, 0.32, -0.5); show(silos[kind], 0.95); }
@@ -506,10 +506,10 @@
         if (going) solid(peels, x, p.y + 0.3, z, headed(a * 2, 0.25), 0.62);
       }
     }
-    /* The golden star is bigger, and glows: a halo that breathes behind it. While its power lasts it rides along above the driver, and jumps at every press */
+    /* The golden star is bigger, and glows: a halo that breathes behind it. While its power lasts the driver holds it up in the left hand, and it jumps at every press */
     function drawSun(r, view, show, bob, t) {
-      const kick = r.radiant ? clamp(r.boost / Race.K.SHINE_PUSH, 0, 1) * 0.12 : 0, s = (r.radiant ? 0.62 : 0.8) + kick;      // smaller then, to leave the road ahead in view
-      fixed(view, 0, (view.top ??= headTop(view)) + (r.radiant ? 0.6 : 0.82) + bob + kick, 0, calm ? 0 : t * (r.radiant ? 5 : 2.2));
+      const kick = r.radiant ? clamp(r.boost / Race.K.SHINE_PUSH, 0, 1) * 0.12 : 0, s = (r.radiant ? 0.62 : 0.8) + kick;      // smaller in the hand
+      if (r.radiant) fixed(view, view.hand[0], view.hand[1] + 0.68 + kick, view.hand[2], calm ? 0 : t * 5); else fixed(view, 0, (view.top ??= headTop(view)) + 0.82 + bob, 0, calm ? 0 : t * 2.2);
       const beat = calm ? 1 : 1 + 0.1 * Math.sin(t * 6 + r.id);
       card(FLASH, spot.x, spot.y, spot.z, facing(0), 1.75 * s * beat * view.pop, YELLOW[0], r.radiant ? 0.45 : 0.62);
       show(suns, s);
@@ -595,6 +595,7 @@
       if (ready) race.racers.forEach((r, i) => {
         if (r.spin > 0 || r.safe > 0) drawRacer(r, views[i], t);
         if (r.draft > 0.04) drawWind(r, views[i], i, dt);
+        views[i].lift(r.riding);
         if (r.held) drawHeld(r, views[i], dt, t); else views[i].had = null;
         drawPower(r, views[i], dt, t); drawWhirl(r, race, views[i], dt);
       });
@@ -631,8 +632,8 @@
         { kind: 'shield', object: model(Powerups.shield, [0, -0.4, 0]), y: 0, height: 2.5, angle: 0 },
         { kind: 'golden', object: model(Powerups.golden, [0, -0.4, 0]), y: 0, height: 2.5, angle: 0 },
         { kind: 'cannon', object: model(Powerups.barrel, [-0.5, 1.0, 0]), y: 0.12, height: 2, angle: 0 },
-        { kind: 'star', object: model(Powerups.star, [0, -0.35, 0], Powerups.swirl({ value: 0 })), y: 0.02, height: 2.3, angle: 0 },
-        { kind: 'goldstar', object: model(Powerups.goldstar, [0, -0.35, 0]), y: 0.02, height: 2.35, angle: 0 }];
+        { kind: 'star', object: model(Powerups.star, [0, -0.35, 0], Powerups.rainbow({ value: 0 }, 0, 1)), y: 0.02, height: 2.3, angle: 0 },
+        { kind: 'goldstar', object: model(Powerups.goldstar, [0, -0.35, 0], Powerups.rainbow({ value: 0 }, 1, 1)), y: 0.02, height: 2.35, angle: 0 }];
     },
     setIcons(urls) { Object.assign(pictures, urls); shown = null; },
     update(racer) {

@@ -8,6 +8,8 @@
    A trial can also pass by luck, when a hard stretch of road ends just then. So once the picture is two steps down and still late, it has to have become clearly
    faster since the first step. If not, the sharp picture is tried again, and stays for the rest of the race unless it proves slower.
 
+   A better picture is only peeked at: if it plainly makes the pictures come slower, it is gone again in well under a second, not after the two windows a trial takes.
+
    Where the scripts plainly take most of the time, and not in handing pictures to the card, no step down is tried at all: an old laptop that has got hot is like that.
 
    smooth = Smooth.create(top, change)      top(): the sharpest pixel ratio worth having. change({ ratio, shadows, light }): do it, now
@@ -16,7 +18,7 @@
    smooth.frame(ms, rules, gpu, busy, draw) after every picture. ms: since the last one; rules: of that, for racing and rivals; gpu: the card's time, now and then;
                                             busy: all of the scripts' time; draw: of that, in three.js */
 {
-  const S = { WINDOW: 60, SETTLE: 25, SLOW: 19, FINE: 17.9, HELPS: 0.94, WORTH: 0.85, WAIT: 8, FLOOR: 0.75, STEP: 0.8, RULES: 5, BUSY: 0.55, CARD: 7, ROOM: 12 };
+  const S = { WINDOW: 60, SETTLE: 25, SLOW: 19, FINE: 17.9, HELPS: 0.94, WORTH: 0.85, PEEK: 8, SAMPLE: 15, WORSE: 1.3, WAIT: 8, FLOOR: 0.75, STEP: 0.8, RULES: 5, BUSY: 0.55, CARD: 7, ROOM: 12 };
   const middle = list => [...list].sort((a, b) => a - b)[list.length >> 1];
 
   function create(top, change) {
@@ -27,6 +29,9 @@
     const fresh = () => { times = []; rules = []; works = []; draws = []; gpu = []; bad = good = 0; skip = S.SETTLE; };
     function go(to) { down = Math.max(0, Math.min(ratios().length, to)); fresh(); change(now()); }
 
+    /* The end of a try at a better picture. It costs more than the driver should see: longer until the next one, or none in this race */
+    function worse({ from, back }) { trial = null; if (back) proven = true; else wait *= 2; go(from); }
+    const peek = next => { trial = next; go(next.back ? first.at : down - 1); skip = S.PEEK; };
     function judge() {
       const kept = times.sort((a, b) => a - b).slice(0, -2), ms = kept.reduce((a, b) => a + b, 0) / kept.length; thinking = rules.reduce((a, b) => a + b, 0) / times.reduce((a, b) => a + b, 0) * 1000 / 60;      // a hiccup or two says nothing. thinking: per sixtieth of a second, since a late picture has more racing to catch up on
       const sum = list => list.reduce((a, b) => a + b, 0), work = sum(works), scripts = work > S.BUSY * sum(times) && sum(draws) < work / 2;      // a card that cannot keep up makes three.js wait, which shows in draws
@@ -34,17 +39,17 @@
       if (trial) {
         trial.after.push(ms); if (trial.after.length < 2) return;
         const { from, before, after, up, back } = trial, was = Math.min(...after); trial = null;
-        if (back) { if (was * S.WORTH > before) { proven = true; go(from); } else { futile = true; first = null; } return; }
-        if (up) { if (was > S.SLOW) { wait *= 2; go(from); } else if (!down) first = null; return; }
+        if (back) { if (was * S.WORTH > before) worse({ from, back }); else { futile = true; first = null; } return; }
+        if (up) { if (was > S.SLOW) worse({ from }); else if (!down) first = null; return; }
         if (was > before * S.HELPS) { futile = true; go(from); }
         return;
       }
       if (ms > S.SLOW) { bad++; good = 0; } else { bad = 0; good = ms < S.FINE ? good + 1 : 0; }
       if (bad > 1) {
         if (thinking > S.RULES && !light) { light = true; go(down); }
-        else if (first && !proven && down - first.at > 1 && ms > first.ms * S.WORTH) { trial = { from: down, before: ms, after: [], back: true }; go(first.at); }
+        else if (first && !proven && down - first.at > 1 && ms > first.ms * S.WORTH) peek({ from: down, before: ms, after: [], back: true });
         else if (down < ratios().length && !futile && !scripts && !(card != null && card < S.CARD)) { first ||= { at: down, ms }; trial = { from: down, before: ms, after: [] }; go(down + (ms > 30 ? 2 : 1)); }
-      } else if (good >= wait && down > 0 && !(card != null && card / S.STEP ** 2 > S.ROOM)) { trial = { from: down, before: ms, after: [], up: true }; go(down - 1); }
+      } else if (good >= wait && down > 0 && !(card != null && card / S.STEP ** 2 > S.ROOM)) peek({ from: down, before: ms, after: [], up: true });
     }
     return {
       begin() { trial = first = null; futile = proven = false; wait = S.WAIT; if (thinking < S.RULES / 3) light = false; fresh(); change(now()); },
@@ -53,7 +58,11 @@
         if (card != null && skip <= 0) gpu.push(card);
         if (ms > 400) return;                                      // the page was somewhere else
         if (skip > 0) { skip--; return; }
-        times.push(ms); rules.push(racing); works.push(busy); draws.push(draw); if (times.length >= S.WINDOW) judge();
+        times.push(ms); rules.push(racing); works.push(busy); draws.push(draw); 
+        if (trial && (trial.up || trial.back) && !trial.after.length && times.length % S.SAMPLE === 0 && times.length < S.WINDOW) {
+          const kept = [...times].sort((a, b) => a - b).slice(0, -2); if (kept.reduce((a, b) => a + b, 0) / kept.length > trial.before * (times.length > S.SAMPLE ? 1 / S.WORTH : S.WORSE)) { worse(trial); return; }
+        }
+        if (times.length >= S.WINDOW) judge();
       },
       get now() { return now(); },
     };

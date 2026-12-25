@@ -891,6 +891,7 @@
   const STAND = { hands: [[0.66, 0.3, 0.16], [-0.66, 0.3, 0.16]], feet: [[0.24, -0.72, 0], [-0.24, -0.72, 0]] };
   const standing = c => { const g = new THREE.Group(), b = c.build(STAND).build(); b.position.y = 0.88; g.add(b); return g; };
 
+  const HOLD = { near: 0.96, far: 1.5, clear: 0.45, high: 1.42 };
   /* Racer sitting in a vehicle, ready for the road */
   function driving(c, v) {
     const car = v.build(c.paint, c.trim), rel = p => p.map((x, i) => x - v.seat[i]);
@@ -898,7 +899,20 @@
     body.position.set(...v.seat);
     const root = new THREE.Group(), tilt = new THREE.Group();     // tilt leans, hops and slides; root is placed on the road
     tilt.add(car.group, body); root.add(tilt);
-    return { root, tilt, body, car, vehicle: v, character: c, distant: Kit.whole(tilt) };      // distant(far, ringed): draw it as one simple mesh
+    const view = { root, tilt, body, car, vehicle: v, character: c }, whole = Kit.whole(tilt);
+    let up = null, away = false, lifted = false;
+    const show = () => { body.visible = !lifted; if (up) up.visible = lifted && !away; };
+    view.distant = (far, ringed) => { away = far; whole(far, ringed); show(); };      // draw it as one simple mesh
+    /* The same racer holding something up in the left hand. ready() makes it ahead of the race, lift(on) puts it in place of the usual one.
+       hand: where, from the hips; out past the widest part of the head, hat, horns or ears */
+    view.ready = () => {
+      const p = body.children[0].geometry.attributes.position; let wide = 0;
+      for (let i = 0; i < p.count; i++) if (p.getY(i) > 1 && p.getY(i) < 2.6 && Math.abs(p.getZ(i)) < 1.2) wide = Math.max(wide, p.getX(i));
+      view.hand = [Math.min(HOLD.far, Math.max(HOLD.near, wide + HOLD.clear)), HOLD.high, 0.05];
+      up = c.build({ hands: [view.hand, rel(v.grips[1])], feet: v.feet.map(rel) }).build({ shadow: false }); up.position.set(...v.seat); tilt.add(up); show();
+    };
+    view.lift = on => { if (up && on !== lifted) { lifted = on; show(); } };
+    return view;
   }
 
   globalThis.Characters = { list, standing, driving };

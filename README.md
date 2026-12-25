@@ -1,6 +1,6 @@
 # Kart Racer Rivals
 
-A bright, cartoony 3D kart racer that runs in the browser. Pick one of seventeen characters and one of thirteen vehicles, choose a whole cup or a single track, and race eight computer drivers. There are three cups and ten tracks.
+A bright, cartoony 3D kart racer that runs in the browser. Pick one of seventeen characters and one of fifteen vehicles, choose a whole cup or a single track, and race eight computer drivers. There are three cups and ten tracks.
 
 It is plain HTML, CSS and JavaScript, drawn with [three.js](https://threejs.org/). There is nothing to build or install.
 
@@ -97,6 +97,6 @@ The characters, vehicles, speed classes, tracks and power-ups are described in [
 
 ## Credits
 
-The lovely engine sounds come from **[Firing Order](https://github.com/Meenic/firing-order) by [Meenic](https://github.com/Meenic)**, a program that simulates engines live, with no audio samples. Most of the vehicles and much of the traffic use short loops recorded from it.
+The lovely engine sounds come from **[Firing Order](https://github.com/Meenic/firing-order) by [Meenic](https://github.com/Meenic)**, a program that simulates engines live, with no audio samples. Every vehicle and much of the traffic use short loops recorded from it.
 
 Firing Order is copyright (c) 2026 Meenic and shared under the [MIT license](licenses/firing-order-LICENSE.txt).
