@@ -13,15 +13,17 @@
     const P = new Kit.Parts().add(slab(spiky(0.92, 0.5), 0.26, 0.17, 3), GOLD).add(slab(spiky(0.6, 0.32), 0.6, 0.05, 1), '#fff7c8');
     return P.add(slab(spiky(1.02, 0.4), 0.08, 0.05, 1).rotateZ(Math.PI / 5), '#ffe88a');
   }
-  /* The held shield: a knight's shield with a chevron. Same frame as the star */
-  function shield(face = '#18b6e8', edge = WHITE) {
+  /* The held shield: a knight's shield with a chevron for every hit it takes. Same frame as the star */
+  function shield(face = '#18b6e8', edge = WHITE, layers = 1) {
     const P = new Kit.Parts(), heater = k => {
       const s = new T.Shape(); s.moveTo(0, 0.95 * k); s.quadraticCurveTo(0.45 * k, 0.72 * k, 0.8 * k, 0.74 * k); s.quadraticCurveTo(0.86 * k, -0.35 * k, 0, -1 * k); s.quadraticCurveTo(-0.86 * k, -0.35 * k, -0.8 * k, 0.74 * k); s.quadraticCurveTo(-0.45 * k, 0.72 * k, 0, 0.95 * k); return s;
     };
     P.add(slab(heater(1), 0.16, 0.06), edge).add(slab(heater(0.8), 0.3, 0.03, 1), face);
-    return P.add(slab(outline([[0, 0.38], [0.44, -0.02], [0.44, -0.32], [0, 0.08], [-0.44, -0.32], [-0.44, -0.02]]), 0.42, 0.02, 1), WHITE);
+    const chevron = (y, w, thick) => P.add(slab(outline([[0, y + w * 0.9], [w, y], [w, y - thick], [0, y + w * 0.9 - thick], [-w, y - thick], [-w, y]]), 0.42, 0.02, 1), WHITE);
+    if (layers === 1) chevron(-0.02, 0.44, 0.3); else for (let i = 0; i < layers; i++) chevron(0.3 - 0.34 * i, i === layers - 1 ? 0.36 : 0.42, 0.17);
+    return P;
   }
-  const golden = () => shield(GOLD, '#fff2a0');
+  const golden = () => shield(GOLD, '#fff2a0', 3);
   const ball = () => new Kit.Parts().ball('#2a3042', [0, 0, 0], 1).ball('#8f9bb8', [0.34, 0.62, 0.52], [0.24, 0.17, 0.2]);
 
   /* Barrel along +z, turning about its origin */
@@ -48,8 +50,8 @@
     return P.lathe(NAVY, [0, 0, 0], [[0.4, 0.2], [0.44, 0.22], [0.44, 0.38], [0.4, 0.4]]);
   }
 
-  /* Raised shield: a bubble of six panels racing round the kart. gear: opacity, flash after a reflection, and
-     gold: 0 for the blue one, 1 for golden, 0.5 for golden with one bump taken, when every other panel has faded */
+  /* Raised shield: a bubble of six panels racing round the kart. gear: opacity, flash after a hit, and
+     which one: 0 for the blue one, 1 to 3 for the layers of the golden one from the inside out. Neighbouring layers turn opposite ways */
   const bubble = time => new T.ShaderMaterial({
     transparent: true, depthWrite: false, side: T.DoubleSide, uniforms: { time },
     vertexShader: `attribute vec3 gear; varying vec3 q, n, e; varying vec3 g;
@@ -57,16 +59,16 @@
         n = normalize(normalMatrix * mat3(instanceMatrix) * normal); e = -p.xyz; gl_Position = projectionMatrix * p; }`,
     fragmentShader: `varying vec3 q, n, e; varying vec3 g; uniform float time;
       void main(){
-        float round = atan(q.x, q.z) / 6.28318 * 6. + time * 2.6, x = abs(fract(round) - .5), odd = step(.5, fract(floor(round) * .5));
+        float round = atan(q.x, q.z) / 6.28318 * 6. + time * 2.6 * (abs(g.z - 2.) < .5 ? -1. : 1.) + g.z * .33, x = abs(fract(round) - .5), odd = step(.5, fract(floor(round) * .5));
         vec2 b = vec2(x * 1.05, abs(q.y - .02)) - vec2(.36, .5);
         float d = length(max(b, 0.)) + min(max(b.x, b.y), 0.) - .1, aa = min(fwidth(q.x) + fwidth(q.z) + fwidth(q.y), .08) * .8;
         float inside = 1. - smoothstep(-aa, aa, d), line = 1. - smoothstep(.018, .018 + aa, abs(d + .025));
         float front = step(0., dot(n, e)), rim = pow(1. - abs(dot(normalize(n), normalize(e))), 3.);
         vec3 col = mix(vec3(.02, .5, 1.), vec3(.1, .85, 1.), odd);
-        float gold = step(.1, g.z), worn = gold * step(g.z, .9) * odd;
+        float gold = step(.5, g.z), outer = step(1.5, g.z);
         col = mix(col, mix(vec3(1., .42, .0), vec3(1., .72, .05), odd), gold); inside *= 1. + .5 * gold;
-        inside *= 1. - .9 * worn; line *= 1. - .8 * worn;
-        float a = inside * mix(.12, .24, front) + line * mix(.25, .65, front) + rim * .55;
+        inside *= 1. - .35 * outer;
+        float a = inside * mix(.12, .24, front) + line * mix(.25, .65, front) + rim * (.55 - .2 * outer);
         col = mix(col, vec3(1.), clamp(line + g.y * .7, 0., 1.));
         gl_FragColor = vec4(col, min(1., a * (1. + g.y)) * g.x);
         #include <colorspace_fragment>

@@ -20,7 +20,7 @@
   const bumperAt = (b, time) => b.d + b.sway * Math.sin(time * 0.9 + b.turn * TAU);
   const REACH = 1.35;
 
-  function step(race, { knock, spinOut, open, fx }) {
+  function step(race, { knock, spinOut, guard, open, fx }) {
     const time = race.time, lit = race.bumped ||= BUMPERS.map(() => -9), me = race.player;
     if (me && Math.abs(me.s - RAIL) < 130 && (warns(time) || blocks(time)) && Math.floor(time * 2.4) !== Math.floor((time - 1 / 60) * 2.4)) race.events.push('count');      // the crossing's bell
     for (const r of race.racers) {
@@ -29,7 +29,7 @@
         if (Math.abs(off) < WIDE / 2 + REACH && d < t.head + 1 && d > t.tail - 1) {
           const c = Track.at(r.s), side = off < 0 ? -1 : 1, move = side * (WIDE / 2 + REACH + 0.1) - off;
           r.x += Math.sin(c.h) * move; r.z += Math.cos(c.h) * move;
-          if (open(r)) {
+          if (open(r) && !guard(race, r, 'train')) {
             knock(r, Math.sin(c.h) * side * 9 + Math.cos(c.h) * t.way * 5, Math.cos(c.h) * side * 9 - Math.sin(c.h) * t.way * 5);
             fx(race, 'bump', r, r.id, 1); if (r.isPlayer) race.events.push('bump');
             spinOut(race, r); r.v = 0;

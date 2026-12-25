@@ -113,16 +113,16 @@
     }
     return false;
   }
-  /* Raise the shield against something in the air, or when somebody close behind is seen carrying a weapon */
+  /* Raise a shield, blue or golden, against something in the air, a star rider bearing down or bananas circling somebody close, or when somebody
+     close behind is seen carrying a weapon */
   function shieldPlan(race, r) {
     if (threat(race, r)) return 1;
+    for (const o of race.racers) if (o !== r && (o.star > 0.5 || o.peels)) {
+      const g = gapTo(r, o), side = Math.abs(o.d - r.d);
+      if (o.star > 0.5 ? g < 0 && g > -30 && o.v > r.v && side < 5 : Math.abs(g) < 8 && side < 7) return 1;
+    }
     for (const o of race.racers) if (o !== r && (o.held === 'rocket' || o.held === 'lob' || o.held === 'cannon')) { const g = gapTo(r, o); if (g < -4 && g > -40) return 1; }
     return 0;
-  }
-  /* A golden one is also worth raising when a star rider is bearing down */
-  function goldenPlan(race, r) {
-    for (const o of race.racers) if (o !== r && o.star > 0.5) { const g = gapTo(r, o); if (g < 0 && g > -30 && o.v > r.v && Math.abs(o.d - r.d) < 5) return 1; }
-    return shieldPlan(race, r);
   }
   /* A star is speed: use it at once, but not on top of a boost or in the safe moment after a spin-out */
   function starPlan(race, r) { return r.boost > 0 || r.safe > 0.5 || r.v < 15 ? 0 : 1; }
@@ -135,7 +135,7 @@
   }
   /* Three bananas: the first goes like a single one, and early if something is coming, because the other two then guard the kart. Those are thrown at a good chance, or as time runs out */
   function bunchPlan(race, r) { return bananaPlan(race, r) || (r.peels ? r.whirl < 1.6 ? -1 : 0 : threat(race, r) ? -1 : 0); }
-  const PLANS = { rocket: rocketPlan, lob: lobPlan, banana: bananaPlan, cannon: cannonPlan, shield: shieldPlan, golden: goldenPlan, bananas: bunchPlan, star: shinePlan, goldstar: shinePlan };
+  const PLANS = { rocket: rocketPlan, lob: lobPlan, banana: bananaPlan, cannon: cannonPlan, shield: shieldPlan, golden: shieldPlan, bananas: bunchPlan, star: shinePlan, goldstar: shinePlan };
 
   function useItem(race, r) {
     const { ai, input } = r;

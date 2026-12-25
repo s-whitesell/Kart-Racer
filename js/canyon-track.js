@@ -119,7 +119,7 @@
     if (Math.abs(side) > room || !cars.some(w => Math.abs(w.u - u) < TRAIN.car / 2 + 0.6)) return;
     const e = Math.sign(side) || 1, deep = room - Math.abs(side), into = -(Math.sin(r.vh) * nx + Math.cos(r.vh) * nz) * e * r.v;
     r.x += nx * e * deep; r.z += nz * e * deep;
-    if (r.spin <= 0 && r.safe <= 0 && r.star <= 0) { Race.knock(r, nx * e * 9, nz * e * 9); Race.fx(race, 'bump', r, r.id, 1); if (r.isPlayer) race.events.push('boom'); Race.spinOut(race, r); r.v = Math.min(r.v, 4); }
+    if (r.spin <= 0 && r.safe <= 0 && r.star <= 0 && !Race.guard(race, r, 'train')) { Race.knock(r, nx * e * 9, nz * e * 9); Race.fx(race, 'bump', r, r.id, 1); if (r.isPlayer) race.events.push('boom'); Race.spinOut(race, r); r.v = Math.min(r.v, 4); }
     else if (into > 0) r.v *= 0.8;
   }
 

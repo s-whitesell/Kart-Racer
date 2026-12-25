@@ -134,8 +134,8 @@ Drive through an item box to get one.
 | Banana | Stays on the road and spins out whoever hits it. From 4th to 6th place bananas come in threes: after the first throw, the other two circle you for up to 10 seconds. You can throw them too, and a circling one spins out a driver it touches or destroys a rocket, cannonball or banana it meets, and is then used up |
 | Rocket | Flies along the road and bounces off the rails |
 | Red rocket | Arcs over the karts and explodes where it lands. Thrown behind, it goes up steeply and comes down just behind you. The blast can catch you too. It leaves a patch of fire for 1.25 seconds that spins out whoever drives through it, unless they have a shield or a star |
-| Shield | Sends rockets and cannonballs back for 8 seconds. Only from 1st to 3rd place |
-| Golden shield | Does the same, and also takes two bumps from karts or one from traffic. Only from 4th to 6th place |
+| Shield | Blue. For up to 8 seconds it stops the next thing that would spin you out, whether a power-up, a star rider or traffic, and is then used up. Rockets and cannonballs are sent back. Bumps from karts cost it nothing and do not push you. Only from 1st to 3rd place |
+| Golden shield | Does the same for three hits, with a ring around you for each hit left. Only from 4th to 6th place |
 | Cannon | Four bouncing, exploding shots to fire within 10 seconds. Only from 4th to 6th place |
 | Rainbow star | More speed and protection from spin-outs for 7.5 seconds, and you knock other karts aside. Press again for a boost, up to three times. Only from 4th to 6th place, and more often the further back you are |
 | Golden star | Like the rainbow star but faster, and with no limit on the boosts while it lasts. From 7th place back, the boxes turn gold and always hold one |
