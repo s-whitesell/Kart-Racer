@@ -50,16 +50,30 @@
     g.strokeStyle = g.fillStyle = '#14233b'; g.lineCap = 'round'; g.lineWidth = 13; g.beginPath(); g.moveTo(64, 50); g.lineTo(64, 74); g.stroke(); g.beginPath(); g.arc(64, 94, 7.5, 0, 7); g.fill();
     const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
   }
+  /* A golden star rider gets a sign like no other: the star itself, big, over turning rays of light */
+  const picture = draw => { const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d'); g.lineJoin = g.lineCap = 'round'; draw(g); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; };
+  const starSign = () => picture(g => {
+    const gold = g.createLinearGradient(0, 14, 0, 116); [[0, '#fff6b0'], [0.45, '#ffd21f'], [1, '#ff9d00']].forEach(s => gold.addColorStop(...s));
+    g.beginPath(); for (let i = 0; i < 10; i++) { const a = i * Math.PI / 5, r = i % 2 ? 28 : 50; g.lineTo(64 + Math.sin(a) * r, 67 - Math.cos(a) * r); } g.closePath();
+    for (const [w, color] of [[24, '#14233b'], [13, '#ffffff']]) { g.lineWidth = w; g.strokeStyle = color; g.stroke(); }
+    g.fillStyle = gold; g.fill(); g.strokeStyle = g.fillStyle = '#14233b'; g.lineWidth = 12; g.beginPath(); g.moveTo(64, 45); g.lineTo(64, 68); g.stroke(); g.beginPath(); g.arc(64, 87, 7, 0, 7); g.fill();
+  });
+  const rays = () => picture(g => {
+    const light = g.createRadialGradient(64, 64, 16, 64, 64, 64); [[0, 'rgba(255,240,150,1)'], [0.6, 'rgba(255,200,40,.85)'], [1, 'rgba(255,170,0,0)']].forEach(s => light.addColorStop(...s));
+    g.fillStyle = light; for (let i = 0; i < 10; i++) { const a = i * Math.PI / 5; g.beginPath(); g.moveTo(64, 64); g.arc(64, 64, 64, a - 0.17, a + 0.17); g.fill(); }
+    g.globalAlpha = 0.35; g.fillRect(0, 0, 128, 128);
+  });
   function create(scene) {
     const look = { depthTest: false, depthWrite: false, transparent: true, fog: false, toneMapped: false }, signs = {};
-    for (const k in RIM) signs[k] = sign(RIM[k], k === 'star');
+    for (const k in RIM) signs[k] = k === 'goldstar' ? starSign() : sign(RIM[k], k === 'star');
+    const shine = rays();
     // a cursor-like dart, so that it is plain which end is the point
     const dart = g => { const s = new THREE.Shape(); s.moveTo(0, 1.45 + g * 3); s.lineTo(0.72 + g * 1.3, -0.6 - g * 1.4); s.lineTo(0, -0.12 - g); s.lineTo(-0.72 - g * 1.3, -0.6 - g * 1.4); s.closePath(); return new THREE.ShapeGeometry(s).rotateX(Math.PI / 2); };
     const inner = dart(0), outer = dart(0.1), marks = [0, 1].map(() => {
-      const root = new THREE.Group(), face = new THREE.Sprite(new THREE.SpriteMaterial({ ...look, map: signs.rocket })), arrow = new THREE.Group();
+      const root = new THREE.Group(), face = new THREE.Sprite(new THREE.SpriteMaterial({ ...look, map: signs.rocket })), arrow = new THREE.Group(), halo = new THREE.Sprite(new THREE.SpriteMaterial({ ...look, map: shine }));
       const edge = new THREE.Mesh(outer, new THREE.MeshBasicMaterial({ ...look, color: '#ffffff', side: 2 })), fill = new THREE.Mesh(inner, new THREE.MeshBasicMaterial({ ...look, color: RIM.rocket, side: 2 }));
-      edge.renderOrder = 60; fill.renderOrder = 61; face.renderOrder = 62; arrow.add(edge, fill); root.add(arrow, face); root.visible = false; scene.add(root);
-      return { root, face, arrow, fill, id: null, angle: 0, age: 0 };
+      edge.renderOrder = 60; fill.renderOrder = 61; face.renderOrder = 62; halo.renderOrder = 59; arrow.add(edge, fill); root.add(halo, arrow, face); root.visible = false; scene.add(root);
+      return { root, face, halo, arrow, fill, id: null, angle: 0, age: 0 };
     });
     const seen = new Set();
     /* at: where the kart is drawn. Returns how pressing the nearest shot is, 0 to 1, or null */
@@ -70,12 +84,13 @@
       [first, second].forEach((q, i) => {
         const m = marks[i];
         if (!q) { m.root.visible = false; m.id = null; return; }
-        if (m.id !== q.id) { m.id = q.id; m.age = 0; m.angle = turn(q); m.point = q.angle; m.face.material.map = signs[q.kind]; m.fill.material.color.set(RIM[q.kind]); }
+        if (m.id !== q.id) { m.id = q.id; m.age = 0; m.angle = turn(q); m.point = q.angle; m.face.material.map = signs[q.kind]; m.fill.material.color.set(RIM[q.kind]); m.halo.visible = q.kind === 'goldstar'; }
         m.age += dt; const k = 1 - Math.exp(-12 * dt); m.angle += (turn(q) - m.angle) * k; m.point += (q.angle - m.point) * k;
         const close = Math.max(0, 1 - q.time / SOON), back = me.vh + Math.PI, pop = Math.min(1, m.age / 0.12), beat = calm ? 0 : 0.09 * Math.sin(t * (11 + 14 * close));
         const a = back + m.angle * -1, r = 2.3;
         m.root.visible = true; m.root.position.set(at.x + Math.sin(a) * r, at.y, at.z + Math.cos(a) * r);
-        m.face.position.y = 1.15; m.face.scale.setScalar(1.15 * pop * (1 + 0.2 * close + beat));
+        const size = (m.halo.visible ? 1.6 : 1.15) * pop * (1 + 0.2 * close + beat);
+        m.face.position.y = m.halo.position.y = m.halo.visible ? 1.35 : 1.15; m.face.scale.setScalar(size); m.halo.scale.setScalar(size * 1.5); m.halo.material.rotation = calm ? 0 : t * 1.4;
         m.arrow.position.y = 0.4; m.arrow.rotation.y = back - Math.max(-1, Math.min(1, m.point)); m.arrow.scale.setScalar(0.72 * pop);
         m.arrow.children.forEach(o => { o.position.z = 0.55; });
       });

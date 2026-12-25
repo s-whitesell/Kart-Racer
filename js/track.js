@@ -246,9 +246,9 @@
 
   /* The cups, in the order they are shown, and how many laps each of their races takes */
   const CUPS = [
-    { id: 'classic', name: 'Classic Cup', color: '#1473e6', laps: 2 },
+    { id: 'classic', name: 'Classic Cup', color: '#1473e6', laps: 3 },
     { id: 'prototype', name: 'Prototype Cup', color: '#d9501e', laps: 1 },
-    { id: 'star', name: 'Star Cup', color: '#7a2fd0', laps: 1 },
+    { id: 'star', name: 'Star Cup', color: '#7a2fd0', laps: 3 },
   ];
 
   const Track = globalThis.Track = {

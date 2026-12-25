@@ -1,4 +1,4 @@
-/* "x2", "x3"… in yellow under the player's kart when one use of a power-up catches several racers. race.js does the counting */
+/* "x1" in yellow under the player's kart when a power-up of theirs hits a racer, "x2", "x3"… as the same one catches more. race.js does the counting */
 {
   const LAST = 1.5;                                              // seconds on screen
   function create(host) {
@@ -6,7 +6,7 @@
     el.id = 'combo'; el.setAttribute('aria-hidden', 'true'); host.append(el);
     let left = 0;
     return {
-      show(n) { if (n < 2) return; left = LAST; el.textContent = `x${n}`; el.classList.remove('pop'); void el.offsetWidth; el.classList.add('pop'); },
+      show(n) { if (n < 1) return; left = LAST; el.textContent = `x${n}`; el.classList.remove('pop'); void el.offsetWidth; el.classList.add('pop'); },
       /* root: the kart as drawn. aside: a warning marker is using the space right behind it */
       update(camera, root, dt, aside) {
         if (left <= 0) return;

@@ -77,7 +77,7 @@ A cup is one race on each of its tracks, in the order shown, against the same ei
 
 You can also race any one track by itself, without points.
 
-### Classic Cup (two laps each)
+### Classic Cup (three laps each)
 
 | Track | Lap | What to expect |
 | --- | --- | --- |
@@ -94,7 +94,7 @@ You can also race any one track by itself, without points.
 | Gaslight Bayou | 2.6 km | An old quarter at dusk, a haunted cemetery, a paddle steamer to drive through, an alligator swamp and a carnival parade |
 | Copperhead Canyon | 3.1 km | A desert town, freight trains, a mine with runaway carts, a slot canyon, tumbleweeds and a dust devil |
 
-### Star Cup (one lap each)
+### Star Cup (three laps each)
 
 | Track | Lap | What to expect |
 | --- | --- | --- |
@@ -140,9 +140,9 @@ Drive through an item box to get one.
 | Rainbow star | More speed and protection from spin-outs for 7.5 seconds, and you knock other karts aside. Only from 4th to 6th place, and more often the further back you are |
 | Golden star | Like the rainbow star but faster, and every press while it lasts gives you another boost. From 7th place back, the boxes turn gold and always hold one |
 
-When you hit somebody you hear it, and catching several racers with one power-up shows a count such as x2 or x3.
+When you hit somebody you hear it, and a count under your kart shows how many racers that power-up has caught: x1 for one, x2 for two and so on.
 
-A sign behind your kart warns you about shots coming from behind, and about star riders catching up.
+A sign behind your kart warns you about shots coming from behind, and about star riders catching up. A golden star rider has a sign of its own, shaped like a star.
 
 ## Boost strips
 
