@@ -51,8 +51,7 @@
   }
 
   /* Raised shield: a bubble of six panels racing round the kart. gear: opacity, flash after a hit, and
-     which one: 0 for the blue one, 1 to 3 for the layers of the golden one from the inside out. Its panels are stacked like steps and turn
-     together: further out they are smaller. Only the first layer has the bubble itself */
+     which one: 0 for the blue one, 1 and up for the golden one: 1 + the pairs of panels it has left. Panels of a pair are on opposite sides */
   const bubble = time => new T.ShaderMaterial({
     transparent: true, depthWrite: false, side: T.DoubleSide, uniforms: { time },
     vertexShader: `attribute vec3 gear; varying vec3 q, n, e; varying vec3 g;
@@ -61,15 +60,15 @@
     fragmentShader: `varying vec3 q, n, e; varying vec3 g; uniform float time;
       void main(){
         float round = atan(q.x, q.z) / 6.28318 * 6. + time * 2.6, x = abs(fract(round) - .5), odd = step(.5, fract(floor(round) * .5));
-        vec2 b = vec2(x * 1.05, abs(q.y - .02 - .06 * max(0., g.z - 1.))) - vec2(.36, .5) + max(0., g.z - 1.) * vec2(.105, .15);
+        vec2 b = vec2(x * 1.05, abs(q.y - .02)) - vec2(.36, .5);
         float d = length(max(b, 0.)) + min(max(b.x, b.y), 0.) - .1, aa = min(fwidth(q.x) + fwidth(q.z) + fwidth(q.y), .08) * .8;
         float inside = 1. - smoothstep(-aa, aa, d), line = 1. - smoothstep(.018, .018 + aa, abs(d + .025));
         float front = step(0., dot(n, e)), rim = pow(1. - abs(dot(normalize(n), normalize(e))), 3.);
         vec3 col = mix(vec3(.02, .5, 1.), vec3(.1, .85, 1.), odd);
-        float gold = step(.5, g.z), outer = step(1.5, g.z);
-        col = mix(col, mix(vec3(1., .42, .0), vec3(1., .72, .05), odd), gold); inside *= 1. + .5 * gold;
+        float gold = step(.5, g.z), left = mix(1., clamp(g.z - 1. - mod(floor(round), 3.), 0., 1.), gold);
+        col = mix(col, mix(vec3(1., .42, .0), vec3(1., .72, .05), odd), gold); inside *= (1. + .5 * gold) * left; line *= left;
         
-        float a = inside * mix(.12, .24, front) + line * mix(.25, .65, front) + rim * .55 * (1. - outer);
+        float a = inside * mix(.12, .24, front) + line * mix(.25, .65, front) + rim * .55;
         col = mix(col, vec3(1.), clamp(line + g.y * .7, 0., 1.));
         gl_FragColor = vec4(col, min(1., a * (1. + g.y)) * g.x);
         #include <colorspace_fragment>

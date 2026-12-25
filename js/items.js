@@ -213,7 +213,7 @@
     const arrows = pair(exitArrow(), 48), peels = pair(banana(), 48), rockets = pair(rocket(), 16), lobs = pair(rocket('#f0252f'), 12), pointers = pair(pointer(), 12);
     const stars = pair(Powerups.star(), 16, Powerups.swirl(time)), suns = pair(Powerups.goldstar(), 64), shields = { shield: pair(Powerups.shield(), 16), golden: pair(Powerups.golden(), 16) }, irons = pair(Powerups.ball(), 32), barrels = pair(Powerups.barrel(), 16), mounts = pair(Powerups.mount(), 16);
     const silos = { rocket: pair(Powerups.silo(rocket()), 16), lob: pair(Powerups.silo(redRocket()), 16) };
-    const dome = new T.SphereGeometry(1, 40, 20), bubbles = pool(dome, Powerups.bubble(time), 30, false, 3), gear = new T.InstancedBufferAttribute(new Float32Array(90), 3), rainbow = Powerups.rainbow(time), radiance = Powerups.rainbow(time, 1);
+    const dome = new T.SphereGeometry(1, 40, 20), bubbles = pool(dome, Powerups.bubble(time), 16, false, 3), gear = new T.InstancedBufferAttribute(new Float32Array(48), 3), rainbow = Powerups.rainbow(time), radiance = Powerups.rainbow(time, 1);
     dome.setAttribute('gear', gear);
     const wall = new T.CylinderGeometry(1, 1, 1, 40, 1, true).translate(0, 0.5, 0), fence = pool(wall, fenceSkin(), 12, false, 1), glow = new T.InstancedBufferAttribute(new Float32Array(12), 1);
     wall.setAttribute('glow', glow);
@@ -514,7 +514,6 @@
       card(FLASH, spot.x, spot.y, spot.z, facing(0), 1.75 * s * beat * view.pop, YELLOW[0], r.radiant ? 0.45 : 0.62);
       show(suns, s);
     }
-    const LAYER = 0.07;                                            // how far apart the layers of the golden shield float
     /* Star power and raised shields */
     function drawPower(r, view, dt, t) {
       const p = view.root.position, on = r.star > 0 && (calm || r.star > 1.6 || r.star * 2.5 % 1 > 0.4);      // blinks as it runs out
@@ -526,14 +525,13 @@
           spawn('card', p.x + rnd(1.2), p.y + 0.4 + Math.random() * 2, p.z + rnd(1.2), Math.sin(r.vh) * r.v * 0.35, 1.2, Math.cos(r.vh) * r.v * 0.35, 0.6, 0.2 + Math.random() * 0.2, r.radiant ? SUN[slot % 2] : RAINBOW[slot % 6], 0, 1, STAR);
       }
       view.flash = Math.max(0, (view.flash || 0) - dt * 2.5);
-      // a layer of panels for each hit it takes, the outer ones smaller and floating a little further out. A layer that is lost swells and fades
-      const layers = view.layers ??= [0, 0, 0], fade = r.shield > 0 && r.shield < 1.6 ? calm ? 0.5 : 0.6 + 0.4 * Math.cos(r.shield * 16) : 1;
-      if (r.shield > 0) view.gilt = r.gold;
-      for (let i = 0; i < 3; i++) {
-        const on = r.shield > 0 && r.guard > i, up = layers[i] = clamp(layers[i] + (on ? dt : -dt) * 5, 0, 1); if (up <= 0) continue;
-        const s = 2.35 * (1 + LAYER * i) * (on ? 0.6 + 0.4 * up : 1.25 - 0.25 * up) * (1 + 0.08 * view.flash);
-        const n = put(bubbles, p.x, p.y + 1.35, p.z, headed(0), s, s * 0.86, s); if (n >= 0) gear.setXYZ(n, up * fade, view.flash, view.gilt ? i + 1 : 0);
-      }
+      // six panels; the golden one loses two on opposite sides with every hit
+      view.raised = clamp((view.raised || 0) + (r.shield > 0 ? dt : -dt) * 5, 0, 1);
+      if (view.raised > 0) {
+        const s = 2.35 * (0.6 + 0.4 * view.raised) * (1 + 0.08 * view.flash), fade = r.shield > 0 && r.shield < 1.6 ? calm ? 0.5 : 0.6 + 0.4 * Math.cos(r.shield * 16) : 1;
+        if (r.shield > 0) { view.gilt = r.gold; view.pairs = Math.max(r.guard, (view.pairs || 0) - dt * 4); }
+        const n = put(bubbles, p.x, p.y + 1.35, p.z, headed(0), s, s * 0.86, s); if (n >= 0) gear.setXYZ(n, view.raised * fade, view.flash, view.gilt ? 1 + view.pairs : 0);
+      } else view.pairs = 0;
     }
 
     /* Windstream: air rushing round the follower alone. Everything grows with r.draft, the same number that adds the speed */
