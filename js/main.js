@@ -72,7 +72,7 @@
   function placeRacers(grid) {
     views.forEach(v => { world.scene.remove(v.root); free(v.root); });
     race = Race.create(grid, Math.random, { speed: mode.speed, laps: cup.laps });
-    if (adapting && race.player) { const { skill, seen } = recall(); atStart = skill; race.coach = Coach.create(race, { skill, seen, range: mode.range }); }
+    if (adapting && race.player) { const { skill, seen } = recall(); atStart = skill; race.coach = Coach.create(race, { skill, seen, ranges: grid.map(e => e.range) }); }
     views = race.racers.map(r => {
       const v = Characters.driving(cast[r.character], rides[r.vehicle]);
       v.flames = v.car.exhaust.map(p => {
@@ -90,13 +90,14 @@
 
   /* The four classes. Speed multiplies everyone's pace, the player's included. Rivals are the same driver in all of them but n150cc (mind),
      and never have a slower or faster kart than the player could. What differs is how well they drive, from 0 to 1 (skill.js):
-     levels are the lowest and highest in the field, the others evenly between; range is how far Rivals mode (coach.js) may take them */
+     levels are the lowest and highest in the field, the others evenly between; in Rivals mode (coach.js) every rival has a range
+     of levels of its own instead: range holds the weakest driver's and the strongest's, the others lie evenly between */
   const NEURAL = '<svg class="neural" viewBox="0 0 48 40" aria-hidden="true"><path d="M8 10 24 5M8 10l16 15M8 10l16 25M8 30 24 5M8 30l16-15M8 30l16 5M8 10l16 5M8 30l16-5M24 5l16 15M24 15l16 5M24 25l16-5M24 35l16-15"/><circle cx="8" cy="10" r="4.5"/><circle cx="8" cy="30" r="4.5"/><circle cx="24" cy="5" r="4"/><circle cx="24" cy="15" r="4"/><circle cx="24" cy="25" r="4"/><circle cx="24" cy="35" r="4"/><circle cx="40" cy="20" r="5"/></svg>';
   const MODES = [
-    { name: '50cc', speed: 0.8, levels: [0.15, 0.5], range: [0, 0.6], color: '#1fa864', note: 'Relaxed rivals, gentle speed' },
-    { name: '100cc', speed: 0.9, levels: [0.45, 0.8], range: [0.25, 0.85], color: '#1473e6', note: 'Steady rivals, brisk speed' },
-    { name: '150cc', speed: 1, levels: [0.7, 1], range: [0.5, 1], color: '#d4243a', note: 'Full speed, strong rivals' },
-    { name: 'n150cc', speed: 1, mind: Neural.team(Brain2), levels: [1, 1], range: [0.5, 1], icon: NEURAL, color: '#7a2fd0', note: 'Full speed, neural network rivals' },
+    { name: '50cc', speed: 0.8, levels: [0.15, 0.5], range: [[0, 0.25], [0.35, 0.6]], color: '#1fa864', note: 'Relaxed rivals, gentle speed' },
+    { name: '100cc', speed: 0.9, levels: [0.45, 0.8], range: [[0.25, 0.5], [0.6, 0.85]], color: '#1473e6', note: 'Steady rivals, brisk speed' },
+    { name: '150cc', speed: 1, levels: [0.7, 1], range: [[0.5, 0.7], [0.8, 1]], color: '#d4243a', note: 'Full speed, strong rivals' },
+    { name: 'n150cc', speed: 1, mind: Neural.team(Brain2), levels: [1, 1], range: [[0.6, 0.8], [0.8, 1]], icon: NEURAL, color: '#7a2fd0', note: 'Full speed, neural network rivals' },
   ];
   let mode = MODES[0];
   /* Rivals mode, the checkbox under the classes. What the coach makes of the player is kept for each class by itself, from race to race and between visits */
@@ -105,7 +106,7 @@
   const kept = {}, levelKey = () => `sunway-level-${mode.name}`;       // kept: for this visit, should storage be off
   function recall() {
     const [skill, seen] = (kept[mode.name] || store.get(levelKey()) || '').split(',').map(parseFloat);
-    return skill >= -0.1 && skill <= 1.05 && seen >= 0 ? { skill, seen } : { skill: (mode.range[0] + mode.range[1]) / 2, seen: 0 };
+    return skill >= -0.1 && skill <= 1.05 && seen >= 0 ? { skill, seen } : { skill: (mode.range[0][0] + mode.range[1][1]) / 2, seen: 0 };
   }
   const keep = ({ skill, seen }) => store.set(levelKey(), kept[mode.name] = `${skill.toFixed(3)},${seen}`);
   const outOf100 = v => Math.round(Math.max(0, Math.min(1, v)) * 100);
@@ -132,8 +133,8 @@
   function lineUp(player = -1, vehicle) {
     const rivals = shuffle(cast.map((_, i) => i).filter(i => i !== player)).slice(0, player < 0 ? FIELD : FIELD - 1);
     const garage = shuffle(rides.map((_, i) => i));
-    const [lo, hi] = mode.levels, level = shuffle(rivals.map((_, i) => lo + (hi - lo) * i / (rivals.length - 1)));      // a spread of good and less good drivers
-    const grid = rivals.map((c, i) => ({ character: c, mind: mode.mind, level: level[i], vehicle: garage[i], bike: rides[garage[i]].kind === 'bike', stats: rides[garage[i]].stats }));
+    const [lo, hi] = mode.levels, ranges = Coach.between(mode.range, rivals.length), rank = shuffle(rivals.map((_, i) => i));      // a spread of good and less good drivers, who stay that good for the whole cup
+    const grid = rivals.map((c, i) => ({ character: c, mind: mode.mind, level: lo + (hi - lo) * rank[i] / (rivals.length - 1), range: ranges[rank[i]], vehicle: garage[i], bike: rides[garage[i]].kind === 'bike', stats: rides[garage[i]].stats }));
     if (player >= 0) grid.splice(7, 0, { character: player, vehicle, bike: rides[vehicle].kind === 'bike', stats: rides[vehicle].stats, isPlayer: true });
     return grid;
   }
