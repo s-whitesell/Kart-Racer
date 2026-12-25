@@ -2,7 +2,7 @@
    It never touches a kart, and without a race.coach it does nothing: levels then stay what the class gave them.
 
    Every rival has a range of levels of its own, from the weakest driver's to the strongest's, and never leaves it. One number, coach.high, says how
-   high in their ranges they all are just now, 0 to 1. So the field rises and eases as one, and a better driver is always a better driver.
+   high in their ranges they all are just now, 0 to 1. So the field rises and eases as one, and nobody ever drives better than a stronger driver.
    Two things move it: the player's judged level, measured against the class (its lowest level to its highest), and, a little, the race itself: a
    player well clear of every rival gets a stronger field, and one well behind the middle of it an easier one.
 
@@ -14,7 +14,7 @@
    Only the player is judged. Rivals already answer to one another through the places they mean to be in; were they judged too, nothing would hold the levels in place.
 
    race.coach = Coach.create(race, { skill, seen, ranges }) before the start; Race.step does the rest. ranges: for every racer in grid order the lowest
-   and highest level it may have (nothing for the player). Coach.between(range, n) gives n of them, weakest driver first.
+   and highest level it may have (nothing for the player). Coach.between(range, n, pack) gives n of them, weakest driver first.
    coach.skill and coach.seen (how many stretches it rests on) afterwards are what to begin the next race with. */
 {
   const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
@@ -28,8 +28,9 @@
     BEND: 0.35, FAR: [30, 180], FREE: 0.8,                         // how much of it the race itself may add or take away; from how many metres clear or behind, and all of it at how many; when in the race that stops
   };
 
-  /* n ranges, weakest driver first: range holds the weakest one's and the strongest one's, the others lie evenly between */
-  const between = ([weak, strong], n) => Array.from({ length: n }, (_, i) => [0, 1].map(k => weak[k] + (strong[k] - weak[k]) * i / (n - 1)));
+  /* n ranges, weakest driver first: range holds the weakest one's and the strongest one's, the others lie evenly between.
+     With a pack, that many of the weakest all have the first range and everybody else the second */
+  const between = ([weak, strong], n, pack) => pack ? Array.from({ length: n }, (_, i) => (i < pack ? weak : strong)) : Array.from({ length: n }, (_, i) => [0, 1].map(k => weak[k] + (strong[k] - weak[k]) * i / (n - 1)));
 
   function create(race, { skill, seen = 0, ranges }) {
     const n = Math.round(Track.L / C.STRETCH), rivals = race.racers.filter(r => !r.isPlayer);

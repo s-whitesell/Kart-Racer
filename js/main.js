@@ -91,11 +91,12 @@
   /* The four classes. Speed multiplies everyone's pace, the player's included. Rivals are the same driver in all of them but n150cc (mind),
      and never have a slower or faster kart than the player could. What differs is how well they drive, from 0 to 1 (skill.js):
      levels are the lowest and highest in the field, the others evenly between; in Rivals mode (coach.js) every rival has a range
-     of levels of its own instead: range holds the weakest driver's and the strongest's, the others lie evenly between */
+     of levels of its own instead: range holds the weakest driver's and the strongest's, the others lie evenly between.
+     With a pack, that many of the weakest share the first range, and the others the second */
   const NEURAL = '<svg class="neural" viewBox="0 0 48 40" aria-hidden="true"><path d="M8 10 24 5M8 10l16 15M8 10l16 25M8 30 24 5M8 30l16-15M8 30l16 5M8 10l16 5M8 30l16-5M24 5l16 15M24 15l16 5M24 25l16-5M24 35l16-15"/><circle cx="8" cy="10" r="4.5"/><circle cx="8" cy="30" r="4.5"/><circle cx="24" cy="5" r="4"/><circle cx="24" cy="15" r="4"/><circle cx="24" cy="25" r="4"/><circle cx="24" cy="35" r="4"/><circle cx="40" cy="20" r="5"/></svg>';
   const MODES = [
-    { name: '50cc', speed: 0.8, levels: [0.25, 0.6], range: [[0, 0.2], [0.2, 0.55]], color: '#1fa864', note: 'Relaxed rivals, gentle speed' },
-    { name: '100cc', speed: 0.9, levels: [0.45, 0.8], range: [[0.05, 0.25], [0.4, 0.7]], color: '#1473e6', note: 'Steady rivals, brisk speed' },
+    { name: '50cc', speed: 0.8, levels: [0.25, 0.6], range: [[0.35, 0.5], [0.45, 0.7]], pack: 5, color: '#1fa864', note: 'Relaxed rivals, gentle speed' },
+    { name: '100cc', speed: 0.9, levels: [0.45, 0.8], range: [[0.5, 0.7], [0.65, 0.85]], pack: 5, color: '#1473e6', note: 'Steady rivals, brisk speed' },
     { name: '150cc', speed: 1, levels: [0.7, 1], range: [[0.2, 0.4], [0.75, 1]], color: '#d4243a', note: 'Full speed, strong rivals' },
     { name: 'n150cc', speed: 1, mind: Neural.team(Brain2), levels: [1, 1], range: [[0.35, 0.6], [0.75, 1]], icon: NEURAL, color: '#7a2fd0', note: 'Full speed, neural network rivals' },
   ];
@@ -134,7 +135,7 @@
   function lineUp(player = -1, vehicle) {
     const rivals = shuffle(cast.map((_, i) => i).filter(i => i !== player)).slice(0, player < 0 ? FIELD : FIELD - 1);
     const garage = shuffle(rides.map((_, i) => i));
-    const [lo, hi] = mode.levels, ranges = Coach.between(mode.range, rivals.length), rank = shuffle(rivals.map((_, i) => i));      // a spread of good and less good drivers, who stay that good for the whole cup
+    const [lo, hi] = mode.levels, ranges = Coach.between(mode.range, rivals.length, mode.pack), rank = shuffle(rivals.map((_, i) => i));      // a spread of good and less good drivers, who stay that good for the whole cup
     const grid = rivals.map((c, i) => ({ character: c, mind: mode.mind, level: lo + (hi - lo) * rank[i] / (rivals.length - 1), range: ranges[rank[i]], vehicle: garage[i], bike: rides[garage[i]].kind === 'bike', stats: rides[garage[i]].stats }));
     if (player >= 0) grid.splice(7, 0, { character: player, vehicle, bike: rides[vehicle].kind === 'bike', stats: rides[vehicle].stats, isPlayer: true });
     return grid;
@@ -159,7 +160,7 @@
   }
   function lights() {
     placeRacers(spectating ? lineUp() : regroup());
-    race.log = Racelog.create(race, { class: mode.name, classSpeed: mode.speed, classLevels: mode.levels, classRange: mode.range, rivalsMode: !!race.coach, cup: cup.id, leg: leg + 1, single, replay: sheets.length > (single ? 0 : leg), vehicle: rides[ride].name, character: cast[chosen].id },
+    race.log = Racelog.create(race, { class: mode.name, classSpeed: mode.speed, classLevels: mode.levels, classRange: mode.range, classPack: mode.pack ?? null, rivalsMode: !!race.coach, cup: cup.id, leg: leg + 1, single, replay: sheets.length > (single ? 0 : leg), vehicle: rides[ride].name, character: cast[chosen].id },
       () => ({ width: innerWidth, height: innerHeight, screenRatio: devicePixelRatio, pixelRatio: +quality.toFixed(2), shadows: world.shaded, planner: Planner.P.W, helper: Planner.helped, touch: touchy.matches, gpu }));
     if (spectating) { race.eye = race.racers[0]; cinema.start(); orbit.start(); }
     const p = eye();
@@ -747,7 +748,7 @@
   addEventListener('resize', resize);
   resize(); toMenu();
   Session.start(() => screen);
-  Racelog.start(MODES.map(({ name, speed, levels, range }) => ({ name, speed, levels, range })));
+  Racelog.start(MODES.map(({ name, speed, levels, range, pack }) => ({ name, speed, levels, range, pack })));
   requestAnimationFrame(loop);
 
   globalThis.Sunway = { get race() { return race; }, get screen() { return screen; } };     // for the console and tests
