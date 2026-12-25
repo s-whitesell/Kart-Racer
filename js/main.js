@@ -744,6 +744,7 @@
   tiles($('chartiles'), cast.map((c, i) => ({ name: c.name, src: faces[i], color: pale(tileColor(c)) })), pickCharacter);
   addEventListener('resize', resize);
   resize(); toMenu();
+  Session.start(() => screen);
   Racelog.start(MODES.map(({ name, speed, levels, range }) => ({ name, speed, levels, range })));
   requestAnimationFrame(loop);
 
