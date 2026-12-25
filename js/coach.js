@@ -21,7 +21,6 @@
   const C = {
     STRETCH: 160, WAIT: 7,                                         // metres; how many seconds a stretch waits for rivals further back to finish it too
     LOST: 0.2,                                                     // how much better than the best of them a player is taken to be who has left most rivals that far behind
-    SPAN: 0.34,                                                    // how much slower level 0 is than level 1, as a share of its pace. Being a little off only makes the judge a little hasty or slow
     UP: 0.1, DOWN: 0.09, HIT: 0.35, DROP: 0.35,                    // share of a new judgement that is taken over once the player is known; if hit; how far below the best so far it may fall
     QUICK: 3,                                                      // a player nobody has seen before is judged much faster at first: the first stretch counts 1/QUICK, the next 1/(QUICK + 1) and so on
     FORM: 0.1, SOON: 2,                                            // a change of form: from the third stretch in a row that is this much better, or worse, than expected, each counts this much more than the last
@@ -51,7 +50,7 @@
   function judge(race, coach, { k, time, hit, star, slack }) {
     if (star) return;
     const says = [];
-    for (const r of race.racers) if (!r.isPlayer) { const t = coach.marks[r.id].times[k]; if (t && !t.hit && !t.star) says.push(1 - (1 - (1 - C.SPAN * (1 - t.level)) * t.time / time) / C.SPAN); }
+    for (const r of race.racers) if (!r.isPlayer) { const t = coach.marks[r.id].times[k]; if (t && !t.hit && !t.star) says.push(Skill.level(Skill.pace(t.level) * time / t.time)); }
     const behind = race.racers.filter(r => !r.isPlayer && !coach.marks[r.id].times[k]);
     if (says.length < 3) {                                         // hardly anybody to compare with. Because the player has left them all behind? Then they are better than those are
       if (behind.length < 5) return;

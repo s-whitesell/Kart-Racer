@@ -25,11 +25,19 @@
     })());
   });
 
-  const S = {                                                      // [at level 0, at level 1]
-    start: [0.6, 0], skip: [1, 0], small: [0.8, 0], nerve: [0.26, 1.2], late: [0.8, 0], slip: [0.18, 0], weave: [0.4, 0], blind: [0.85, 0], miss: [0.7, 0], button: [3.5, 1],
+  const S = {                                                      // [at level 0, at level 1], or [at level 0, at EASY, at level 1]
+    start: [0.6, 0], skip: [1, 0], small: [0.8, 0], nerve: [0.27, 0.62, 1.2], late: [0.8, 0.15, 0], slip: [0.18, 0], weave: [0.4, 0], blind: [0.85, 0], miss: [0.7, 0], button: [3.5, 1],
+    EASY: 0.25, POW: 1.2,                                          // below EASY are the learners, who lift much more. The rest keep their foot down like anybody, and lose their time in drifts, boosts and lines
     CRAWL: 24, STAMP: 28,                                          // at 150cc: nobody slows for a bend below the first, or brakes for one below the second
   };
-  const at = (key, q) => mix(S[key][0], S[key][1], q * q);          // squared, so that equal steps in level are equal steps in lap time
+  const at = (key, q) => {
+    const [a, b, c] = S[key];
+    return c === undefined ? mix(a, b, q ** S.POW) : q < S.EASY ? mix(a, b, q / S.EASY) : mix(b, c, ((q - S.EASY) / (1 - S.EASY)) ** S.POW);
+  };
+  /* How long a lap takes a driver of some level, next to one at level 1 (measured over many races), and the other way round. The coach judges by it */
+  const PACE = [[0, 1.28], [0.25, 1.125], [0.45, 1.06], [1, 0.99]];
+  const between = (v, i, o) => { let k = 1; while (k < PACE.length - 1 && (v - PACE[k][i]) * (PACE[k][i] - PACE[k - 1][i]) > 0) k++; const a = PACE[k - 1], b = PACE[k]; return a[o] + (b[o] - a[o]) * (v - a[i]) / (b[i] - a[i]); };
+  const pace = level => between(level, 0, 1), level = pace => between(pace, 1, 0);
   const chance = (a, b) => { const x = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return x - Math.floor(x); };
   /* In a slower class the same bend asks less of a driver. So that a level costs the same share of a lap in every class, cornering is
      scaled to the class's pace, less and less towards level 1, which has nothing to lose */
@@ -80,5 +88,5 @@
   /* How many times longer than at its best this driver takes to react with an item */
   const button = r => at('button', r.ai.level ?? 1);
 
-  globalThis.Skill = { play, button, S };
+  globalThis.Skill = { play, button, pace, level, S };
 }

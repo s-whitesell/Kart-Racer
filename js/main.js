@@ -94,16 +94,16 @@
      of levels of its own instead: range holds the weakest driver's and the strongest's, the others lie evenly between */
   const NEURAL = '<svg class="neural" viewBox="0 0 48 40" aria-hidden="true"><path d="M8 10 24 5M8 10l16 15M8 10l16 25M8 30 24 5M8 30l16-15M8 30l16 5M8 10l16 5M8 30l16-5M24 5l16 15M24 15l16 5M24 25l16-5M24 35l16-15"/><circle cx="8" cy="10" r="4.5"/><circle cx="8" cy="30" r="4.5"/><circle cx="24" cy="5" r="4"/><circle cx="24" cy="15" r="4"/><circle cx="24" cy="25" r="4"/><circle cx="24" cy="35" r="4"/><circle cx="40" cy="20" r="5"/></svg>';
   const MODES = [
-    { name: '50cc', speed: 0.8, levels: [0.15, 0.5], range: [[0, 0.25], [0.35, 0.6]], color: '#1fa864', note: 'Relaxed rivals, gentle speed' },
-    { name: '100cc', speed: 0.9, levels: [0.45, 0.8], range: [[0.25, 0.5], [0.6, 0.85]], color: '#1473e6', note: 'Steady rivals, brisk speed' },
-    { name: '150cc', speed: 1, levels: [0.7, 1], range: [[0.5, 0.7], [0.8, 1]], color: '#d4243a', note: 'Full speed, strong rivals' },
-    { name: 'n150cc', speed: 1, mind: Neural.team(Brain2), levels: [1, 1], range: [[0.6, 0.8], [0.8, 1]], icon: NEURAL, color: '#7a2fd0', note: 'Full speed, neural network rivals' },
+    { name: '50cc', speed: 0.8, levels: [0.25, 0.6], range: [[0, 0.2], [0.2, 0.55]], color: '#1fa864', note: 'Relaxed rivals, gentle speed' },
+    { name: '100cc', speed: 0.9, levels: [0.45, 0.8], range: [[0.05, 0.25], [0.4, 0.7]], color: '#1473e6', note: 'Steady rivals, brisk speed' },
+    { name: '150cc', speed: 1, levels: [0.7, 1], range: [[0.2, 0.4], [0.75, 1]], color: '#d4243a', note: 'Full speed, strong rivals' },
+    { name: 'n150cc', speed: 1, mind: Neural.team(Brain2), levels: [1, 1], range: [[0.35, 0.6], [0.75, 1]], icon: NEURAL, color: '#7a2fd0', note: 'Full speed, neural network rivals' },
   ];
   let mode = MODES[0];
   /* Rivals mode, which is always on. What the coach makes of the player is kept for each class by itself, from race to race and between visits */
   const store = { get(k) { try { return localStorage.getItem(k); } catch { return null; } }, set(k, v) { try { localStorage.setItem(k, v); } catch { /* storage may be off */ } } };
   let meter = false;
-  const kept = {}, levelKey = () => `sunway-level-${mode.name}`;       // kept: for this visit, should storage be off
+  const kept = {}, levelKey = () => `sunway-judged-${mode.name}`;       // kept: for this visit, should storage be off
   function recall() {
     const [skill, seen] = (kept[mode.name] || store.get(levelKey()) || '').split(',').map(parseFloat);
     return skill >= -0.1 && skill <= 1.05 && seen >= 0 ? { skill, seen } : { skill: (mode.range[0][0] + mode.range[1][1]) / 2, seen: 0 };

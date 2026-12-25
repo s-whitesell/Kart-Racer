@@ -10,7 +10,7 @@
    races/<time>-<random>: one race each. builds/<code>: the tuning numbers of each version of the game that was raced.
    Every field is explained in the note that comes with the logs. When a field changes its meaning, raise FORMAT and say so there. */
 {
-  const FORMAT = 2, STRETCH = 150, OUTBOX = 'sunway-racelog', KEEP = 20;      // metres between two marks on the course; races kept in the browser while they cannot be sent
+  const FORMAT = 3, STRETCH = 150, OUTBOX = 'sunway-racelog', KEEP = 20;      // metres between two marks on the course; races kept in the browser while they cannot be sent
   const STATES = ['boost', 'drift', 'draft', 'star', 'shield', 'spin', 'stun', 'rail', 'offroad', 'air'];
   const AGAIN = 1, AFTER = 1, LIGHT = 2.5, SLOWEST = 200;           // a new bump of the same two: seconds since they last touched; when the speeds after it are taken; softer ones are left out; ms, the longest frame told apart
   const host = () => typeof globalThis.claude?.use === 'function' ? globalThis.claude : null;
