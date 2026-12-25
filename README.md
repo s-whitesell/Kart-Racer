@@ -38,6 +38,15 @@ Touchscreens get on-screen buttons, and the kart accelerates by itself.
 
 A longer drift gives a bigger boost. Driving close behind another kart builds up a windstream that raises your top speed.
 
+## Power-ups
+
+<picture>
+  <source media="(max-width: 600px)" srcset="docs/power-ups-phone.webp">
+  <img src="docs/power-ups.webp" alt="Power-up guide: what each of the nine power-ups does, which places can get it, and the chances of each by place. The same rules are written out in docs/details.md.">
+</picture>
+
+The full rules are in [docs/details.md](docs/details.md).
+
 ## How the code is laid out
 
 `index.html` holds the screens and loads the scripts in order. `css/style.css` styles them. The scripts are ordinary (non-module) files that share a few global objects, such as `Track` and `Race`, so their order matters.
