@@ -142,7 +142,7 @@ Drive through an item box to get one.
 
 When you hit somebody you hear it, and a count under your kart shows how many racers that power-up has caught: x1 for one, x2 for two and so on.
 
-A sign behind your kart warns you about shots coming from behind, and about star riders catching up. A golden star rider has a sign of its own, shaped like a star.
+A sign behind your kart warns you about shots coming from behind, and about star riders catching up. The sign for a star rider is a star: a rainbow one, or a golden one with turning rays of light.
 
 ## Boost strips
 
