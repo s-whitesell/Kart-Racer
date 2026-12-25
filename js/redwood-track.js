@@ -182,8 +182,8 @@
         knolls: [[at(196), 26, 15, 2.2], [at(520), 8, 16, 2.4]],
         mud: [[at(56), -36, 9, 5], [at(386), -48, 13, 7], [at(594), -45, 9, 4]],
       },
-      // two-way traffic on the highway: s where a side road starts to bend, the way it leaves (+1 onwards), how sharply, and metres of straight before the dark; early: moved on by this much of the gap between them, so that nobody pulls out into the pack just after the start
-      traffic: { lane: 5.5, speed: 19.6, slow: 12, fast: 0, count: 6, early: 0.75, ends: [{ s: 988, way: -1, angle: 1.08, radius: 26, out: 34 }, { s: 1818, way: 1, angle: 1.08, radius: 26, out: 34 }] },
+      // two-way traffic on the highway: s where a side road starts to bend, the way it leaves (+1 onwards), how sharply, and metres of straight before the dark (left: other values for the left side, here to keep its tunnel clear of the road that comes up from the city); early: moved on by this much of the gap between them, so that nobody pulls out into the pack just after the start
+      traffic: { lane: 5.5, speed: 19.6, slow: 12, fast: 0, count: 6, early: 0.75, ends: [{ s: 988, way: -1, angle: 1.08, radius: 26, out: 34, left: { angle: 1.75 } }, { s: 1818, way: 1, angle: 1.08, radius: 26, out: 34 }] },
       cows: COWS, hazards, extra, untaught: true,
       routes: ROUTES.map((q, k) => ({ steps: q.steps, line: picks => line(k, picks) })),
       city: { NODES, MIDS, STEP, TIP, CUT, EDGE, BLOCK, STREET, PARK, POOL, CARS, OUT, LANE, busy, light, door }, farm: { at, FROM, LONG, B, C, ISLES: FARMS, BURST, LOOPS, OPEN },

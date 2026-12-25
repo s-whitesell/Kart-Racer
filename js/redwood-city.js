@@ -161,15 +161,15 @@ World.tools.redwoodCity = ({ Track, renderer, group, near, small, bright, plain,
   }
   fill(MIDS[2], 0, [30, 25, 39, 32, 0, 28, 35, 31, 24]); fill(MIDS[3], 0, [21, 28, 32, 28, 0, 34, 32, 36, 45]);
   // the edge of the city, and what can be seen of the blocks beyond it
-  NODES.forEach((s, k) => { for (const e of [1, -1]) fill(s, e * STEP, high(k ? 23 : 16, k === 4 ? 34 : 44), { round: k > 0 && k < 4 ? [-e] : [], skip: (i, j) => (k === 4 && e > 0 && i === 1 + e && j === 1 - e) || (!k && e > 0 && i > j) }); });      // the road home passes behind the first one on the left
-  MIDS.forEach(s => { for (const e of [1, -1]) fill(s, e * 2 * STEP, high(18, 38), { round: [], skip: (i, j) => (e > 0 ? i - j > 0 : j - i > 0) || (s === MIDS[0] && e > 0 && !i && !j) }); });
+  NODES.forEach((s, k) => { for (const e of [1, -1]) fill(s, e * STEP, high(k ? 23 : 16, k === 4 ? 34 : 44), { round: k > 0 && k < 4 ? [-e] : [], skip: (i, j) => (k === 4 && e > 0 && i === 1 + e && j === 1 - e) || (!k && e < 0 && j > i) }); });      // the road home passes behind the first ones on the right
+  MIDS.forEach(s => { for (const e of [1, -1]) fill(s, e * 2 * STEP, high(18, 38), { round: [], skip: (i, j) => (e > 0 ? i - j > 0 : j - i > 0) || (s === MIDS[0] && e < 0 && !i && !j) }); });
   { const g = grid(NODES[4], STEP), ring = r => around([[-r, -r], [r, -r], [r, r], [-r, r]].map(([a, b]) => g(ROOM - LOT / 2 + a, -ROOM + LOT / 2 + b)));     // the tallest tower, at the last crossing
     for (const [r, y0, y1, kind] of [[11.5, 0, 44, 7], [9.2, 45, 72, 7], [6.2, 73, 90, 2]]) { const q = ring(r); q.forEach((a, i) => walls.windows(a, q[(i + 1) % 4], y0, y1, kind, '#f0f6ff')); ledge(q, y1 - 0.4, 0.6, 1.6, '#ffe6b0'); }
     stamp(near, new Batch().cyl('#ffcf5a', [0, 4, 0], 3.4, 9, { top: 0.06, sides: 4 }).cyl('#ffcf5a', [0, 13, 0], 0.18, 12, { sides: 5 }), ...g(ROOM - LOT / 2, -ROOM + LOT / 2), Math.PI / 4, 91); }
   // the streets in and out: shoulder to shoulder, lower towards the edge of town
   const row = (from, to, lo, hi) => { for (const e of [1, -1]) for (let s = from; s < to - 6;) { const w = Math.min(to - s, rnd(11, 17)), deep = 14, d0 = e * 18.6, d1 = e * (18.6 + deep), t = (s - from) / (to - from), ring = around([[s, d0], [s + w, d0], [s + w, d1], [s, d1]]), front = ring.map((p, i) => Math.abs(p[1]) < 19 && Math.abs(ring[(i + 1) % 4][1]) < 19); house(ring, lo + (hi - lo) * t + rnd(-3, 3), { shop: front, step: false }); const p = at(s + w / 2, e * 26); claim(p.x, p.z, 9); s += w; } };
   row(-26, 76, 12, 24); row(738, 766, 24, 14);
-  for (const s of [...NODES, ...MIDS]) for (const e of [1, -1]) for (const d of [72, 112, 142]) { const p = at(s, e * d); claim(p.x, p.z, s < 100 && e > 0 && d > 100 ? 8 : 41); }
+  for (const s of [...NODES, ...MIDS]) for (const e of [1, -1]) for (const d of [72, 112, 142]) { const p = at(s, e * d); claim(p.x, p.z, s < 100 && e < 0 && d > 100 ? 8 : 41); }
 
   /* ---------- where the side streets end: under a house ---------- */
   const arms = MIDS.flatMap((m, k) => [1, -1].flatMap(e => [1, -1].map(way => ({ m, k, e, way })))), rail = { from: -1 };
