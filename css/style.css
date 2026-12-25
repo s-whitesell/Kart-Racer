@@ -226,7 +226,8 @@ kbd{font:800 14px Overpass,sans-serif;background:#fff;color:var(--ink);text-shad
 #levels li{display:grid;grid-template-columns:30px 26px 1fr 28px 62px;gap:7px;align-items:center;padding:1px 4px;border-radius:8px}#levels .me{background:var(--yel);color:var(--ink)}
 #levels img{height:24px;width:26px;object-fit:contain}#levels i{height:9px;background:rgba(255,255,255,.25);border-radius:5px;overflow:hidden}#levels .me i{background:rgba(20,35,59,.25)}
 #levels u{display:block;height:100%;background:#35c8ff;transition:width .3s}#levels .me u{background:var(--ink)}#levels b,#levels span{text-align:right}#levels em{font-style:normal;color:var(--yel)}#levels .me em{color:inherit}
-[data-screen=result] #levels,[data-screen=watch] #levels{display:none}
+[data-screen=result] #levels{display:none}
+[data-spectate] #ranks:has(+#levels:not([hidden])){display:none}[data-screen=watch] #levels{pointer-events:auto}[data-screen=watch] #levels li{cursor:pointer}
 /* Little room: the spectate button goes beside its class instead of under it */
 @media (max-width:600px),(max-height:520px){#modes div{grid-template:auto/minmax(0,1fr) auto;gap:14px}#modes .spectate{display:grid;justify-items:center;align-content:center;gap:4px;padding:6px 10px;font-size:14px}#modes .spectate .neural{width:30px;height:25px}#modes .drive span{font-size:14px}}
 @media (max-height:520px){#modes{gap:22px 26px}}

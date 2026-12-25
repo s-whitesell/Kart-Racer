@@ -49,6 +49,8 @@ They load the game from the folder above this one.
     node tests/reverse-boost/rev.js ..
     node tests/reverse-boost/wild.js .. coast,redwood
     node tests/steady-60/smooth.js ..
+    node tests/steady-60/dip.js ..
+    node tests/steady-60/luck.js ..
     node tests/steady-60/simn.js <older copy of the game> ..
 
 `tests/browser` drives the real page with Playwright (`npm install playwright three@0.160.0` there first, and make an `out` folder). These are working scripts, not a polished suite.

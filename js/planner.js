@@ -6,8 +6,9 @@
   let pts, N, L, UX, UZ, LIMS, LINE, padAt, OPEN, PX, PZ, PS, PH, LEN;      // PX to LEN: the samples' x, z, s, h and len once more, in plain lists, which is a good deal quicker
   let line, veer, firm, star = false;                                     // the line being followed, its turn away from the road, how firmly it is kept to
 
-  // H steps ahead of T ticks each, keeping the W best; the rest weigh speed, boost, drift charge, heading, rails and traffic
-  const P = { H: 12, W: 14, T: 10, wv: 0.45, wb: 16, wc: 10, wh: 10.4, margin: 0.3, edge: 5, rail: 30, kart: 40, kr: 4.5, snake: 0, switch: 1.41, wl: 0.086, w9: 0, block: 45, wide: 0.9, way: 0.5, keep: 0.2 };
+  // H steps ahead of T ticks each, keeping the W best; the rest weigh speed, boost, drift charge, heading, rails and traffic.
+  // waste: what a drift let go before it earns a boost costs. Without it they hop into drifts all the time and drop them again at the next plan
+  const P = { H: 12, W: 14, T: 10, wv: 0.45, wb: 16, wc: 10, wh: 10.4, margin: 0.3, edge: 5, rail: 30, kart: 40, kr: 4.5, snake: 0, switch: 1.41, wl: 0.086, w9: 0, block: 45, wide: 0.9, way: 0.5, keep: 0.2, waste: 16 };
   const EDGE = 1.3, DT = 1 / 60, F = 16, MAXW = 64, MAXH = 40;
   const X = 0, Z = 1, HD = 2, VH = 3, V = 4, ST = 5, BO = 6, DR = 7, CH = 8, IX = 9, S = 10, D = 11, PR = 12, PEN = 13, J = 14, WARM = 15;
   const STEER = [-1, -0.5, 0, 0.5, 1], MODES = 3, A = STEER.length * MODES;   // modes: no drift, drift + release at the small boost, at the big one
@@ -92,7 +93,7 @@
       if (!dr && drift && Math.abs(steer) > DRIFT_STEER && v > DRIFT_MIN) { dr = Math.sign(steer); ch = 0; }
       if (dr) {
         ch += dt * (steer * dr >= 0.49 ? DRIFT_FULL : DRIFT_LOOSE);
-        if (!drift || v < DRIFT_END) { if (!drift && ch > DRIFT_ONE) bo = Math.max(bo, ch > DRIFT_TWO ? BOOST_TWO : BOOST_ONE); dr = 0; ch = 0; }
+        if (!drift || v < DRIFT_END) { if (ch <= DRIFT_ONE) pen += P.waste; else if (!drift) bo = Math.max(bo, ch > DRIFT_TWO ? BOOST_TWO : BOOST_ONE); dr = 0; ch = 0; }
       }
       const grip = Math.min(1, Math.abs(v) / 12) * Math.sign(v), ease = 1 - STIFF * c1(v / 60, 0, 1);
       const turn = dr ? dr * (DRIFT_TURN + DRIFT_LEAN * steer * dr) : steer * TURN;
