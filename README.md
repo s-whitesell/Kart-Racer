@@ -78,10 +78,16 @@ A longer drift gives a bigger boost. Driving close behind another kart builds up
 | `traffic-models.js` | The models of all road traffic, and where each vehicle has its lamps |
 | `traffic-lights.js` | How those lamps look from every side, and the light they throw on the road, the karts and each other |
 | `traffic-sound.js` | Which traffic, trains, planes and boats are near enough to hear |
-| `engines.js`, `engines/` | Recorded engine sounds, one for each vehicle and more for the traffic. Most come from [Firing Order](https://github.com/Meenic/firing-order) by Meenic, under the [MIT license](licenses/firing-order-LICENSE.txt) |
+| `engines.js`, `engines/` | Recorded engine sounds, one for each vehicle and more for the traffic. See [Credits](#credits) |
 
 Each n150cc network has 282 inputs, hidden layers of 128 and 96, and 3 outputs (steer, drift, brake). It does all the driving with the same controls as a player, and no extra speed. `ways.js` picks its route and `tactics.js` uses its power-ups.
 
 [`training/`](training/README.md) has the code that trained the networks, the final weights, and the game's tests.
 
 The characters, vehicles, speed classes, tracks and power-ups are described in [docs/details.md](docs/details.md).
+
+## Credits
+
+The lovely engine sounds come from **[Firing Order](https://github.com/Meenic/firing-order) by [Meenic](https://github.com/Meenic)**, a program that simulates engines live, with no audio samples. Most of the vehicles and much of the traffic use short loops recorded from it.
+
+Firing Order is copyright (c) 2026 Meenic and shared under the [MIT license](licenses/firing-order-LICENSE.txt).
