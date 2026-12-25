@@ -41,6 +41,9 @@ They load the game from the folder above this one.
     node tests/redwood/sim.js .. <seed> 1 1 1 1 1
     node tests/redwood/human.js .. redwood 1 2
     node tests/redwood/gates.js ..
+    node tests/fontana/sim.js .. 1 1 2
+    node tests/fontana/human.js ..
+    node tests/fontana/traffic.js ..
     node tests/coast/sim.js coast 2 2
     node tests/coast/boulders.js
     node tests/reverse-boost/rev.js ..
@@ -49,6 +52,8 @@ They load the game from the folder above this one.
     node tests/steady-60/simn.js <older copy of the game> ..
 
 `tests/browser` drives the real page with Playwright (`npm install playwright three@0.160.0` there first, and make an `out` folder). These are working scripts, not a polished suite.
+
+The other scripts in `tests/fontana` draw Inland Empire 500 in a page (`three.min.js` next to the folder, Playwright installed). `range.py` made the mountain heights in `js/fontana-range.js` from public elevation tiles.
 
 `tests/engine-load` measures how much work the engine sounds are (`sound.js`, and `fox.js` in Firefox) and compares how two versions sound (`hear.js <older copy of the game> ..`).
 

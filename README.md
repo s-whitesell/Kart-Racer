@@ -1,6 +1,6 @@
 # Sunway Racers
 
-A bright, cartoony 3D kart racer that runs in the browser. Pick one of seventeen characters and one of thirteen vehicles, choose a whole cup or a single track, and race eight computer drivers. There are three cups and nine tracks.
+A bright, cartoony 3D kart racer that runs in the browser. Pick one of seventeen characters and one of thirteen vehicles, choose a whole cup or a single track, and race eight computer drivers. There are three cups and ten tracks.
 
 It is plain HTML, CSS and JavaScript, drawn with [three.js](https://threejs.org/). There is nothing to build or install.
 
@@ -48,7 +48,7 @@ A longer drift gives a bigger boost. Driving close behind another kart builds up
 | `race.js` | Race rules, driving physics, collisions and power-up behaviour, in fixed 60 Hz steps with no drawing |
 | `track.js` | The cups, the shape of Sunway Loop, and the maths every track shares |
 | `coast-track.js`, `redwood-track.js` | The shape, routes and moving hazards of Pelican Coast and Redwood Ramble. They load right after `track.js` |
-| `tokyo-plan.js`, `iceland-track.js`, `bayou-track.js`, `canyon-track.js`, `keys-track.js`, `columbia-track.js` | The shape and moving hazards of each Prototype Cup and Star Cup track |
+| `tokyo-plan.js`, `iceland-track.js`, `bayou-track.js`, `canyon-track.js`, `keys-track.js`, `columbia-track.js`, `fontana-track.js` | The shape and moving hazards of each Prototype Cup and Star Cup track |
 | `elements.js` | Geysers, ice, waves and lava bombs |
 | `ways.js` | Which route each rival takes where there is a choice |
 | `traffic.js`, `highway.js` | Slow traffic, two-way traffic and cows |
@@ -62,7 +62,7 @@ A longer drift gives a bigger boost. Driving close behind another kart builds up
 | `world.js` | Scenery for Sunway Loop |
 | `coast-cliffs.js`, `coast.js` | Scenery for Pelican Coast |
 | `redwood-fountain.js`, `redwood-city.js`, `redwood-farms.js`, `redwood.js` | Scenery for Redwood Ramble. The first three load between `coast.js` and `redwood.js` |
-| `tokyo.js`, `iceland.js`, `bayou.js`, `canyon.js`, `keys.js`, `columbia.js` | Scenery for the Prototype Cup and Star Cup tracks |
+| `tokyo.js`, `iceland.js`, `bayou.js`, `canyon.js`, `keys.js`, `columbia.js`, `fontana.js`, `fontana-range.js` | Scenery for the Prototype Cup and Star Cup tracks. `fontana-range.js` holds the real mountain heights round Fontana |
 | `kit.js`, `characters.js`, `vehicles.js` | The modelling kit, and the characters and vehicles built with it |
 | `items.js`, `powerups.js` | Power-up models and visual effects |
 | `drift.js` | The sparks, flames and streaks of a drift |

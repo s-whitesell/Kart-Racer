@@ -53,7 +53,7 @@ Nine karts and four bikes. The numbers are compared with the Go-Getter.
 | 50cc | 80% | Levels 15 to 50: careful in bends, few drifts, slow with items |
 | 100cc | 90% | Levels 45 to 80: drift more, with some mistakes |
 | 150cc | 100% | Levels 70 to 100: strong, with few mistakes |
-| n150cc | 100% | Driven by neural networks, one trained for each Prototype Cup track and Sunway Loop. A general network drives on Key Lime Causeway, and the 150cc driver on Redwood Ramble, Pelican Coast and Columbia Cloudburst |
+| n150cc | 100% | Driven by neural networks, one trained for each Prototype Cup track except Inland Empire 500, and one for Sunway Loop. A general network drives on Key Lime Causeway, and the 150cc driver on Redwood Ramble, Pelican Coast, Columbia Cloudburst and Inland Empire 500 |
 
 In 50cc, 100cc and 150cc the rivals are the same driver, which plans about two seconds ahead several times a second. A level from 0 to 100 says how well it drives. No rival ever has a slower or faster kart than you could.
 
@@ -93,6 +93,7 @@ You can also race any one track by itself, without points.
 | Frostfire Fjord | 3.0 km | A volcanic island on a winter night, with geysers, a slippery glacier cave, falling lava bombs and waves on a black beach |
 | Gaslight Bayou | 2.6 km | An old quarter at dusk, a haunted cemetery, a paddle steamer to drive through, an alligator swamp and a carnival parade |
 | Copperhead Canyon | 3.1 km | A desert town, freight trains, a mine with runaway carts, a slot canyon, tumbleweeds and a dust devil |
+| Inland Empire 500 | 3.5 km | The lost superspeedway at Fontana, California, with banked turns under snowy mountains, Route 66 and its neon, orange groves, a freeway full of lorries, and a jump over molten steel in the old mill |
 
 ### Star Cup (three laps each)
 
@@ -111,6 +112,7 @@ Some tracks let you pick a route, and the rivals choose for themselves each lap:
 - **Frostfire Fjord:** a geyser can throw you onto a high road along the cliff.
 - **Gaslight Bayou:** the back row between the tombs, then two boardwalks through the swamp or the mud between them.
 - **Copperhead Canyon:** a wash under the railway, a crystal shaft beside the mine, and a jump across the canyon. Use a boost on the jump, or you may fall short.
+- **Inland Empire 500:** a dirt road through the orange groves beside Route 66, and pit road beside the banking of turn four. On the freeway all the traffic goes your way and the lane on the far left is always free. Everybody clears the steel, even at low speed.
 - **Key Lime Causeway:** the old railway bridge beside the highway, with no traffic but two missing spans to jump; surf, boardwalk or dunes along the beach; and a narrow boardwalk through the mangroves, where big crabs nap. Hitting any crab, there or on the beach, spins you out.
 - **Columbia Cloudburst:** a track through Fort Vancouver, the empty bike path down the middle of the I-205 bridge, the airport terminal and its teal carpet, and a boardwalk over the river. The left half of each highway is oncoming traffic. A plane on the ground knocks you into a hop. Highway traffic comes and goes by ramps and changes lanes, and everything on wheels signals before it turns.
 

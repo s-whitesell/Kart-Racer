@@ -113,7 +113,7 @@
 
   /* Original pieces, one for each track. A piece is a set of eight-bar sections and an order to play them in, long enough that
      a race hears little of it twice; every return comes with another lead, backing or key. Melody: eighth notes, '-' holds, '.' rests. */
-  const N = { c: 0, 'c#': 1, db: 1, d: 2, eb: 3, e: 4, f: 5, 'f#': 6, g: 7, ab: 8, a: 9, 'a#': 10, bb: 10, b: 11 };
+  const N = { c: 0, 'c#': 1, db: 1, d: 2, 'd#': 3, eb: 3, e: 4, f: 5, 'f#': 6, g: 7, 'g#': 8, ab: 8, a: 9, 'a#': 10, bb: 10, b: 11 };
   const TYPES = { '': [0, 4, 7], m: [0, 3, 7], '7': [0, 4, 10], M7: [4, 7, 11], m7: [3, 7, 10] };
   const chord = name => { const [, root, type] = /^([A-G][b#]?)(.*)$/.exec(name), n = N[root.toLowerCase()]; return { bass: 36 + n + (n < 4 ? 12 : 0), notes: TYPES[type].map(i => 60 + (n + i) % 12) }; };
   const section = (chords, tune) => {

@@ -266,7 +266,8 @@
     v.lean += ((bike ? -0.5 : 0.1) * (r.drift ? r.drift * 1.1 : r.steer) * quick - v.lean) * ease;
     v.slide += (r.drift * 0.42 - v.slide) * ease;
     v.root.position.set(x, y, z);
-    v.root.rotation.set(-rise - v.pitch, h, 0);
+    if (Track.banked) { const c = Math.cos(h - here.h), s = Math.sin(h - here.h), side = r.spin > 0 || r.leap ? 0 : Track.rise(r.s - s, r.d + c) - Track.rise(r.s + s, r.d - c); v.bank = (v.bank || 0) + (Math.atan(side / 2) - (v.bank || 0)) * ease_(dt); } else v.bank = 0;      // leaning with a banked road
+    v.root.rotation.set(-rise - v.pitch, h, v.bank);
     // Spin-outs whirl the kart twice and ease to a stop; a solid bump makes it wobble
     const left = r.spin / Race.K.SPIN, whirl = r.spin > 0 ? r.spinDir * 4 * Math.PI * (1 - left * left) : 0, daze = r.stun > 0 ? Math.sin(race.time * 38) * Math.min(1, r.stun * 3) : 0;
     v.tilt.rotation.set(r.boost > 0 ? -0.05 : 0, v.slide + whirl + daze * 0.13, v.lean + daze * 0.16);
