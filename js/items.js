@@ -514,7 +514,7 @@
       card(FLASH, spot.x, spot.y, spot.z, facing(0), 1.75 * s * beat * view.pop, YELLOW[0], r.radiant ? 0.45 : 0.62);
       show(suns, s);
     }
-    const LAYER = 0.13;                                            // how much wider each layer of the golden shield is
+    const LAYER = 0.07;                                            // how far apart the layers of the golden shield float
     /* Star power and raised shields */
     function drawPower(r, view, dt, t) {
       const p = view.root.position, on = r.star > 0 && (calm || r.star > 1.6 || r.star * 2.5 % 1 > 0.4);      // blinks as it runs out
@@ -526,7 +526,7 @@
           spawn('card', p.x + rnd(1.2), p.y + 0.4 + Math.random() * 2, p.z + rnd(1.2), Math.sin(r.vh) * r.v * 0.35, 1.2, Math.cos(r.vh) * r.v * 0.35, 0.6, 0.2 + Math.random() * 0.2, r.radiant ? SUN[slot % 2] : RAINBOW[slot % 6], 0, 1, STAR);
       }
       view.flash = Math.max(0, (view.flash || 0) - dt * 2.5);
-      // one bubble for each layer, the outer ones a little wider. A layer that is lost swells and fades
+      // a layer of panels for each hit it takes, the outer ones smaller and floating a little further out. A layer that is lost swells and fades
       const layers = view.layers ??= [0, 0, 0], fade = r.shield > 0 && r.shield < 1.6 ? calm ? 0.5 : 0.6 + 0.4 * Math.cos(r.shield * 16) : 1;
       if (r.shield > 0) view.gilt = r.gold;
       for (let i = 0; i < 3; i++) {
