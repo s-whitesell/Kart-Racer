@@ -55,7 +55,7 @@ A longer drift gives a bigger boost. Driving close behind another kart builds up
 | `planner.js` | The driver behind every rival in 50cc, 100cc and 150cc |
 | `planner-helper.js` | Works out those rivals' plans on a second processor core. `planner.js` starts it, so it has no line in `index.html` |
 | `skill.js` | Turns a level into better or worse driving |
-| `coach.js` | Rivals mode: judges the player and moves the levels |
+| `coach.js` | Rivals mode: judges the player and moves each rival's level within its own range |
 | `neural.js`, `brain-2.js` | The n150cc rivals: the code that runs their networks, and the trained weights |
 | `driver.js` | What a rival does each step, in order: drive, skill, the course's dangers, items |
 | `tactics.js` | When rivals use their power-ups |
