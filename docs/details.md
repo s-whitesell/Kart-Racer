@@ -1,4 +1,4 @@
-# Sunway Racers in detail
+# Kart Racer Rivals in detail
 
 The characters, vehicles, speed classes, tracks and rules of the game. To run it, and for the controls and the code, see the [README](../README.md).
 
@@ -50,14 +50,14 @@ Nine karts and four bikes. The numbers are compared with the Go-Getter.
 
 | Class | Speed | Rivals |
 | --- | --- | --- |
-| 50cc | 80% | Levels 15 to 50: careful in bends, few drifts, slow with items |
-| 100cc | 90% | Levels 45 to 80: drift more, with some mistakes |
-| 150cc | 100% | Levels 70 to 100: strong, with few mistakes |
-| n150cc | 100% | Driven by neural networks, one trained for each Prototype Cup track except Inland Empire 500, and one for Sunway Loop. A general network drives on Key Lime Causeway, and the 150cc driver on Redwood Ramble, Pelican Coast, Columbia Cloudburst and Inland Empire 500 |
+| 50cc | 80% | Levels 0 to 60: careful in bends, few drifts, slow with items |
+| 100cc | 90% | Levels 25 to 85: drift more, with some mistakes |
+| 150cc | 100% | Levels 50 to 100: strong, with few mistakes |
+| n150cc | 100% | Driven by neural networks, one trained for each Prototype Cup track and one for Sunway Loop. A general network drives on Key Lime Causeway, and the 150cc driver on Redwood Ramble, Pelican Coast, Columbia Cloudburst and Inland Empire 500 |
 
 In 50cc, 100cc and 150cc the rivals are the same driver, which plans about two seconds ahead several times a second. A level from 0 to 100 says how well it drives. No rival ever has a slower or faster kart than you could.
 
-**Rivals mode** is a checkbox under the classes. With it on, the game judges your driving as you race, and the rivals' levels move with it. Each rival has a range of its own for the whole cup, evenly staggered from the weakest driver to the strongest: 0 to 25 up to 35 to 60 in 50cc, 25 to 50 up to 60 to 85 in 100cc, 50 to 70 up to 80 to 100 in 150cc, and 60 to 80 up to 80 to 100 in n150cc. They rise and ease together, so the strongest driver stays the strongest. They also drive a little better when you are well clear of them all, and a little worse when you are well behind the middle of the field, until the last fifth. Press <kbd>L</kbd> in a race to see everybody's level, highest first, with their place in the race.
+**The rivals adapt to you** in every race you drive in, whatever the class. The game judges your driving as you race, and the rivals' levels move with it. Each rival has a range of its own for the whole cup, evenly staggered from the weakest driver to the strongest: 0 to 25 up to 35 to 60 in 50cc, 25 to 50 up to 60 to 85 in 100cc, 50 to 70 up to 80 to 100 in 150cc, and 60 to 80 up to 80 to 100 in n150cc. They rise and ease together, so the strongest driver stays the strongest. They also drive a little better when you are well clear of them all, and a little worse when you are well behind the middle of the field, until the last fifth. Press <kbd>Shift</kbd> + <kbd>L</kbd> in a race to see everybody's level, highest first, with their place in the race.
 
 ### Spectate
 
@@ -93,7 +93,6 @@ You can also race any one track by itself, without points.
 | Frostfire Fjord | 3.0 km | A volcanic island on a winter night, with geysers, a slippery glacier cave, falling lava bombs and waves on a black beach |
 | Gaslight Bayou | 2.6 km | An old quarter at dusk, a haunted cemetery, a paddle steamer to drive through, an alligator swamp and a carnival parade |
 | Copperhead Canyon | 3.1 km | A desert town, freight trains, a mine with runaway carts, a slot canyon, tumbleweeds and a dust devil |
-| Inland Empire 500 | 3.5 km | The lost superspeedway at Fontana, California, with banked turns under snowy mountains, Route 66 and its neon, orange groves, a freeway full of lorries, and a jump over molten steel in the old mill |
 
 ### Star Cup (three laps each)
 
@@ -101,6 +100,7 @@ You can also race any one track by itself, without points.
 | --- | --- | --- |
 | Key Lime Causeway | 3.2 km | The Florida Keys: a pastel town, a long highway bridge, a beach, a glass tunnel under the reef, mangroves and an open drawbridge, with sailboats and a city across the water |
 | Columbia Cloudburst | 3.3 km | Downtown Vancouver, Washington in the rain, two-way highway traffic, two Columbia River bridges, and Portland airport with taxiing planes, takeoffs and landings |
+| Inland Empire 500 | 3.5 km | The lost superspeedway at Fontana, California, with banked turns under snowy mountains, Route 66 and its neon, orange groves, a freeway full of lorries, and a jump over molten steel in the old mill |
 
 ### Choosing your way
 
@@ -112,9 +112,9 @@ Some tracks let you pick a route, and the rivals choose for themselves each lap:
 - **Frostfire Fjord:** a geyser can throw you onto a high road along the cliff.
 - **Gaslight Bayou:** the back row between the tombs, then two boardwalks through the swamp or the mud between them.
 - **Copperhead Canyon:** a wash under the railway, a crystal shaft beside the mine, and a jump across the canyon. Use a boost on the jump, or you may fall short.
-- **Inland Empire 500:** a dirt road through the orange groves beside Route 66, and pit road beside the banking of turn four. On the freeway all the traffic goes your way and the lane on the far left is always free. Everybody clears the steel, even at low speed.
 - **Key Lime Causeway:** the old railway bridge beside the highway, with no traffic but two missing spans to jump; surf, boardwalk or dunes along the beach; and a narrow boardwalk through the mangroves, where big crabs nap. Hitting any crab, there or on the beach, spins you out.
 - **Columbia Cloudburst:** a track through Fort Vancouver, the empty bike path down the middle of the I-205 bridge, the airport terminal and its teal carpet, and a boardwalk over the river. The left half of each highway is oncoming traffic. A plane on the ground knocks you into a hop. Highway traffic comes and goes by ramps and changes lanes, and everything on wheels signals before it turns.
+- **Inland Empire 500:** a dirt road through the orange groves beside Route 66, and pit road beside the banking of turn four. On the freeway all the traffic goes your way and the lane on the far left is always free. Everybody clears the steel, even at low speed.
 
 ### How a track describes its choices
 

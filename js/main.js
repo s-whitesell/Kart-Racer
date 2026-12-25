@@ -72,7 +72,7 @@
   function placeRacers(grid) {
     views.forEach(v => { world.scene.remove(v.root); free(v.root); });
     race = Race.create(grid, Math.random, { speed: mode.speed, laps: cup.laps });
-    if (adapting && race.player) { const { skill, seen } = recall(); atStart = skill; race.coach = Coach.create(race, { skill, seen, ranges: grid.map(e => e.range) }); }
+    if (race.player) { const { skill, seen } = recall(); race.coach = Coach.create(race, { skill, seen, ranges: grid.map(e => e.range) }); }
     views = race.racers.map(r => {
       const v = Characters.driving(cast[r.character], rides[r.vehicle]);
       v.flames = v.car.exhaust.map(p => {
@@ -100,9 +100,9 @@
     { name: 'n150cc', speed: 1, mind: Neural.team(Brain2), levels: [1, 1], range: [[0.6, 0.8], [0.8, 1]], icon: NEURAL, color: '#7a2fd0', note: 'Full speed, neural network rivals' },
   ];
   let mode = MODES[0];
-  /* Rivals mode, the checkbox under the classes. What the coach makes of the player is kept for each class by itself, from race to race and between visits */
+  /* Rivals mode, which is always on. What the coach makes of the player is kept for each class by itself, from race to race and between visits */
   const store = { get(k) { try { return localStorage.getItem(k); } catch { return null; } }, set(k, v) { try { localStorage.setItem(k, v); } catch { /* storage may be off */ } } };
-  let adapting = store.get('sunway-rivals') === 'on', atStart = 0, meter = false;
+  let meter = false;
   const kept = {}, levelKey = () => `sunway-level-${mode.name}`;       // kept: for this visit, should storage be off
   function recall() {
     const [skill, seen] = (kept[mode.name] || store.get(levelKey()) || '').split(',').map(parseFloat);
@@ -110,8 +110,8 @@
   }
   const keep = ({ skill, seen }) => store.set(levelKey(), kept[mode.name] = `${skill.toFixed(3)},${seen}`);
   const outOf100 = v => Math.round(Math.max(0, Math.min(1, v)) * 100);
-  /* The L key: everybody from the highest level down, with their place in the race and how far ahead of the player they are. The player
-     only has a level in Rivals mode, and is last without one. A number moves once the level is most of a point away from it, and equal
+  /* Shift and L: everybody from the highest level down, with their place in the race and how far ahead of the player they are. The player
+     is last for as long as they have no level. A number moves once the level is most of a point away from it, and equal
      ones keep their order, so that two close drivers do not keep changing places */
   let ranked = [];
   function levels(order) {
@@ -184,7 +184,7 @@
         <span><strong>${cast[r.character].name}${r.isPlayer ? ' (you)' : ''}</strong><small>${rides[r.vehicle].name}</small></span>
         <span>${r.time != null ? clockText(r.time) : `${race.laps > 1 ? `Lap ${r.lap}, ` : ''}${Math.ceil(r.toGo)} m left`}</span>${scored() ? `<b class="gain">+${Points.worth(r.place)}</b>` : ''}</li>`).join('');
     };
-    $('levelnote').textContent = race.coach ? `Rivals mode: your level went from ${outOf100(atStart)} to ${outOf100(race.coach.skill)}` : ''; if (race.coach) keep(race.coach);
+    if (race.coach) keep(race.coach);
     $('watch').hidden = spectating; $('tabs').hidden = !scored(); $('again').textContent = single ? 'Race again' : 'Replay'; board('race'); if (scored()) tally = setTimeout(() => board('cup'), 4000);
     confetti = 90; banner(''); if (race.player) { Race.goOn(race, mode.mind, race.coach ? Math.max(0, Math.min(1, race.coach.skill)) : mode.levels[1]); cinema.start(); } encore = 2;
     hud(true); show('result');
@@ -480,7 +480,7 @@
     if (screen === 'race' && MAP[e.code]) e.preventDefault();
     else if (screen === 'watch' && /^(up|down|left|right)$/.test(MAP[e.code])) { e.preventDefault(); if (!e.repeat) follow(neighbour(/up|left/.test(MAP[e.code]) ? -1 : 1)); }
     else if (e.code === 'Escape' || e.code === 'KeyP') { if (screen === 'race' || screen === 'watch') pause(); else if (screen === 'paused') resume(); }
-    else if (e.code === 'KeyL' && screen === 'race') { if (!e.repeat) { meter = !meter; hud(true); } }
+    else if (e.code === 'KeyL' && e.shiftKey && screen === 'race') { if (!e.repeat) { meter = !meter; hud(true); } }
     else if (e.code === 'KeyC' && screen === 'watch' && !e.repeat) cinematic(!cine);
     else if (e.code === 'KeyM' && (screen === 'race' || screen === 'watch' || screen === 'paused')) mute();
     else if ((screen === 'mode' || screen === 'cup') && e.code.startsWith('Arrow')) {
@@ -540,7 +540,7 @@
   }
   /* What is being raced, for the pause menu */
   function where() {
-    const lines = [`${spectating ? 'Watching ' : ''}${mode.name}${race.coach ? ', Rivals mode' : ''}`, ...(single ? ['Single race', Track.name] : [cup.name, `${spectating ? 'Track' : 'Race'} ${leg + 1} of ${cup.tracks.length}: ${Track.name}`])];
+    const lines = [`${spectating ? 'Watching ' : ''}${mode.name}`, ...(single ? ['Single race', Track.name] : [cup.name, `${spectating ? 'Track' : 'Race'} ${leg + 1} of ${cup.tracks.length}: ${Track.name}`])];
     $('where').replaceChildren(...lines.map((text, i) => Object.assign(document.createElement(i < 2 ? 'b' : 'span'), { textContent: text })));
   }
   function pause() { if (screen !== 'race' && screen !== 'watch') return; before = screen; race.log?.paused(); document.querySelectorAll('#touch .on').forEach(b => { b.classList.remove('on'); keys.delete(b.dataset.k); }); Sound.engine(null); Sound.music(false); where(); show('paused'); $('resume').focus(); }
@@ -575,7 +575,6 @@
   /* Every class can be driven or just watched */
   $('modes').innerHTML = MODES.map(m => `<div style="--c:${m.color}"><button class="drive"><b>${m.icon || ''}${m.name}</b><span>${m.note}</span></button><button class="spectate" aria-label="Spectate ${m.name}">${EYE}Spectate</button></div>`).join('');
   [...$('modes').children].forEach((box, i) => [...box.children].forEach((b, watch) => { b.onclick = () => { spectate(!!watch); mode = MODES[i]; Sound.play('click'); toCups(); }; }));
-  $('adapt').checked = adapting; $('adapt').onchange = e => { adapting = e.target.checked; store.set('sunway-rivals', adapting ? 'on' : 'off'); Sound.play('click'); };
   function toModes() { show('mode'); $('modes').children[MODES.indexOf(mode)].children[+spectating].focus(); }
   /* Each cup shows its tracks, drawn as on the minimap */
   function outline(id) {
@@ -588,7 +587,7 @@
   const outlines = {};
   function toCups() {
     $('cuphead').textContent = spectating ? `Watch ${mode.name}: choose a track` : 'Choose a cup or one track';
-    $('cups').innerHTML = CUPS.map(c => `<div class="sign" style="--c:${c.color}">${spectating ? `<b>${TROPHY}${c.name}</b>` : `<button class="whole"><b>${TROPHY}${c.name}</b><span>Race all ${c.tracks.length}</span></button>`}
+    $('cups').innerHTML = CUPS.map(c => `<div class="sign" style="--c:${c.color}">${spectating ? `<b>${CupIcons[c.id] || TROPHY}${c.name}</b>` : `<button class="whole"><b>${CupIcons[c.id] || TROPHY}${c.name}</b><span>Race all ${c.tracks.length}</span></button>`}
       <span class="stops">${c.tracks.map(t => `<button>${outlines[t.id] ||= outline(t.id)}${t.name}</button>`).join('')}</span></div>`).join('');
     [...$('cups').children].forEach((sign, i) => {
       const pick = (alone, then) => () => { cup = CUPS[i]; single = alone; Sound.play('click'); then(); };

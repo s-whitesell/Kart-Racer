@@ -99,6 +99,6 @@
     me.fontana = { JUMP, FREEWAY, TRIP, WIDE, bank: steep, mainline, GROVE, inGap };
     return me;
   }
-  Track.add({ id: 'fontana', name: 'Inland Empire 500', cup: 'prototype', order: 16, plan });
+  Track.add({ id: 'fontana', name: 'Inland Empire 500', cup: 'star', order: 16, plan });
   globalThis.FontanaPlan = { CORNERS };
 }

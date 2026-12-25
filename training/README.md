@@ -1,4 +1,4 @@
-# How the Sunway Racers neural networks were trained
+# How the Kart Racer Rivals neural networks were trained
 
 The n150cc rivals now use a second generation of networks, which has its own folder: [`neural-2`](neural-2/README.md).
 

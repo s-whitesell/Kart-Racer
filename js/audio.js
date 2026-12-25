@@ -30,7 +30,7 @@
     }), others = slots(NEAR), road = slots(3);
     engine = { buf, in: f, voice: null, motor: '', others, traffic: road, states: new Map(), passing: hiss('bandpass', 300, 0.6), f: f.frequency, g: out.gain,
       wind: hiss('bandpass', 1100, 0.8), road: hiss('lowpass', 420, 0.3), skid: hiss('bandpass', 900, 2.2), jet: hiss('bandpass', 600, 0.7),
-      t: 0, gear: 0, shift: 0, revs: 0, load: 0, settled: 0, wander: 0, aim: 0, pops: [] };
+      t: 0, ...fresh(), load: 0, settled: 0, wander: 0, work: 0, aim: 0, pops: [] };
   }
   function tone(freq, at, len, type = 'square', vol = 0.12, slide = 0, to = master) {
     if (!ctx) return;
@@ -40,23 +40,41 @@
     g.gain.setValueAtTime(0.0001, at); g.gain.exponentialRampToValueAtTime(vol, at + 0.012); g.gain.exponentialRampToValueAtTime(0.0001, at + len);
     o.connect(g); g.connect(to); o.start(at); o.stop(at + len + 0.02);
   }
+  /* Off a boost strip or out of a drift: a push of air with a soft thump under it. No two are the same, and the next one soon after is quieter */
+  let blew = -9;
+  function whoosh(t) {
+    const n = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain(), some = () => 0.8 + Math.random() * 0.4, len = 0.55 * some(), top = 1000 * some(), vol = 0.2 * some() * (t - blew < 2.5 ? 0.65 : 1); blew = t;
+    n.buffer = engine.buf; f.type = 'lowpass'; f.Q.value = 0.5; f.frequency.setValueAtTime(220, t); f.frequency.exponentialRampToValueAtTime(top, t + len * 0.3); f.frequency.exponentialRampToValueAtTime(180, t + len);
+    g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(vol, t + len * 0.22); g.gain.exponentialRampToValueAtTime(0.0005, t + len);
+    n.connect(f); f.connect(g); g.connect(master); n.start(t, Math.random() * 3); n.stop(t + len + 0.02);
+    tone(92 * some(), t, 0.22, 'sine', vol * 0.9, 0.5);
+  }
   const PLAYER = 5.6, RIVALS = 7, TRAFFIC = 8;                  // how loud the recorded engines are
   const NEAR = 4, EARSHOT = 42;                                // how many rivals can be heard at once, and from how far
-  const fresh = () => ({ gear: 0, shift: 0, revs: 0 });
-  /* Gear and revs for a racer; e keeps them from frame to frame */
+  const fresh = () => ({ gear: 0, shift: 0, revs: 0, v: 0, pace: 0, held: 0, over: false, easy: 0 });
+  /* Gear and revs for a racer; e keeps them from frame to frame. Whoever holds the gas without getting any faster shifts up once more and lets
+     the engine turn slowly (e.over), as anybody would on a long drive; it shifts back down to pull. An electric motor has no gears at all */
   function rev(e, r, dt, wobble) {
-    const speed = Math.min(1.35, Math.abs(r.v) / (TOP * r.stats.speed)), gas = r.input.gas || r.boost > 0, was = e.gear;
+    const speed = Math.min(1.35, Math.abs(r.v) / (TOP * r.stats.speed)), gas = r.input.gas || r.boost > 0, was = e.gear, { smooth, cruise } = Engines.traits(Engines.of(r.vehicle));
+    if (smooth) { e.shift = e.off = e.easy = 0; e.changed = e.over = false; e.revs += (Math.min(1, speed / 1.35) - e.revs) * Math.min(1, dt * 8); return speed; }
+    if (dt > 0) { e.pace += ((Math.abs(r.v) - e.v) / dt - e.pace) * Math.min(1, dt * 6); e.v = Math.abs(r.v); }
     while (e.gear < GEARS.length - 1 && speed > GEARS[e.gear]) e.gear++;
     while (e.gear > 0 && speed < GEARS[e.gear - 1] - 0.06) e.gear--;
     e.changed = e.gear !== was;
     if (e.changed) e.shift = e.gear > was ? 0.16 : 0;
+    const steady = cruise !== null && gas && !(r.boost > 0) && !r.drift && speed > 0.5, over = e.over;
+    e.held = steady && Math.abs(e.pace) < 3 ? e.held + dt : 0;
+    e.over = steady && (e.over ? e.pace < 7 : e.held > 0.6);
+    if (e.over && !over) e.shift = 0.2;
+    e.easy += ((e.over ? 1 : 0) - e.easy) * Math.min(1, dt * (e.over ? 3 : 9));
     e.shift = Math.max(0, e.shift - dt);
     const low = e.gear ? GEARS[e.gear - 1] : 0, high = GEARS[e.gear];
     let revs = speed < 0.03 ? (gas ? 0.45 : 0) : (e.gear ? 0.42 : 0.12) + (e.gear ? 0.5 : 0.8) * Math.min(1.2, Math.max(-0.1, (speed - low) / (high - low)));
-    if (r.boost > 0) revs += 0.08;
+    if (r.boost > 0) revs = Math.min(revs, 0.6 + 0.12 * Math.max(0, speed - 1) / 0.35);      // plenty of pull, well short of a scream
+    if (e.over) revs = cruise * (0.7 + 0.3 * Math.min(1.15, speed));
     if (r.drift) revs += 0.1 + 0.05 * Math.sin(wobble * 7);
     e.goal = gas ? revs : revs * 0.86; e.off = Math.abs(e.goal - e.revs);
-    e.revs += (e.goal - e.revs) * Math.min(1, dt * 8);
+    e.revs += (e.goal - e.revs) * Math.min(1, dt * (e.over ? 5 : 8));
     return speed;
   }
   /* Give each of the sounds in `list` ({ id, engine, ... }) a voice of its own while it is among the nearest. sing(slot, q) sets how it sounds */
@@ -83,14 +101,14 @@
       let st = e.states.get(r.id); if (!st) e.states.set(r.id, st = fresh());
       rev(st, r, dt, t + r.id);
       const dx = r.x - me.x, dz = r.z - me.z, dist = Math.hypot(dx, dz);
-      if (dist < EARSHOT) near.push({ id: r.id, engine: Engines.of(r.vehicle), st, dx, dz, dist, vx: Math.sin(r.vh) * r.v, vz: Math.cos(r.vh) * r.v, loud: (1 - dist / EARSHOT) ** 1.6 });
+      if (dist < EARSHOT) near.push({ id: r.id, level: Engines.traits(Engines.of(r.vehicle)).level, engine: Engines.of(r.vehicle), st, dx, dz, dist, vx: Math.sin(r.vh) * r.v, vz: Math.cos(r.vh) * r.v, loud: (1 - dist / EARSHOT) ** 1.6 });
     }
     near.sort((a, b) => a.dist - b.dist); near.length = Math.min(near.length, NEAR);
     const each = RIVALS * 0.07 / Math.max(1.5, near.reduce((n, q) => n + q.loud, 0));
     share(e.others, near, t, (slot, q) => {
       slot.voice.set(Math.min(1, q.st.revs), 1, t, place(slot, q) * (1 + (q.id - 4) * 0.004));
       slot.f.setTargetAtTime((600 + 1700 * q.st.revs) * (0.4 + 0.6 * q.loud), t, 0.08);
-      slot.g.setTargetAtTime(each * q.loud * (q.st.shift ? 0.4 : 1), t, 0.08);
+      slot.g.setTargetAtTime(each * q.loud * q.level * (q.st.shift ? 0.4 : 1), t, 0.08);
     });
     const cars = TrafficSound.heard(race, me).map(q => ({ ...q, id: q.key, engine: q.sound })), some = TRAFFIC * 0.05 / Math.max(1.2, cars.reduce((n, q) => n + q.loud, 0) * 0.8);
     share(e.traffic, cars, t, (slot, q) => {
@@ -300,29 +318,34 @@
       if (!r) { for (const g of [e.g, e.wind.g, e.road.g, e.skid.g, e.jet.g, e.passing.g]) to(g, 0, 0.06); quiet(e.others, t); quiet(e.traffic, t); e.pops = []; return; }
       const dt = Math.min(0.1, Math.max(0, t - e.t)); e.t = t;
       const boosting = r.boost > 0, gas = r.input.gas || boosting, drifting = !!r.drift;
-      const motor = Engines.of(r.vehicle), bank = Engines.bank(ctx, motor);
+      const motor = Engines.of(r.vehicle), bank = Engines.bank(ctx, motor), { smooth, level } = Engines.traits(motor);
       if (e.motor !== motor && bank) { e.voice?.stop(t); e.motor = motor; e.voice = new Engines.Voice(ctx, bank, e.in); }
       const last = e.revs, speed = rev(e, r, dt, t);
       if (e.changed) e.settled = 0;
       if (race) field(r, race, dt, t, behind);
 
-      if ((e.aim -= dt) <= 0) { e.aim = 0.3 + Math.random() * 0.9; e.wanderTo = (Math.random() - 0.5) * 0.07; }      // never quite the same note twice
-      e.wander += ((e.wanderTo || 0) - e.wander) * Math.min(1, dt * 3);
+      if ((e.aim -= dt) <= 0) { e.aim = (0.3 + Math.random() * 0.9) * (1 + 2 * e.easy); e.wanderTo = (Math.random() - 0.5) * (0.07 - 0.04 * e.easy); }      // never quite the same note twice
+      e.wander += ((e.wanderTo || 0) - e.wander) * Math.min(1, dt * (3 - 2 * e.easy));
+      // The road goes on working the engine at a steady speed: bends and climbs lean on it, a descent takes the load off
+      const went = Math.abs(r.v) * dt, climb = went > 0.05 && e.height !== undefined ? Math.max(-0.12, Math.min(0.12, (r.y - e.height) / went)) : 0; e.height = r.y;
+      e.work += (Math.max(-0.3, Math.min(0.6, 0.3 * Math.abs(r.steer || 0) + 5 * climb)) - e.work) * Math.min(1, dt * 2.5);
       const lifted = !gas && e.load > 0.7 && last > 0.5;
       e.load += ((gas && !e.shift ? 1 : 0) - e.load) * Math.min(1, dt * (gas ? 9 : 6));
-      if (lifted && !e.pops.length && t > (e.quiet || 0)) { let at = t + 0.12; e.quiet = t + 1.5; for (let n = 1 + Math.floor(Math.random() * 4); n--; at += 0.06 + Math.random() * 0.14) e.pops.push(at); }
+      if (lifted && !smooth && !e.pops.length && t > (e.quiet || 0)) { let at = t + 0.12; e.quiet = t + 1.5; for (let n = 1 + Math.floor(Math.random() * 4); n--; at += 0.06 + Math.random() * 0.14) e.pops.push(at); }
       while (e.pops.length && e.pops[0] <= t) { e.pops.shift(); if (!gas && e.voice) pop(t); }
 
       const steady = gas && !boosting && !drifting && e.off < 0.05;
       e.settled = steady ? Math.min(1, e.settled + dt / 2.5) : Math.max(0, e.settled - dt * 3);
-      const calm = 1 - 0.45 * e.settled, now = Math.max(0, e.revs + e.wander);
+      const calm = smooth ? 1 : 1 - 0.45 * e.settled * (1 - 0.5 * Math.max(0, e.work)), now = Math.max(0, e.revs + e.wander);
 
-      e.voice?.set(Math.min(1, e.revs) + e.wander * 0.3, e.load, t);
-      to(e.f, (1900 + 4600 * now) * (0.5 + 0.5 * e.load) * (0.5 + 0.5 * calm) * (boosting ? 0.75 : 1), 0.05);      // a boost is felt in the revs and the rush of air, not in the volume
-      to(e.g, PLAYER * (0.032 + 0.034 * e.load) * calm * (boosting ? 0.85 : 1) * (e.shift ? 0.45 : 1), 0.04);
+      e.voice?.set(smooth ? e.revs : Math.min(1, e.revs) * (1 - 0.05 * e.easy * e.work) + e.wander * 0.3, e.load, t, 1, e.easy * (1 - Math.max(0, e.work)));
+      to(e.f, (1900 + 4600 * now) * (0.5 + 0.5 * e.load) * (0.5 + 0.5 * calm) * (boosting ? 0.7 : 1) * (1 + 0.35 * e.easy * e.work), 0.05);      // a boost is felt in the revs and the rush of air, not in the volume
+      to(e.g, PLAYER * level * (smooth ? Math.min(1, 0.25 + speed) * (0.045 + 0.021 * e.load) : 0.032 + 0.034 * e.load) * calm * (boosting ? 0.85 : 1) * (e.shift ? 0.45 : 1), 0.04);
       to(e.road.g, 0.035 * Math.min(1, speed) ** 1.5, 0.15); to(e.road.f, 260 + 340 * speed + 900 * Math.abs(e.wander), 0.3);
       to(e.skid.g, drifting ? 0.05 + 0.02 * Math.sin(t * 11) : 0, drifting ? 0.05 : 0.09); to(e.skid.f, 780 + 260 * Math.min(2, r.charge) + 90 * Math.sin(t * 5), 0.08);
-      to(e.jet.g, boosting ? 0.035 : 0, boosting ? 0.04 : 0.25); to(e.jet.f, boosting ? 950 : 450, boosting ? 0.25 : 0.4);
+      // A boost is a low rush of air that swells and dies away by itself, a little different every time
+      e.blown = boosting ? (e.blown || 0) + dt : 0; if (boosting && e.blown <= dt) e.gust = 0.8 + Math.random() * 0.45;
+      to(e.jet.g, boosting ? 0.03 * Math.max(0.35, 1 - e.blown * 0.8) : 0, boosting ? 0.1 : 0.3); to(e.jet.f, boosting ? 420 * e.gust : 260, boosting ? 0.3 : 0.5);
       to(e.wind.g, r.draft * 0.22, 0.08); to(e.wind.f, 700 + 1300 * r.draft, 0.1);
     },
     play(name) {
@@ -332,7 +355,7 @@
       else if (name === 'go') tone(880, t, 0.6, 'square', 0.16);
       else if (name === 'click') tone(660, t, 0.08, 'triangle', 0.2, 1.5);
       else if (name === 'hop') tone(300, t, 0.12, 'triangle', 0.18, 1.8);
-      else if (name === 'boost') tone(160, t, 0.5, 'triangle', 0.13, 4);
+      else if (name === 'boost') whoosh(t);
       else if (name === 'bump') tone(130, t, 0.16, 'square', 0.16, 0.4);
       else if (name === 'lap') [72, 76, 79, 84].forEach((n, i) => tone(midi(n), t + i * 0.08, 0.18, 'square', 0.1));
       else if (name === 'box') [0, 1, 2, 3, 4, 5].forEach(i => tone(midi(76 + (i % 3) * 4), t + i * 0.14, 0.09, 'square', 0.07));
