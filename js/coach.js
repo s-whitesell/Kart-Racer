@@ -8,6 +8,9 @@
    Two things move it: the player's judged level, measured against the class (its lowest level to its highest), and, a little, the race itself: a
    player well clear of every rival gets a stronger field, and one well behind the middle of it an easier one.
 
+   And while the player is first and well clear of the next driver, everybody gets a little better still, even beyond their range: LEADS says from how
+   many metres and by how much. coach.step is how many of those hold, coach.extra the part of it that has taken effect.
+
    Judging: the course is cut into stretches of about 160 m. Whenever the player has finished one, their time for it is compared with the time each
    rival took for the same stretch at the level that rival was driving at. Somebody exactly as quick as a rival at level 0.6 is a 0.6. So nothing
    here has to know the course, the class or the kind of driver.
@@ -29,6 +32,7 @@
     RATE: 0.12,                                                    // how much coach.high may change per second
     BEND: 0.35, FAR: [30, 180], FREE: 0.8,                         // how much of it the race itself may add or take away; from how many metres clear or behind, and all of it at how many; when in the race that stops
     PLACE: 4, HOLD: 3, JOIN: 3,                                    // the pack steps up while the player is in this place or better; seconds a place must have been held; seconds from one level to the other
+    LEADS: [[90, 0.05], [180, 0.1]],                               // metres the player leads by, and how much is then added to every rival's level (in all, not on top of the one before). HOLD and JOIN count here too
   };
 
   /* n ranges, weakest drivers first: the first `pack` of them have the pack's, the rest the strong ones' */
@@ -36,13 +40,13 @@
 
   function create(race, { skill, seen = 0, ranges }) {
     const n = Math.round(Track.L / C.STRETCH), rivals = race.racers.filter(r => !r.isPlayer);
-    const coach = { ranges, low: Math.min(...rivals.map(r => ranges[r.id][0])), top: Math.max(...rivals.map(r => ranges[r.id][1])), high: 0, skill, best: skill, n, long: Track.L / n, waiting: [], marks: race.racers.map(() => ({ next: 1, since: null, hit: false, star: false, slack: 0, level: 0, times: [] })), seen, form: 0, up: false, held: 0, joined: 0, turns: [] };
+    const coach = { ranges, low: Math.min(...rivals.map(r => ranges[r.id][0])), top: Math.max(...rivals.map(r => ranges[r.id][1])), high: 0, skill, best: skill, n, long: Track.L / n, waiting: [], marks: race.racers.map(() => ({ next: 1, since: null, hit: false, star: false, slack: 0, level: 0, times: [] })), seen, form: 0, up: false, held: 0, joined: 0, turns: [], step: 0, due: 0, extra: 0, leads: [] };
     coach.strong = ranges[rivals.reduce((a, b) => (ranges[b.id][1] > ranges[a.id][1] ? b : a)).id]; coach.high = goal(race, coach); settle(race, coach);
     return coach;
   }
-  function settle(race, { ranges, strong, high, joined }) {
+  function settle(race, { ranges, strong, high, joined, extra }) {
     const level = ([lo, hi]) => lo + (hi - lo) * high, best = level(strong);
-    for (const r of race.racers) if (!r.isPlayer) { const own = level(ranges[r.id]); r.ai.level = own + (best - own) * joined; }
+    for (const r of race.racers) if (!r.isPlayer) { const own = level(ranges[r.id]); r.ai.level = Math.min(1, own + (best - own) * joined + extra); }
   }
   /* Should the pack drive with the strong ones? */
   function gather(race, coach) {
@@ -50,6 +54,15 @@
     coach.held = place <= C.PLACE === coach.up ? 0 : coach.held + Race.DT;
     if (coach.held >= C.HOLD) { coach.up = !coach.up; coach.held = 0; coach.turns.push([race.time, coach.up]); }
     const most = Race.DT / C.JOIN; coach.joined += clamp((coach.up ? 1 : 0) - coach.joined, -most, most);
+  }
+
+  /* How far is the player in front, if they are, and what does that add? */
+  function chase(race, coach) {
+    const p = race.player; let next = -Infinity; for (const r of race.racers) if (r !== p) next = Math.max(next, r.progress);
+    const lead = p.progress - next, step = C.LEADS.filter(([far]) => lead >= far).length;
+    coach.due = step === coach.step ? 0 : coach.due + Race.DT;
+    if (coach.due >= C.HOLD) { coach.step = step; coach.due = 0; coach.leads.push([race.time, step ? C.LEADS[step - 1][1] : 0]); }
+    const most = C.LEADS[0][1] * Race.DT / C.JOIN; coach.extra += clamp((coach.step ? C.LEADS[coach.step - 1][1] : 0) - coach.extra, -most, most);
   }
 
   /* How high in their ranges the rivals should be heading */
@@ -67,7 +80,7 @@
     const behind = race.racers.filter(r => !r.isPlayer && !coach.marks[r.id].times[k]);
     if (says.length < 3) {                                         // hardly anybody to compare with. Because the player has left them all behind? Then they are better than those are
       if (behind.length < 5) return;
-      says.length = 0; says.push(Math.max(...behind.map(r => r.ai.level)) + C.LOST);
+      says.length = 0; says.push(Math.max(...behind.map(r => r.ai.level)) - coach.extra + C.LOST);
     }
     says.sort((a, b) => a - b);
     const m = says.length >> 1, view = clamp(says.length % 2 ? says[m] : (says[m - 1] + says[m]) / 2, -0.3, 1.3), up = view > coach.skill;
@@ -98,7 +111,7 @@
       judge(race, coach, coach.waiting.shift());
     }
     const most = C.RATE * Race.DT;
-    coach.high += clamp(goal(race, coach) - coach.high, -most, most); gather(race, coach); settle(race, coach);
+    coach.high += clamp(goal(race, coach) - coach.high, -most, most); gather(race, coach); chase(race, coach); settle(race, coach);
   }
   const straight = r => { for (let s = 0; s <= 36; s += 6) if (Math.abs(Track.at(r.s + s).k) > 0.006) return false; return true; };
 
