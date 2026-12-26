@@ -222,8 +222,8 @@
     const strips = [...pads, ...lanes.flatMap(a => a.pads.map(s => [s, alley.d[nearest(s)]])), ...(field ? field.pads.map(([k, s]) => [s, trail(k, s)]) : []), ...ramps.map(m => [m.s + 8, m.d])];
     /* Five item boxes in a row across the road; in the field they hang over the paths; `boxes` places those of single rows */
     const spread = [-10, -5, 0, 5, 10], boxesAt = s => (boxes && boxes[s] ? boxes[s] : field && along(s) < 1 ? [trail(2, s) - 2.6, trail(2, s) + 2.6, trail(1, s), trail(0, s) - 2.6, trail(0, s) + 2.6] : spread.map(d => d * at(s).half / HALF));
-    // Boost strips: where along the lap, how far left of centre, and how far they are turned to the left of the road's direction
-    return { zones: {}, traffic: null, cows: null, ...rest, alley: alley || null, blocks: blocks || null, lawns: lawns || null, edge, within, taut, field: field ? { ...field, trails: tables, ramps, hill, trail, trailEdge, mudEdge, pitEdge, along, broad } : null, sides, ground, rise, lift: lift || null, boxesAt, shelf: shelf ? { ...shelf, foot, beside, above } : null, pts, N, L, HALF, pads: strips.map(([s, d, turn = 0], i) => ({ s, d, turn, ...point(s, d), aside: i >= pads.length })), at, point, project, wrapAngle, mod };
+    // Boost strips: where along the lap, how far left of centre, how far they are turned to the left of the road's direction, and half their width
+    return { zones: {}, traffic: null, cows: null, ...rest, alley: alley || null, blocks: blocks || null, lawns: lawns || null, edge, within, taut, field: field ? { ...field, trails: tables, ramps, hill, trail, trailEdge, mudEdge, pitEdge, along, broad } : null, sides, ground, rise, lift: lift || null, boxesAt, shelf: shelf ? { ...shelf, foot, beside, above } : null, pts, N, L, HALF, pads: strips.map(([s, d, turn = 0, wide = 3.4], i) => ({ s, d, turn, wide, ...point(s, d), aside: i >= pads.length })), at, point, project, wrapAngle, mod };
   }
 
   /* ---------- the courses, in race order ---------- */

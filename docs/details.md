@@ -52,14 +52,14 @@ Ten karts and five bikes. The numbers are compared with the Go-Getter.
 
 | Class | Speed | Rivals |
 | --- | --- | --- |
-| 50cc | 80% | Levels 0 to 60: careful in bends, few drifts, slow with items |
-| 100cc | 90% | Levels 25 to 85: drift more, with some mistakes |
-| 150cc | 100% | Levels 50 to 100: strong, with few mistakes |
+| 50cc | 80% | Levels 35 to 70: careful in bends, few drifts, slow with items |
+| 100cc | 90% | Levels 50 to 85: drift more, with some mistakes |
+| 150cc | 100% | Levels 65 to 100: strong, with few mistakes |
 | n150cc | 100% | Driven by neural networks, one trained for each Prototype Cup track and one for Sunway Loop. A general network drives on Key Lime Causeway, and the 150cc driver on Redwood Ramble, Pelican Coast, Columbia Cloudburst and Inland Empire 500 |
 
 In 50cc, 100cc and 150cc the rivals are the same driver, which plans about two seconds ahead several times a second. A level from 0 to 100 says how well it drives. No rival ever has a slower or faster kart than you could.
 
-**The rivals adapt to you** in every race you drive in, whatever the class. The game judges your driving as you race, and the rivals' levels move with it. Each rival has a range of its own for the whole cup, evenly staggered from the weakest driver to the strongest: 0 to 25 up to 35 to 60 in 50cc, 25 to 50 up to 60 to 85 in 100cc, 50 to 70 up to 80 to 100 in 150cc, and 60 to 80 up to 80 to 100 in n150cc. They rise and ease together, so the strongest driver stays the strongest. They also drive a little better when you are well clear of them all, and a little worse when you are well behind the middle of the field, until the last fifth. Press <kbd>Shift</kbd> + <kbd>L</kbd> in a race to see everybody's level, highest first, with their place in the race.
+**The rivals adapt to you** in every race you drive in, whatever the class. The game judges your driving as you race, and the rivals' levels move with it. Each rival has a range of its own for the whole cup. The five weakest share one range and the three strongest another: 35 to 50 and 45 to 70 in 50cc, 50 to 70 and 65 to 85 in 100cc, 65 to 85 and 80 to 100 in 150cc and n150cc. While you hold 4th place or better, the five weakest drive at the strongest ones' level, until you drop back to 5th or worse. If you lead the next driver by 90 m, every rival's level goes up by 5, and by 10 from 180 m, up to 100. They rise and ease together, so the strongest driver stays the strongest. They also drive a little better when you are well clear of them all, and a little worse when you are well behind the middle of the field, until the last fifth. Press <kbd>Shift</kbd> + <kbd>L</kbd> in a race to see everybody's level, highest first, with their place in the race.
 
 ### Spectate
 
@@ -117,7 +117,7 @@ Some tracks let you pick a route, and the rivals choose for themselves each lap:
 - **Copperhead Canyon:** a wash under the railway, a crystal shaft beside the mine, and a jump across the canyon. Use a boost on the jump, or you may fall short.
 - **Key Lime Causeway:** the old railway bridge beside the highway, with no traffic but two missing spans to jump; surf, boardwalk or dunes along the beach; and a narrow boardwalk through the mangroves, where big crabs nap. Hitting any crab, there or on the beach, spins you out.
 - **Columbia Cloudburst:** a track through Fort Vancouver, the empty bike path down the middle of the I-205 bridge, the airport terminal and its teal carpet, and a boardwalk over the river. The left half of each highway is oncoming traffic. A plane on the ground knocks you into a hop. Highway traffic comes and goes by ramps and changes lanes, and everything on wheels signals before it turns.
-- **Inland Empire 500:** a dirt road through the orange groves beside Route 66, and pit road beside the banking of turn four. On the freeway all the traffic goes your way and the lane on the far left is always free. Everybody clears the steel, even at low speed.
+- **Inland Empire 500:** a dirt road through the orange groves beside Route 66, and pit road beside the banking of turn four, with boost strips and item boxes of its own. Rows of wide boost strips fill the outer half of the banking before and after the finish line, with item boxes on the inside. On the freeway all the traffic goes your way: half of it comes down from the pass on the right, and half joins from a ramp on the left and crosses every lane to the exit. Everybody clears the steel, even at low speed.
 
 ### How a track describes its choices
 
@@ -128,6 +128,8 @@ For anyone changing a track. The full explanation is at the top of `js/track.js`
 - `field` is open ground with dirt paths, mud and ramps.
 - `routes` list the steps where a rival has a choice, and `js/ways.js` picks from them afresh each lap.
 - `round` on a moving hazard, such as a boulder, makes karts meet it as a circle at its real height, so they can pass under it while it is in the air. It rolls on after a hit.
+- `aims` are places on the open road worth driving for, such as a row of boost strips. Each rival picks one of them every lap.
+- `boxes` puts a row's item boxes in one part of the road.
 - `untaught: true` means that no neural network knows the track, so n150cc uses the 150cc driver there.
 
 ## Power-ups
@@ -151,7 +153,7 @@ A sign behind your kart warns you about shots coming from behind, and about star
 
 ## Boost strips
 
-A strip launches you the way its arrows point. That works in reverse too: if you back onto a strip in the direction of its arrows, it launches you backwards, unless you are holding only the gas.
+A strip launches you the way its arrows point. That works in reverse too: if you back onto a strip in the direction of its arrows, it launches you backwards, unless you are holding only the gas. Most strips are the same width, but a track can make them wider.
 
 ## Bumping
 

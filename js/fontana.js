@@ -3,7 +3,7 @@
    The course and everything that moves on it are in fontana-track.js, the shape of the mountains in fontana-range.js. Placement is by Track (s along the lap,
    d left of the centre) or map(x, y), as on the minimap: x east, y north. Seeded. */
 World.sets.fontana = renderer => {
-  const T = THREE, Track = globalThis.Track.course('fontana'), { pts, N, L, zones, alley, fontana } = Track, { JUMP, FREEWAY, TRIP, WIDE, mainline } = fontana, TAU = Math.PI * 2;
+  const T = THREE, Track = globalThis.Track.course('fontana'), { pts, N, L, zones, alley, fontana } = Track, { JUMP, FREEWAY, FEEDER, TRIP, WIDE, mainline, ramp } = fontana, TAU = Math.PI * 2;
   const { Batch, trim, tiles, fit, LAST, shape, canvas, texture, makeSun, smooth, lerp, clamp01, decal, prism, hip } = World.tools;
   const SECTORS = 22, HAZE = '#f6d9bf', CONCRETE = '#d9d2c6', STEEL = '#8b5a45', RUST = '#a4553a', GLOW = '#ff8a2a';
   let seed = 66;
@@ -24,6 +24,9 @@ World.sets.fontana = renderer => {
     const d = (x - out.x) * Math.cos(out.h) - (z - out.z) * Math.sin(out.h), a = (x - out.x) * Math.sin(out.h) + (z - out.z) * Math.cos(out.h);
     return [Math.max(Math.abs(d - (OTHER[0] + (out.free ? OURS[1] : OTHER[1])) / 2) - ((out.free ? OURS[1] : OTHER[1]) - OTHER[0]) / 2, Math.abs(a) - 8), out.y];
   }
+  /* The ramp that comes in from the left: how far a place is from its middle, how high it is there, and how far along */
+  function rampDist(x, z) { let best = 1e9, k = 0; for (let i = 0; i < ramp.length; i += 2) { const p = ramp[i], q = (p.x - x) ** 2 + (p.z - z) ** 2; if (q < best) { best = q; k = i; } } return [Math.sqrt(best), ramp[k].y, k]; }
+  const PORTAL = ramp.findIndex(p => { const q = Track.project(p.x, p.z, Track.at(1830).i); return q.d > q.half + 3; }), TAPER = FEEDER.beside + FEEDER.long + 14;
 
   /* ---------- light and sky: a clear afternoon after rain, the sun in the south-west ---------- */
   const LIGHT = new T.Vector3(0.62, 0.66, -0.5).normalize(), { sun, follow } = makeSun(group, LIGHT, '#ffdcae', 2.5, '#dcecff', '#c79f86', 1.25);
@@ -93,7 +96,8 @@ World.sets.fontana = renderer => {
       // the ground comes up to the road; outside the banking it falls away steeply behind the wall
       y = lerp(p.y - 0.4, y, smooth(oval ? 6 : 5, oval ? (p.d < 0 ? 26 : 12) : 46, D)); if (ld < 60) y = lerp(ly - 0.35, y, smooth(WIDE + 2, WIDE + 22, ld)); if (fd < 60) y = lerp(fy - 0.4, y, smooth(3, 40, fd) * 1);
       if (D < 3) y = p.y - 0.4; if (p.s > JUMP.lip - 6 && p.s < JUMP.far + 6 && D < 9) y = p.y - 6;
-      const tuck = Math.max(1 - smooth(-3, 1.5, D), 1 - smooth(-3, 1.5, ld - WIDE), 1 - smooth(-2, 3, fd)); seen[q] = y; height[q] = y - 1.5 * tuck - (joins && ld < WIDE + 7 ? 1.2 : 0); dist[q] = Math.min(D, ld - WIDE, fd); at[q] = p.s; dirt[q] = D;
+      const [rd, ry] = rampDist(x, z); if (rd < 40) y = lerp(ry - 0.4, y, smooth(FEEDER.wide + 2, FEEDER.wide + 13, rd));
+      const tuck = Math.max(1 - smooth(0, 3, rd - FEEDER.wide), 1 - smooth(-3, 1.5, D), 1 - smooth(-3, 1.5, ld - WIDE), 1 - smooth(-2, 3, fd)); seen[q] = y; height[q] = y - 1.5 * tuck - (joins && ld < WIDE + 7 ? 1.2 : 0); dist[q] = Math.min(D, ld - WIDE, fd); at[q] = p.s; dirt[q] = D;
     }
     const y = (x, z) => { const fx = Math.max(0, Math.min(W - 1.001, (x - X0) / CELL)), fz = Math.max(0, Math.min(H - 1.001, (z - Z0) / CELL)), i = Math.floor(fx), j = Math.floor(fz), u = fx - i, v = fz - j, q = j * W + i; return lerp(lerp(height[q], height[q + 1], u), lerp(height[q + W], height[q + W + 1], u), v); };
     return { X0, Z0, CELL, W, H, height, seen, dist, at, dirt, y };
@@ -135,6 +139,7 @@ World.sets.fontana = renderer => {
     cell('leap', 0, 1932, 682, 116, (w, h) => { fill('#2a2433', w, h); say('LEAP THE STEEL', w / 2, 46, 70, '#ffb13a', w - 40); say('▲  flat out, no brakes  ▲', w / 2, 92, 34, '#ffffff', w - 40, FONT); });
     cell('groverd', 700, 1932, 340, 116, (w, h) => { fill('#fff3d8', w, h); g.fillStyle = '#c8502a'; g.fillRect(8, 8, w - 16, h - 16); say('← GROVE RD', w / 2, 60, 56, '#fff3d8', w - 40); });
     cell('pitrd', 1050, 1932, 340, 116, (w, h) => { fill('#ffffff', w, h); g.fillStyle = '#1f58b8'; g.fillRect(8, 8, w - 16, h - 16); say('← PIT ROAD', w / 2, 60, 56, '#ffffff', w - 40); });
+    cell('merge', 1792, 480, 256, 128, (w, h) => { fill('#1b1b28', w, h); g.fillStyle = '#ffc31f'; g.fillRect(6, 6, w - 12, h - 12); say('TRAFFIC', w / 2, 40, 44, '#1b1b28', w - 30, FONT); say('MERGES  ↘', w / 2, 90, 44, '#1b1b28', w - 30, FONT); });
     cell('works', 1280, 608, 768, 128, (w, h) => { fill('#3a2a2c', w, h); say('INLAND STEEL WORKS · EST. 1942', w / 2, h / 2 + 4, 62, '#ffb46a', w - 50, FONT); });
     // hand-painted signs along Route 66
     const neon = [['BIG ORANGE', 'ice cold juice', '#ff8a1f', '#fff3d0'], ['PALM & PINE', 'MOTEL · POOL', '#0f8f9a', '#ffe27a'], ["DOT'S DINER", 'open since breakfast', '#d92f4a', '#fff6e0'], ['LAST GAS', "'til the next gas", '#2f58b8', '#ffd23a'], ['BALDY BOWL', '12 lanes · pie', '#7a3fb0', '#ffe9a0'], ['LOWRIDER CLUB', 'slow is smooth', '#b01f5a', '#ffe27a'], ['TACOS 24H', 'and at noon', '#1f8f4a', '#fff3b0'], ['MUFFLER KING', 'shhh', '#35354a', '#ffb13a']];
@@ -152,6 +157,8 @@ World.sets.fontana = renderer => {
   const signs = new Quads(), sign = (x, y, z, h, w, tall, name) => { const [cx, cy, cw, ch] = cells[name]; signs.add(x, y, z, h, w, tall, [(cx + 2) / 2048, 1 - (cy + ch - 2) / 2048, (cx + cw - 2) / 2048, 1 - (cy + 2) / 2048]); };
 
   /* ---------- the road ---------- */
+  /* Where the left edge of the ramp is once it runs beside the freeway: it closes in until there is only the freeway */
+  const rampEdge = s => lerp(FEEDER.out + FEEDER.wide, Track.at(s).half + 0.2, smooth(FEEDER.beside + 8, TAPER, s));
   /* A strip along the lap; across(c, s) gives its left and right edge, up(s, d) how much it is raised */
   const strip = (o, s0, s1, across, lift, cols, uvAt, step = L / N) => {
     const stops = [s0]; for (let i = Math.ceil(s0 / step + 1e-6); i * step < s1 - 1e-6; i++) stops.push(i * step); stops.push(s1); const row = cols + 1, base = o.pos.length / 3;
@@ -191,20 +198,23 @@ World.sets.fontana = renderer => {
       const [x, y, w, h] = cells.shield, uv = (f, t) => [(x + 16 + f * (w - 32)) / 2048, 1 - (y + h - 14 - t * (h - 28)) / 2048], mask = texture(canvas(256, 256, g => { g.drawImage(print.image, x, y, w, h, 0, 0, 256, 256); const d = g.getImageData(0, 0, 256, 256); for (let i = 0; i < d.data.length; i += 4) d.data[i + 3] = d.data[i] > 150 ? 235 : 0; g.putImageData(d, 0, 0); }), renderer);
       stripMesh(o => { for (const s of [985, 1100, 1215]) strip(o, s, s + 13, () => [4.6 + 3.6, 4.6 - 3.6], 0.03, 2, (f, q, t) => [f, t]); }, new T.MeshLambertMaterial({ map: mask, transparent: true, ...decal }));
     }
-    const glow = new T.ShaderMaterial({ uniforms: { time }, transparent: true, depthWrite: false, ...decal, vertexShader: 'varying vec2 v; void main(){ v = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
-      fragmentShader: `varying vec2 v; uniform float time; void main(){ vec2 p = (v - .5) * vec2(6.8, 7.), q = abs(p) - vec2(2.6, 2.7); float edge = length(max(q, 0.)) + min(max(q.x, q.y), 0.) - .7, aa = fwidth(edge) + .02;
+    const strips = wide => new T.ShaderMaterial({ uniforms: { time, wide: { value: wide } }, transparent: true, depthWrite: false, ...decal, vertexShader: 'varying vec2 v; void main(){ v = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
+      fragmentShader: `varying vec2 v; uniform float time, wide; void main(){ vec2 p = (v - .5) * vec2(wide * 2., 7.), q = abs(p) - vec2(wide - .8, 2.7); float edge = length(max(q, 0.)) + min(max(q.x, q.y), 0.) - .7, aa = fwidth(edge) + .02, each = (wide - .6) * 2. / floor((wide - .6) / 2.7); p.x = mod(p.x + wide - .6, each) - each / 2.;      // arrows side by side
         float c = (p.y + abs(p.x) * .8 + 2.6) / 2.1, saw = abs(fract(c) - .5), w = fwidth(c) + .02, chev = smoothstep(.27 + w, .27 - w, saw) * step(abs(p.x), 2.55) * step(0., c) * step(c, 3.), beat = .5 + .5 * sin(time * 5. - floor(c) * 1.5);
         vec3 col = mix(vec3(.78, .02, .16), vec3(.95, .10, .02), v.y); col = mix(col, mix(vec3(1., .62, .05), vec3(1., .95, .4), beat), chev); col = mix(col, vec3(1., .97, .85), smoothstep(-.32 - aa, -.32 + aa, edge)); gl_FragColor = vec4(col, 1. - smoothstep(-aa, aa, edge));
         #include <colorspace_fragment>
       }` });
-    stripMesh(o => Track.pads.forEach(p => strip(o, p.s - 3.5, p.s + 3.5, () => [p.d + 3.4, p.d - 3.4], 0.06, 3, (f, s, t) => [f, t])), glow, false);
+    for (const broad of [false, true]) { const list = Track.pads.filter(p => p.wide > 3.4 === broad); stripMesh(o => list.forEach(p => strip(o, p.s - 3.5, p.s + 3.5, () => [p.d + p.wide, p.d - p.wide], 0.06, broad ? 6 : 3, (f, s, t) => [f, t])), strips(broad ? list[0].wide : 3.4), false); }
     // the dirt road through the groves, and pit road
     const dirt = texture(canvas(256, 256, (g, w, h) => { g.fillStyle = '#cf9f68'; g.fillRect(0, 0, w, h); for (let i = 0; i < 900; i++) { g.fillStyle = pick(['#dcb07a', '#bd8b56', '#c69660', '#e6bf8c']); g.fillRect(rnd(0, w), rnd(0, h), rnd(3, 9), rnd(2, 5)); } for (const x of [64, 192]) { g.fillStyle = 'rgba(130,84,50,.4)'; g.fillRect(x - 16, 0, 32, h); } }), renderer, true);
     const pit = texture(canvas(256, 256, (g, w, h) => { g.fillStyle = '#c9c4be'; g.fillRect(0, 0, w, h); for (let i = 0; i < 500; i++) { g.fillStyle = i % 2 ? 'rgba(255,255,255,.12)' : 'rgba(60,50,60,.1)'; g.fillRect(rnd(0, w), rnd(0, h), rnd(3, 8), rnd(2, 5)); } g.fillStyle = '#fffdf6'; g.fillRect(8, 0, 6, h); g.fillRect(w - 14, 0, 6, h); g.fillStyle = 'rgba(60,50,60,.4)'; g.fillRect(0, 0, w, 3); }), renderer, true);
     lanes.forEach((lane, k) => stripMesh(o => lane.forEach((p, i) => { for (const e of [1, -1]) { let x = p.x + Math.cos(p.h) * (WIDE + 0.1) * e, z = p.z - Math.sin(p.h) * (WIDE + 0.1) * e; const q = Track.project(x, z, p.i), on = !p.apart && (e < 0 || q.d < q.half - 0.3); let y = p.apart ? p.y + 0.02 : q.y; if (on) { const c = Track.point(q.s, q.half - 0.3); x = c.x; z = c.z; y = c.y - 0.06; } o.pos.push(x, y, z); o.nor.push(0, 1, 0); o.uv.push(e > 0 ? 0 : 1, p.s / 10); } if (i) { const q = i * 2; o.idx.push(q - 2, q - 1, q, q, q - 1, q + 1); } }), new T.MeshLambertMaterial({ map: k ? pit : dirt })));
     // the freeway where the race isn't
     const slab = texture(canvas(256, 512, (g, w, h) => { g.fillStyle = '#b3aca4'; g.fillRect(0, 0, w, h); for (let i = 0; i < 700; i++) { g.fillStyle = i % 2 ? 'rgba(255,240,220,.08)' : 'rgba(30,20,40,.07)'; g.fillRect(rnd(0, w), rnd(0, h), 4, 5); } g.fillStyle = '#fffdf6'; g.fillRect(8, 0, 4, h); g.fillRect(w - 12, 0, 4, h); for (const y of [0.05, 0.55]) g.fillRect(w / 2 - 2, y * h, 4, 0.22 * h); g.fillStyle = 'rgba(80,70,70,.4)'; for (let i = 0; i < 6; i++) g.fillRect(0, i * h / 6, w, 2); }), renderer, true);
-    stripMesh(o => { for (const [[a, b], list] of [[OTHER, road66], [OURS, road66.filter(p => p.u < FREEWAY.ramp + 6)], [OURS, road66.filter(p => p.u > TRIP - FREEWAY.ramp - 6)]]) { const base = o.pos.length / 3; list.forEach((p, i) => { for (const d of [b, a]) { const x = p.x + Math.cos(p.h) * d, z = p.z - Math.sin(p.h) * d, q = nearest(x, z), under = a === OURS[0] ? 1 - smooth(q.half - 1, q.half + 4, q.dist) : 0; o.pos.push(x, lerp(p.y, q.y - 0.35, under), z); o.nor.push(0, 1, 0); o.uv.push(d === b ? 0 : 1, p.u / 24); } if (i) { const q = base + i * 2; o.idx.push(q - 2, q - 1, q, q, q - 1, q + 1); } }); } }, new T.MeshLambertMaterial({ map: slab }));
+    stripMesh(o => { for (const [[a, b], list] of [[OTHER, road66], [OURS, road66.filter(p => p.u < FREEWAY.ramp + 6)], [OURS, road66.filter(p => p.u > TRIP - FREEWAY.ramp - 6)]]) { const base = o.pos.length / 3; list.forEach((p, i) => { for (const d of [b, a]) { const x = p.x + Math.cos(p.h) * d, z = p.z - Math.sin(p.h) * d, q = nearest(x, z), under = a === OURS[0] ? 1 - smooth(q.half - 1, q.half + 4, q.dist) : 0; o.pos.push(x, lerp(p.y, q.y - 0.35, under), z); o.nor.push(0, 1, 0); o.uv.push(d === b ? 0 : 1, p.u / 24); } if (i) { const q = base + i * 2; o.idx.push(q - 2, q - 1, q, q, q - 1, q + 1); } }); }       const base = o.pos.length / 3; let rows = 0; const row = (a, b, v) => { for (const [p, u] of [[a, 0], [b, 1]]) { o.pos.push(p.x, p.y, p.z); o.nor.push(0, 1, 0); o.uv.push(u, v / 24); } if (rows++) { const q = base + rows * 2 - 2; o.idx.push(q - 2, q - 1, q, q, q - 1, q + 1); } };      // the ramp
+      ramp.forEach((p, i) => { if (i % 3 === 0 && i < ramp.length - 2) { const P = d => ({ x: p.x + Math.cos(p.h) * d, y: p.y, z: p.z - Math.sin(p.h) * d }); row(P(FEEDER.wide), P(-FEEDER.wide), i); } });
+      for (let s = FEEDER.beside; s <= TAPER; s += 4) { const c = Track.at(s), P = d => { const p = Track.point(s, d); return { x: p.x, y: c.y - 0.03, z: p.z }; }; row(P(rampEdge(s)), P(s > FEEDER.beside ? c.half - 0.6 : FEEDER.out - FEEDER.wide), s - FEEDER.beside + ramp.length); }
+    }, new T.MeshLambertMaterial({ map: slab }));
   }
 
   /* ---------- collectors ---------- */
@@ -213,7 +223,7 @@ World.sets.fontana = renderer => {
   function bar(b, c, A, B, r, r2 = r) { va.set(...A); vb.set(...B); const mid = [0, 1, 2].map(i => (A[i] + B[i]) / 2), long = va.distanceTo(vb), e = new T.Euler().setFromQuaternion(new T.Quaternion().setFromUnitVectors(up, vb.sub(va).normalize())); return b.box(c, mid, [r, long, r2], [e.x, e.y, e.z]); }
   const taken = [], free = (x, z, r) => !taken.some(q => (q[0] - x) ** 2 + (q[1] - z) ** 2 < (q[2] + r) ** 2), claim = (x, z, r) => taken.push([x, z, r]);
   /* Clear of the lap, the side ways and the freeway by `gap` metres, for something r metres round */
-  const clear = (x, z, r, gap = 3) => { const q = nearest(x, z); return q.dist > q.half + r + gap && laneDist(x, z)[0] > WIDE + r + 1.4 && wayDist(x, z)[0] > r + 1.5; };
+  const clear = (x, z, r, gap = 3) => { const q = nearest(x, z); return q.dist > q.half + r + gap && !(q.d > 0 && inside([FEEDER.beside - 4, TAPER + 4], q.s) && q.d < rampEdge(Math.max(q.s, FEEDER.beside)) + r + 1.4) && laneDist(x, z)[0] > WIDE + r + 1.4 && wayDist(x, z)[0] > r + 1.5 && rampDist(x, z)[0] > FEEDER.wide + r + 1.4; };
   const local = (list, s, d, make, turn = 0) => { const p = Track.point(s, d), b = new Batch(); make(b); at(list, s).stamp(b, p.x, p.y, p.z, p.h + turn); return p; };
 
   /* ---------- walls, kerbs, rails: [out, up, colour] from the edge of the road outwards ---------- */
@@ -225,7 +235,9 @@ World.sets.fontana = renderer => {
   };
   const face = new T.Color(), mouth = (i, side) => { if (side < 0) return false; const d = alley.d[i]; return d === d && d + WIDE > pts[i].half + 0.3 && d - WIDE < pts[i].half + 1; };
   /* Where the freeway's own lanes run into ours or out of it, there is only a painted line and cones */
-  const door = (p, side) => { if (side > 0 || !inside([1900, 2480], p.s)) return false; const q = Track.point(p.s, -p.half); return road66.some(o => { if (!(o.u < FREEWAY.ramp + 4 || o.u > TRIP - FREEWAY.ramp - 4)) return false; const a = (q.x - o.x) * Math.sin(o.h) + (q.z - o.z) * Math.cos(o.h), d = (q.x - o.x) * Math.cos(o.h) - (q.z - o.z) * Math.sin(o.h); return Math.abs(a) < 6 && d > OURS[0] + 0.6 && d < OURS[1] - 0.6; }); };
+  const door = (p, side) => { if (side > 0) return inside([FEEDER.beside + 6, TAPER - 5], p.s); if (!inside([1900, 2480], p.s)) return false; const q = Track.point(p.s, -p.half); return road66.some(o => { if (!(o.u < FREEWAY.ramp + 4 || o.u > TRIP - FREEWAY.ramp - 4)) return false; const a = (q.x - o.x) * Math.sin(o.h) + (q.z - o.z) * Math.cos(o.h), d = (q.x - o.x) * Math.cos(o.h) - (q.z - o.z) * Math.sin(o.h); return Math.abs(a) < 6 && d > OURS[0] + 0.6 && d < OURS[1] - 0.6; }); };
+  /* Whether traffic comes over a place at the edge of the road, on its way in or out: no cone there */
+  const driven = (s, d) => { const q = Track.point(s, d); return d > 0 ? s < TAPER - 9 : road66.some(o => { const m = mainline(o.u, FREEWAY.lanes[0]), a = (q.x - m.x) * Math.sin(m.h) + (q.z - m.z) * Math.cos(m.h), b = (q.x - m.x) * Math.cos(m.h) - (q.z - m.z) * Math.sin(m.h); return Math.abs(a) < 6 && Math.abs(b) < 2.7; }); };
   function edging(b, ends, off, side, form, i) {
     for (let k = 0; k + 1 < form.length; k++) {
       const [d0, y0, c] = form[k], [d1, y1] = form[k + 1], len = Math.hypot(d1 - d0, y1 - y0), nd = -(y1 - y0) / len * side, ny = (d1 - d0) / len, q = b.size; face.set(c);
@@ -234,8 +246,17 @@ World.sets.fontana = renderer => {
       if (side > 0) b.idx.push(q, q + 2, q + 1, q + 1, q + 2, q + 3); else b.idx.push(q, q + 1, q + 2, q + 1, q + 3, q + 2);
     }
   }
-  for (let i = 0; i < N; i++) for (const side of [1, -1]) { const p = pts[i], kind = kindAt(p.s); if (mouth(i, side) || p.s > JUMP.lip - 2 && p.s < JUMP.far) continue; const d = alley.d[i]; let form = door(p, side) ? EDGES.flush : kind === 'oval' ? (side < 0 ? EDGES.wall : EDGES.inner) : EDGES[kind]; if (form === EDGES.street && side > 0 && d === d) form = form.slice(0, 4); edging(at(near, p.s), [p, pts[(i + 1) % N]], q => q.half, side, form, i); if (form === EDGES.flush && i % 3 === 0) local(near, p.s, -p.half - 0.4, b => b.cyl('#ff6a1f', [0, 0.45, 0], 0.32, 0.95, { top: 0.15, sides: 7 }).cyl('#ffffff', [0, 0.5, 0], 0.25, 0.22, { top: 0.8, sides: 7 })); }
+  for (let i = 0; i < N; i++) for (const side of [1, -1]) { const p = pts[i], kind = kindAt(p.s); if (mouth(i, side) || p.s > JUMP.lip - 2 && p.s < JUMP.far) continue; const d = alley.d[i]; let form = door(p, side) ? EDGES.flush : kind === 'oval' ? (side < 0 ? EDGES.wall : EDGES.inner) : EDGES[kind]; if (form === EDGES.street && side > 0 && d === d) form = form.slice(0, 4); edging(at(near, p.s), [p, pts[(i + 1) % N]], q => q.half, side, form, i); if (form === EDGES.flush && i % 3 === 0 && !driven(p.s, side * (p.half + 0.4))) local(near, p.s, side * (p.half + 0.4), b => b.cyl('#ff6a1f', [0, 0.45, 0], 0.32, 0.95, { top: 0.15, sides: 7 }).cyl('#ffffff', [0, 0.5, 0], 0.25, 0.22, { top: 0.8, sides: 7 })); }
   for (const lane of lanes) for (let i = 1; i < lane.length; i++) if (lane[i].apart) for (const side of [1, -1]) edging(at(near, lane[i].s), [lane[i - 1], lane[i]], () => WIDE, side, EDGES.lane, i);
+  { // the ramp from the left: its walls, and the tunnel under the road from the groves that it comes out of
+    const edge = (p, d, h = p.h) => ({ x: p.x + Math.cos(p.h) * d, z: p.z - Math.sin(p.h) * d, y: p.y, h, s: Track.project(p.x, p.z, Track.at(2000).i).s, d: 0 }), W = FEEDER.wide, open = ramp.slice(PORTAL).filter((_, i, all) => i % 4 === 0 || i === all.length - 1);
+    const left = open.map(p => edge(p, W)), right = open.map(p => edge(p, -W)); for (let s = FEEDER.beside + 4; s <= TAPER; s += 4) { const c = Track.at(s), p = Track.point(s, rampEdge(s)); left.push({ x: p.x, z: p.z, y: c.y, h: c.h, s, d: 0 }); }
+    for (const [list, side] of [[left, 1], [right, -1]]) for (let i = 1; i < list.length; i++) edging(at(near, FEEDER.beside), [list[i - 1], list[i]], () => 0, side, EDGES.lane, i);
+    const f = ramp[PORTAL], over = Track.project(f.x, f.z, Track.at(1830).i), top = Track.at(over.s).y + 0.1 - f.y, H = 6, o = new Batch(), wing = 12;
+    for (const e of [-1, 1]) o.box('#d9cbb8', [e * (W + 0.5 + wing / 2), top / 2 - 1.5, -0.4], [wing, top + 3, 1]).box('#4a4452', [e * (W + 0.25), H / 2, -7.4], [0.5, H + 1, 13.4]);
+    o.box('#d9cbb8', [0, (H + top) / 2, -0.4], [W * 2 + 1, top - H, 1]).box('#efe6d8', [0, top, -0.3], [W * 2 + 1 + wing * 2, 0.5, 1.5]).box('#ffc31f', [0, H + 0.2, 0.14], [W * 2 + 1, 0.4, 0.12]).box('#3a3542', [0, H + 0.2, -7.4], [W * 2 + 1, 0.4, 13.2]).box('#1d1a26', [0, H / 2, -13.8], [W * 2 + 1, H + 1, 0.4]);
+    at(near, FEEDER.beside).stamp(o, f.x, f.y, f.z, f.h);
+  }
 
   /* ---------- things that are there many times: one mesh each for every stretch of the lap ---------- */
   const many = {}, spread = (name, x, y, z, turn, scale, tone) => ((many[name] ||= Array.from({ length: SECTORS }, () => []))[sectorOf(nearest(x, z).s)].push([x, y, z, turn, scale, tone]));
@@ -272,7 +293,7 @@ World.sets.fontana = renderer => {
     }
     for (const e of [spots[0], spots.at(-1)]) { const f = e === spots[0], o = at(far, e.s), a = e.P(e.d0, 0), b = e.P(e.d1, 0), c = e.P(e.d1, e.y1), d = e.P(e.d0, e.y0); if (f) quad(o, b, a, d, c, '#d8ccb8'); else quad(o, a, b, c, d, '#d8ccb8'); }
   }
-  stand(3400, L, 34, 22, true); stand(0, 316, 34, 22, true); stand(3215, 3372, 20, 12, false); stand(372, 500, 20, 12, false);
+  stand(3400, L, 34, 22, true); stand(0, 316, 34, 22, true); for (const [from, to] of fontana.STANDS) stand(from, to, 20, 12, false);
   { const g = new T.BufferGeometry(); for (const [name, data, n] of [['position', stands.pos, 3], ['normal', stands.nor, 3], ['uv', stands.uv, 2]]) g.setAttribute(name, new T.Float32BufferAttribute(data, n)); g.setIndex(stands.idx); const m = new T.Mesh(g, new T.MeshLambertMaterial({ map: crowd, side: T.DoubleSide, emissive: '#ffffff', emissiveMap: crowd, emissiveIntensity: 0.42 })); group.add(m); }
   { // the catch fence on top of the outside wall, bent in over the road at the top
     const mesh = texture(canvas(128, 128, (g, w, h) => { g.clearRect(0, 0, w, h); g.strokeStyle = 'rgba(240,244,250,.8)'; g.lineWidth = 2; for (let k = -4; k < 8; k++) { g.beginPath(); g.moveTo(k * 32, 0); g.lineTo(k * 32 + 128, 128); g.moveTo(k * 32 + 128, 0); g.lineTo(k * 32, 128); g.stroke(); } g.fillStyle = 'rgba(244,246,250,.95)'; for (const y of [2, 62]) g.fillRect(0, y, w, 4); }), renderer, true);
@@ -301,7 +322,7 @@ World.sets.fontana = renderer => {
   function board(s, d, name, w = 14, lift = 5.5, ratio = 2, turn = 0) { const p = Track.point(s, d), y0 = land.y(p.x, p.z), y = p.y + lift, tall = w / ratio, h = p.h + turn; if (!clear(p.x, p.z, w * 0.4, 0.5)) return; claim(p.x, p.z, w / 2 + 1); const o = new Batch(); for (const x of [-w * 0.32, w * 0.32]) o.cyl('#8a7a6c', [x, (y0 - p.y + lift) / 2, 0.6], 0.36, lift + p.y - y0 + 1, { sides: 7 }); o.box('#5a4a44', [0, lift + tall / 2, 0.4], [w + 0.5, tall + 0.5, 0.4]).box('#8a7a6c', [0, lift - 0.4, -0.4], [w, 0.16, 1]); at(near, s).stamp(o, p.x, p.y, p.z, h); sign(p.x - Math.sin(h) * 0.02, y + tall / 2, p.z - Math.cos(h) * 0.02, h, w, tall, name); }
   function gantry(s, list, tone = '#a8a29a') { const c = Track.at(s), o = new Batch(), W = c.half + 1.8; for (const e of [-1, 1]) o.cyl(tone, [e * W, 5, 0], 0.4, 12, { sides: 8 }); for (const y of [9.6, 11]) o.box(tone, [0, y, 0.3], [W * 2, 0.26, 0.26]); for (let x = -W; x < W - 1; x += 2.6) bar(o, tone, [x, 9.6, 0.3], [x + 1.3, 11, 0.3], 0.13); for (const [name, d] of list) { o.box('#5f6a64', [d, 10.3, 0], [9.6, 4.9, 0.2]); const p = Track.point(s, d); sign(p.x - Math.sin(c.h) * 0.16, c.y + 10.3, p.z - Math.cos(c.h) * 0.16, c.h, 9.4, 4.7, name); } at(near, s).stamp(o, c.x, c.y, c.z, c.h); }
   gantry(1948, [['i15', -7], ['i10', 7]]); gantry(2185, [['i15', -10], ['millrd', 10]]); gantry(2392, [['millrd', 9], ['i10', -11]]); gantry(1262, [['pass', 0]]);
-  board(708, -31, 'ad1', 17, 8, 2, -0.2); board(800, -31, 'ad4', 17, 8, 2, -0.2); board(1378, -24, 'ad0', 16, 5, 2, -0.15); board(1690, -23, 'ad5', 14, 5, 2, -0.15); board(2068, 34, 'ad2', 17, 7, 2, 0.2); board(2300, 34, 'ad3', 17, 7, 2, 0.2); board(2990, -24, 'ad4', 14, 5, 2, -0.2);
+  board(708, -31, 'ad1', 17, 8, 2, -0.2); board(800, -31, 'ad4', 17, 8, 2, -0.2); board(1378, -24, 'ad0', 16, 5, 2, -0.15); board(1690, -23, 'ad5', 14, 5, 2, -0.15); board(2150, 34, 'ad2', 17, 7, 2, 0.2); board(2006, 27.4, 'merge', 7, 3.4, 2, 0.12); board(2300, 34, 'ad3', 17, 7, 2, 0.2); board(2990, -24, 'ad4', 14, 5, 2, -0.2);
   // where the side ways part from the road, a sign stands in the fork
   for (const [lane, name] of [[grove, 'groverd'], [pits, 'pitrd']]) { const f = lane.find(p => p.apart && p.d - WIDE > Track.at(p.s).half + 3.2); if (!f) continue; const d = (f.d - WIDE + Track.at(f.s).half) / 2, p = Track.point(f.s, d), o = new Batch().cyl('#8a7a6c', [0, 3.2, 0.25], 0.2, 8.6, { sides: 6 }).box('#5a4a44', [0, 8.1, 0.25], [8.2, 2.9, 0.25]); at(near, f.s).stamp(o, p.x, p.y, p.z, p.h); sign(p.x, p.y + 8.1, p.z, p.h, 8, 2.7, name); claim(p.x, p.z, 4); }
   { // out through the wall: an arch of old timber and neon over the gap, and what is left of turn three behind barriers

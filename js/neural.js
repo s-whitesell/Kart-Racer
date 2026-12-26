@@ -104,7 +104,7 @@
     // the next boost strips within reach; so are the beads behind a carnival float, which moves
     near.length = 0;
     const strip = (g, d, s) => { if (g < -3 || g > 160) return; const to = way == null && !field ? null : Ways.line(race, r, s); if (Math.abs(d - (to ?? r.d)) > (to == null ? 16 : 6)) return; near.push([g, d]); };
-    for (const p of pads) if (!(shelf && shelf.above(p.s, p.d) !== !!r.up && p.s > shelf.from && p.s < shelf.to)) strip(gapTo(r, p.s), p.d, p.s);
+    for (const p of pads) if (!(shelf && shelf.above(p.s, p.d) !== !!r.up && p.s > shelf.from && p.s < shelf.to)) strip(gapTo(r, p.s), p.wide > 3.4 ? clamp(r.d, p.d - p.wide + 3.4, p.d + p.wide - 3.4) : p.d, p.s);      // of a wide one, the part straight ahead or nearest
     if (globalThis.Bayou && Track.movers) for (const car of race.traffic) if (car.kind === 'float' && !(car.toss > 0)) { const g = gapTo(r, car.s - Bayou.BEADS.back); if (g > -2 && g < 90 && v > car.flow + 3) strip(g * v / (v - car.flow), car.d, car.s); }
     near.sort((a, b) => a[0] - b[0]);
     for (let k = 0; k < PADS; k++) { const q = near[k]; if (q) { const c = 1 - Math.max(0, q[0]) / 160; x[n++] = c; x[n++] = clamp((q[1] - r.d) / 8, -2, 2) * c; x[n++] = clamp((q[1] - r.d) / 4, -2, 2) * Math.max(0, 1 - Math.max(0, q[0]) / 40); } else { x[n++] = 0; x[n++] = 0; x[n++] = 0; } }

@@ -284,6 +284,20 @@
     }
   }
 
+  /* Over the finish line: a run up, three steps of C, F and G, and a long last chord. All of it is handed over at once: about as many notes as one bar of
+     the music, which is silent meanwhile. Notes are [number, start, length], in beats */
+  const BEAT = 0.15, JINGLE = {
+    lead: [[67, 0, 1], [72, 1, 1], [76, 2, 1], [79, 3, 2], [76, 5, 1], [77, 6, 2], [81, 8, 1], [79, 9, 1], [83, 10, 1], [86, 11, 1], [84, 12, 12], [88, 12, 12]],
+    chords: [[60, 3, 2.6], [64, 3, 2.6], [60, 6, 2.6], [65, 6, 2.6], [62, 9, 2.6], [67, 9, 2.6], [67, 12, 12], [72, 12, 12], [76, 12, 12]],
+    bass: [[48, 3, 2.6], [53, 6, 2.6], [55, 9, 2.6], [48, 12, 8]],
+  };
+  function jingle(t) {
+    const part = (notes, type, vol) => { for (const [n, at, len] of notes) note(n, t + at * BEAT, len * BEAT * 1.1, type, vol); };
+    part(JINGLE.lead, 'square', 0.16); part(JINGLE.chords, 'triangle', 0.12); part(JINGLE.bass, 'triangle', 0.32);
+    for (const at of [3, 6, 9, 12]) tone(120, t + at * BEAT, 0.13, 'sine', 0.22, 0.4, band);
+    drum(t + 12 * BEAT, 5000, 0.9, 0.07);
+  }
+
   let alarmAt = 0;
   globalThis.Sound = {
     /* Something is coming up from behind: a soft double blip, quicker the closer it gets (near 0..1); null = nothing */
@@ -296,6 +310,7 @@
     horn,
     init,
     /* A course's own music: make(section) returns the same as an entry of SONGS */
+    JINGLE: 24 * BEAT,                                         // seconds until the music may go on after 'finish'
     addSong(id, make) { SONGS[id] = make(section); },
     get muted() { return muted; },
     toggle() {
@@ -398,7 +413,7 @@
       else if (name === 'train') for (const f of [311, 370, 440, 523]) { tone(f, t, 0.3, 'sawtooth', 0.035); tone(f, t + 0.42, 1.1, 'sawtooth', 0.04, 0.97); }
       else if (name === 'boo') { tone(330, t, 0.75, 'sine', 0.22, 1.7); tone(335, t + 0.05, 0.75, 'triangle', 0.1, 1.72); }        // a ghost
       else if (name === 'snap') { tone(120, t, 0.16, 'sawtooth', 0.14, 0.6); tone(900, t + 0.12, 0.05, 'square', 0.16, 0.4); tone(620, t + 0.2, 0.05, 'square', 0.1, 0.4); }      // jaws
-      else if (name === 'finish') [65, 69, 72, 77, 72, 77, 81].forEach((n, i) => tone(midi(n), t + i * 0.13, 0.32, 'square', 0.11));
+      else if (name === 'finish') jingle(t);
     },
   };
 }

@@ -44,6 +44,7 @@ They load the game from the folder above this one.
     node tests/fontana/sim.js .. 1 1 2
     node tests/fontana/human.js ..
     node tests/fontana/traffic.js ..
+    node tests/fontana/boost.js .. 1 .9 0 1
     node tests/coast/sim.js coast 2 2
     node tests/coast/boulders.js
     node tests/reverse-boost/rev.js ..

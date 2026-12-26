@@ -45,10 +45,11 @@
     for (const [kind, w] of list) if (w && (left -= w) < 0) return kind;
     return 'banana';
   }
-  let BOXES;
+  let BOXES, FIRST;                                                // FIRST: where in BOXES each row begins, and at last where they end
   Track.follow(t => {
     ({ L, pads, at, point, project, sides, field } = t);
     K.ROWS = t.rows;
+    FIRST = [0]; for (const s of K.ROWS) FIRST.push(FIRST[FIRST.length - 1] + t.boxesAt(s).length);
     BOXES = K.ROWS.flatMap(s => t.boxesAt(s).map(d => { const p = point(s, d); return { s, d, x: p.x, y: p.y, z: p.z, h: p.h, wait: 0 }; }));
   });
 
@@ -301,7 +302,7 @@
   }
 
   /* Some boost strips lie at an angle to the road */
-  const onPad = ({ turn }, s, d) => (turn ? Math.abs(d * Math.cos(turn) - s * Math.sin(turn)) < 3.4 && Math.abs(s * Math.cos(turn) + d * Math.sin(turn)) < 3.5 : Math.abs(d) < 3.4 && Math.abs(s) < 3.5);
+  const onPad = ({ turn, wide = 3.4 }, s, d) => (turn ? Math.abs(d * Math.cos(turn) - s * Math.sin(turn)) < wide && Math.abs(s * Math.cos(turn) + d * Math.sin(turn)) < 3.5 : Math.abs(d) < wide && Math.abs(s) < 3.5);
 
   function settle(race, r) {
     let p = project(r.x, r.z, r.idx); p.up = !!r.up;
@@ -380,7 +381,7 @@
     }
     for (let k = 0; k < K.ROWS.length; k++) {
       if (Math.abs(r.s - K.ROWS[k]) > 6) continue;
-      for (let n = k * K.LANES.length, e = n + K.LANES.length; n < e; n++) {
+      for (let n = FIRST[k]; n < FIRST[k + 1]; n++) {
         const b = race.boxes[n], dx = b.x - r.x, dz = b.z - r.z;
         if (b.wait > 0 || dx * dx + dz * dz > K.BOX_R * K.BOX_R) continue;
         b.wait = K.BOX_WAIT;

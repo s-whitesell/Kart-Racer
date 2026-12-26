@@ -1,11 +1,12 @@
 /* Which way round a computer driver goes where there is a choice (no rendering): alleys, the paths through a field, over the ramps or round them, and a course's
-   own `routes`: each a list of steps with a few ways to choose from, and line(picks), the way through them all. Each driver picks afresh every lap. Loads after track.js; on courses with a single road there is nothing to do.
+   own `routes`: each a list of steps with a few ways to choose from, and line(picks), the way through them all. Beside alleys a course can have `aims`: places on
+   the open road worth driving for, { count, at(k, s) } in metres left of the middle, NaN where the k-th has nothing to say; each driver goes for one of them. Each driver picks afresh every lap. Loads after track.js; on courses with a single road there is nothing to do.
    r.ai.line: that way as metres left of the centre line beside every sample of the course, NaN where any line will do */
 {
   const { mod } = Track, ALLEY = 0.4, EARLY = 70, NEW = 250;                     // metres before the line at which the next lap is planned
   const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
-  let L, N, pts, at, alley, blocks, routes, field;
-  Track.follow(t => { ({ L, N, pts, at, alley, blocks, routes, field } = t); });
+  let L, N, pts, at, alley, blocks, routes, field, aims;
+  Track.follow(t => { ({ L, N, pts, at, alley, blocks, routes, field, aims } = t); });
 
   /* A lone alley off a street: its middle, between samples, and carried on straight before it starts and after it ends */
   function middle(s) {
@@ -30,7 +31,7 @@
   function choose(race, r) {
     if (alley) {
       const { ai } = r, k = alley && alley.spans.length > 1 ? alley.spans.indexOf(alley.span(r.s)) : 0, lap = Math.floor(r.progress / L) * 10 + k; if (ai.chosen === lap) return;
-      ai.chosen = lap; ai.alley = k >= 0 && (Track.rules?.fork ? Track.rules.fork(race, r, k, odds(r)?.alley[k]) : race.rand() < (odds(r)?.alley[k] ?? ALLEY)); ai.way = path(race, r, 3);
+      ai.chosen = lap; ai.alley = k >= 0 && (Track.rules?.fork ? Track.rules.fork(race, r, k, odds(r)?.alley[k]) : race.rand() < (odds(r)?.alley[k] ?? ALLEY)); ai.way = path(race, r, aims ? aims.count : 3);
       return;
     }
     const { ai } = r, lap = Math.floor((r.progress + NEW) / L); if (ai.chosen === lap) return;
@@ -41,7 +42,11 @@
   function line(race, r, s) {
     if (!alley && !routes && !field) return null;
     choose(race, r); s = mod(s, L);
-    if (alley) return nearAlley(r.s) && (r.ai.alley || beside(r)) ? middle(s) : field && field.along(s + 25) < 1.1 ? field.trail(r.ai.way, s) : null;
+    if (alley) {
+      if (nearAlley(r.s) && (r.ai.alley || beside(r))) return middle(s);
+      if (aims) { const d = aims.at(r.ai.way, s); return d === d ? d : null; }
+      return field && field.along(s + 25) < 1.1 ? field.trail(r.ai.way, s) : null;
+    }
     const i = at(s).i, a = r.ai.line[i], b = r.ai.line[(i + 1) % N], d = a + (b - a) * (s - pts[i].s) / pts[i].len;
     return d === d ? d : null;
   }

@@ -246,3 +246,6 @@ kbd{font:800 14px Overpass,sans-serif;background:#fff;color:var(--ink);text-shad
 @media (max-height:700px) and (min-width:601px){#cups .emblem,#cups .trophy{width:52px;margin:-6px 0}}
 @media (max-height:520px) and (min-width:601px){#cups .emblem,#cups .trophy{width:40px}}
 @media (max-width:600px){#cups .emblem,#cups .trophy{width:52px;margin:-6px 0}#cups .trophy{padding:4px}}
+/* Over the line: FINISHED! by itself, before the scoreboard */
+[data-screen=result][data-cheer] #result{display:none}[data-screen=result][data-cheer]:not([data-spectate]) #hud{display:block;pointer-events:none}
+[data-screen=result][data-cheer] #hud>:not(#banner){display:none!important}

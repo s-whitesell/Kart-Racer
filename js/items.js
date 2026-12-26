@@ -210,7 +210,7 @@
     const pair = (parts, max, skin = Kit.toon) => { const g = geometry(parts), a = pool(g, skin, max); a.userData.ink = pool(g, ink(), max); return a; };
     const solid = (o, x, y, z, quat, sx, sy, sz) => { put(o, x, y, z, quat, sx, sy, sz); if (Math.hypot(x - camera.position.x, z - camera.position.z) < 58) put(o.userData.ink, x, y, z, quat, sx, sy, sz); };      // no outlines far away
 
-    const arrows = pair(exitArrow(), 48), peels = pair(banana(), 48), rockets = pair(rocket(), 16), lobs = pair(rocket('#f0252f'), 12), pointers = pair(pointer(), 12);
+    const arrows = pair(exitArrow(), 64), peels = pair(banana(), 48), rockets = pair(rocket(), 16), lobs = pair(rocket('#f0252f'), 12), pointers = pair(pointer(), 12);
     const stars = pair(Powerups.star(), 16, Powerups.rainbow(time, 0, 1)), suns = pair(Powerups.goldstar(), 64, Powerups.rainbow(time, 1, 1)), shields = { shield: pair(Powerups.shield(), 16), golden: pair(Powerups.golden(), 16) }, irons = pair(Powerups.ball(), 32), barrels = pair(Powerups.barrel(), 16), mounts = pair(Powerups.mount(), 16);
     const silos = { rocket: pair(Powerups.silo(rocket()), 16), lob: pair(Powerups.silo(redRocket()), 16) };
     const dome = new T.SphereGeometry(1, 40, 20), bubbles = pool(dome, Powerups.bubble(time), 16, false, 3), gear = new T.InstancedBufferAttribute(new Float32Array(48), 3), rainbow = Powerups.rainbow(time), radiance = Powerups.rainbow(time, 1);
@@ -223,7 +223,7 @@
     const chips = pool(new T.SphereGeometry(1, 6, 4), new T.MeshBasicMaterial(), 260, true);
     const cards = pool(new T.PlaneGeometry(2, 2), cardSkin, 150, true), info = new T.InstancedBufferAttribute(new Float32Array(150 * 4), 4);
     cards.geometry.setAttribute('info', info);
-    const boxes = pool(cube(0.7, 0.2), glass(time), 48, false, 1);
+    const boxes = pool(cube(0.7, 0.2), glass(time), 64, false, 1);
     const shell = new T.LatheGeometry(SHELL.map(([z, r]) => new T.Vector2(r, z)), 30).rotateX(Math.PI / 2), air = pool(shell, airSkin(), 9, false, 2), flow = new T.InstancedBufferAttribute(new Float32Array(18), 2);
     shell.setAttribute('info', flow);
 
@@ -383,7 +383,7 @@
     const near = (x, z, far) => { const dx = x - camera.position.x, dz = z - camera.position.z, ahead = dx * look.x + dz * look.z; return ahead > -6 && dx * dx + dz * dz < far * far; };
     function drawBoxes(list, dt, t, gold) {
       boxes.material.uniforms.gold.value = gold ? 1 : 0;
-      for (let i = 0; i < Math.min(list.length, 48); i++) {
+      for (let i = 0; i < Math.min(list.length, 64); i++) {
         const b = list[i];
         if (b.wait > 0) { grown[i] = 0; continue; }
         grown[i] = Math.min(1, grown[i] + dt * 2.6);

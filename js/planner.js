@@ -35,9 +35,9 @@
   function beside(N, pts, alley, field) {
     const back = { lo: new Float64Array(N), hi: new Float64Array(N), apart: new Uint8Array(N) };
     pts.forEach((p, i) => { const d = alley.d[i]; if (d === d) { back.lo[i] = d - alley.wide + EDGE; back.hi[i] = d + alley.wide - EDGE; back.apart[i] = alley.apart(i) ? 1 : 0; } });
-    const own = (path, alleyway) => Float64Array.from(pts, p => {
+    const { aims } = Track, own = (path, alleyway) => Float64Array.from(pts, p => {
       const q = alleyway && alley.span(p.s);
-      return q && p.s > q.from - 70 && p.s < q.to ? Ways.middle(p.s) : field && field.along(p.s + 25) < 1.1 ? field.trail(path, p.s) : NaN;
+      return q && p.s > q.from - 70 && p.s < q.to ? Ways.middle(p.s) : aims ? aims.at(path, p.s) : field && field.along(p.s + 25) < 1.1 ? field.trail(path, p.s) : NaN;
     });
     return { back, own, ready: {} };
   }
@@ -53,7 +53,7 @@
     const UX = new Float64Array(N), UZ = new Float64Array(N), LIMS = new Float64Array(N);
     for (let i = 0; i < N; i++) { const a = pts[i], b = pts[(i + 1) % N]; UX[i] = (b.x - a.x) / a.len; UZ[i] = (b.z - a.z) / a.len; LIMS[i] = a.half - EDGE; }
     const padAt = new Array(N).fill(null);
-    for (const p of pads) for (let i = 0; i < N; i++) if (Math.abs(pts[i].s - p.s) < 7) padAt[i] = { s: p.s, d: p.d, cos: Math.cos(p.turn), sin: Math.sin(p.turn), also: padAt[i] };
+    for (const p of pads) for (let i = 0; i < N; i++) if (Math.abs(pts[i].s - p.s) < 7) padAt[i] = { s: p.s, d: p.d, cos: Math.cos(p.turn), sin: Math.sin(p.turn), wide: (p.wide || 3.4) - 0.2, also: padAt[i] };
     // shortest line round the lap (string pulled tight between the rails), used to judge where a plan ends up
     const LINE = new Float64Array(N);
     for (const st of [16, 8, 4, 2, 1]) {
@@ -130,7 +130,7 @@
           if (gap && over > 1.2) { pen += P.rail; v *= 0.4; }     // not along the wall of a block but into the front of it
         }
       }
-      for (let q1 = padAt[i]; q1; q1 = q1.also) { const pd = d - q1.d, ps = s - q1.s; if (Math.abs(pd * q1.cos - ps * q1.sin) < 3.2 && Math.abs(ps * q1.cos + pd * q1.sin) < 3.5) bo = Math.max(bo, 1); }
+      for (let q1 = padAt[i]; q1; q1 = q1.also) { const pd = d - q1.d, ps = s - q1.s; if (Math.abs(pd * q1.cos - ps * q1.sin) < q1.wide && Math.abs(ps * q1.cos + pd * q1.sin) < 3.5) bo = Math.max(bo, 1); }
       if (nears || cars) {
         const t = t0 + n * dt, on = pr - q0;
         for (let k = 0; k < nears; k++) {
@@ -176,7 +176,7 @@
     }
     if (OPEN && Ways.line(race, r, r.s) !== undefined) {
       if (!OPEN.own) { follow = r.ai.planned ||= prepare(r.ai.line); way = { own: r.ai.line }; }
-      else if (r.ai.alley || Track.field) { const path = Track.field ? r.ai.way : 0; way = { path, alley: !!r.ai.alley }; follow = shared(way); }
+      else if (r.ai.alley || Track.field || Track.aims) { const path = Track.field || Track.aims ? r.ai.way : 0; way = { path, alley: !!r.ai.alley }; follow = shared(way); }
     }
     return { from: [r.x, r.z, r.h, r.vh, r.v, r.steer, r.boost, r.drift, r.charge, r.idx, r.s, r.d, r.progress, 0, 0, 1], star: r.star > 0, st: r.stats, W: P.W, near, blocks, prev, follow, way };
   }

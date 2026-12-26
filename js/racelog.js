@@ -10,7 +10,7 @@
    races/<time>-<random>: one race each. builds/<code>: the tuning numbers of each version of the game that was raced.
    Every field is explained in the note that comes with the logs. When a field changes its meaning, raise FORMAT and say so there. */
 {
-  const FORMAT = 2, STRETCH = 150, OUTBOX = 'sunway-racelog', KEEP = 20;      // metres between two marks on the course; races kept in the browser while they cannot be sent
+  const FORMAT = 3, STRETCH = 150, OUTBOX = 'sunway-racelog', KEEP = 20;      // metres between two marks on the course; races kept in the browser while they cannot be sent
   const STATES = ['boost', 'drift', 'draft', 'star', 'shield', 'spin', 'stun', 'rail', 'offroad', 'air'];
   const AGAIN = 1, AFTER = 1, LIGHT = 2.5, SLOWEST = 200;           // a new bump of the same two: seconds since they last touched; when the speeds after it are taken; softer ones are left out; ms, the longest frame told apart
   const host = () => typeof globalThis.claude?.use === 'function' ? globalThis.claude : null;
@@ -84,6 +84,8 @@
         return {
           format: FORMAT, at: new Date().toISOString(), build, ...about, track: Track.id, trackName: Track.name, lapLength: Math.round(Track.L), laps: race.laps, place: mine.place, time: cut(mine.time), lapTimes: lap(me.id), player: me.id,
           judged: race.coach ? { from: cut(judgedAt.skill, 3), to: cut(race.coach.skill, 3), stretchesBefore: judgedAt.seen, stretchesAfter: race.coach.seen } : null,
+          packUp: race.coach ? race.coach.turns.map(([t, up]) => [cut(t), up ? 1 : 0]) : null,
+          leadUp: race.coach ? race.coach.leads.map(([t, more]) => [cut(t), Math.round(more * 100)]) : null,
           racers: race.racers.map(r => {
             const row = rows.find(q => q.id === r.id);
             return { id: r.id, character: Characters.list[r.character].id, vehicle: Vehicles.list[r.vehicle].name, level: r === me ? null : [cut(from[r.id], 3), cut(r.ai.level, 3)], range: race.coach && r !== me ? race.coach.ranges[r.id].map(v => cut(v, 3)) : null, place: row.place, time: cut(row.time), toGo: Math.round(row.toGo), lapTimes: lap(r.id), seconds: spent[r.id].map(v => cut(v, 1)), driftBoosts: boosts[r.id] };
