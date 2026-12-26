@@ -1,4 +1,4 @@
-# Kart Racer Rivals
+<h1 align="center"><img src="css/logo.svg" width="560" alt="Kart Racer Rivals"></h1>
 
 A bright, cartoony 3D kart racer that runs in the browser. Pick one of seventeen characters and one of fifteen vehicles, choose a whole cup or a single track, and race eight computer drivers. There are three cups and ten tracks.
 
